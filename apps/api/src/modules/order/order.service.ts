@@ -1,4 +1,5 @@
 import {
+  formatMoney,
   GCC_COUNTRY_NAMES,
   ORDER_LIMITS,
   type DeliveryAddressInput,
@@ -16,6 +17,7 @@ import { env } from "../../config/env";
 import { badRequest, conflict, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { getUsersByIds } from "../auth";
+import { sendOrderUpdateEmail } from "../notification";
 import { acceptQuoteForOrder, getQuoteForOrder, getQuoteReferences, releaseQuoteForOrder, withdrawQuoteForOrder } from "../quotation";
 import { lockRfqForOrder } from "../rfq";
 import * as repo from "./order.repository";
@@ -180,6 +182,46 @@ async function one(row: OrderRow, side: OrderSide): Promise<Order> {
   return order;
 }
 
+// ---------------------------------------------------------------- emails (cash orders, Day 13)
+
+type OrderNews = "placed" | "confirmed" | "declined" | "cancelled" | "lapsed";
+type NewsOrder = Pick<OrderRow, "id" | "number" | "buyerUserId" | "sellerUserId" | "buyerName" | "sellerCompanyName" | "totalAmount" | "deliveryDays"> & {
+  sellerRespondBy?: Date | null;
+  cancelReason?: string | null;
+};
+
+const respondByFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Muscat" });
+
+/**
+ * Queue the email about a cash order for one side, in the transaction that
+ * makes the change (no email without the change; the dedupe key stops a
+ * second one). An account that no longer exists gets nothing.
+ */
+async function notifyOrder(tx: repo.Tx, order: NewsOrder, kind: OrderNews, side: OrderSide): Promise<void> {
+  const userId = side === "buyer" ? order.buyerUserId : order.sellerUserId;
+  const user = (await getUsersByIds([userId])).find((candidate) => candidate.id === userId && candidate.role === side);
+  if (!user) {
+    logger.warn({ orderId: order.id, kind, side }, "Order email skipped: account not found");
+    return;
+  }
+  await sendOrderUpdateEmail(
+    {
+      to: user.email,
+      side,
+      kind,
+      fullName: user.fullName,
+      orderId: order.id,
+      orderReference: reference(order.number),
+      counterpartName: side === "buyer" ? order.sellerCompanyName : order.buyerName,
+      total: formatMoney(money(order.totalAmount)),
+      deliveryDays: order.deliveryDays,
+      respondBy: order.sellerRespondBy ? `${respondByFormat.format(order.sellerRespondBy)} (Oman time)` : null,
+      reason: kind === "declined" ? (order.cancelReason ?? null) : null,
+    },
+    tx,
+  );
+}
+
 // ---------------------------------------------------------------- buyer: confirm an order
 
 /** Thrown inside the order transaction to undo it (the form key was used for another quotation). */
@@ -253,6 +295,7 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
       });
       if (!row) throw new KeyRace();
       await repo.insertEvent(tx, { orderId: row.id, from: null, to: firstStatus, actor: "buyer", actorUserId: buyerUserId, at: now });
+      if (cash) await notifyOrder(tx, row, "placed", "seller");
       return { row, created: true };
     });
   } catch (error) {
@@ -330,6 +373,7 @@ export async function cancelOrder(buyerUserId: string, id: string, now = new Dat
     if (!cancelled) return undefined;
     await releaseQuoteForOrder(tx, { quotationId: cancelled.quotationId, at: now });
     await repo.insertEvent(tx, { orderId: id, from: current.status, to: t.to, actor: "buyer", actorUserId: buyerUserId, at: now });
+    if (cancelled.paymentMethod === "cash_on_delivery") await notifyOrder(tx, cancelled, "cancelled", "seller");
     return cancelled;
   });
   if (!changed) {
@@ -360,6 +404,7 @@ export async function confirmOrder(sellerUserId: string, id: string, now = new D
     const confirmed = await repo.confirm(tx, { id, at: now });
     if (!confirmed) return undefined;
     await repo.insertEvent(tx, { orderId: id, from: "placed", to: t.to, actor: "seller", actorUserId: sellerUserId, at: now });
+    await notifyOrder(tx, confirmed, "confirmed", "buyer");
     return confirmed;
   });
   if (!changed) {
@@ -378,6 +423,7 @@ export async function declineOrder(sellerUserId: string, id: string, reason: str
     if (!cancelled) return undefined;
     await withdrawQuoteForOrder(tx, { quotationId: cancelled.quotationId, at: now });
     await repo.insertEvent(tx, { orderId: id, from: current.status, to: t.to, actor: "seller", actorUserId: sellerUserId, note: reason, at: now });
+    await notifyOrder(tx, cancelled, "declined", "buyer");
     return cancelled;
   });
   if (!changed) {
@@ -507,6 +553,8 @@ export async function cancelUnansweredOrders(now = new Date()): Promise<number> 
       for (const order of due) {
         await releaseQuoteForOrder(tx, { quotationId: order.quotationId, at: now });
         await repo.insertEvent(tx, { orderId: order.id, from: t.from[0], to: t.to, actor: "system", actorUserId: null, note: CANCEL_REASONS.unanswered, at: now });
+        await notifyOrder(tx, order, "lapsed", "buyer");
+        await notifyOrder(tx, order, "lapsed", "seller");
       }
       return due.length;
     });

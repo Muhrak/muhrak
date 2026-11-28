@@ -189,6 +189,35 @@ export async function sendNewQuoteEmail(
 }
 
 /**
+ * Cash on delivery order news (Day 13): see the "order-update" email job.
+ * Pass the transaction that changes the order, so the email exists only if
+ * the change does. One email per order, kind and reader (dedupe key).
+ */
+export async function sendOrderUpdateEmail(
+  input: {
+    to: string;
+    side: "buyer" | "seller";
+    kind: "placed" | "confirmed" | "declined" | "cancelled" | "lapsed";
+    fullName: string;
+    orderId: string;
+    orderReference: string;
+    counterpartName: string;
+    total: string;
+    deliveryDays: number;
+    respondBy: string | null;
+    reason: string | null;
+  },
+  tx?: JobExecutor,
+): Promise<void> {
+  const { to, orderId, ...data } = input;
+  await enqueueEmail(
+    { template: "order-update", to, data: { ...data, orderUrl: `${env.WEB_APP_URL}/${input.side}/orders?id=${encodeURIComponent(orderId)}` } },
+    `order-${input.kind}-${input.side}-${orderId}`,
+    tx,
+  );
+}
+
+/**
  * Tell a verified seller what Muhrak decided on their updates (replaced
  * documents, new company details). `dedupeKey`: unique per decision.
  */

@@ -233,6 +233,38 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         ),
       };
     }
+    case "order-update": {
+      const d = job.data;
+      const url = escapeHtml(d.orderUrl);
+      const copy = orderUpdateCopy(d);
+      const rows: [string, string][] = [
+        ["Order", d.orderReference],
+        [d.side === "buyer" ? "Seller" : "Buyer", d.counterpartName],
+        ["Total", `${d.total}, cash on delivery`],
+        ...(d.reason ? ([["Reason", d.reason]] as [string, string][]) : []),
+      ];
+      const rowHtml = rows
+        .map(
+          ([label, value]) =>
+            `<tr><td style="font-size:13px;color:#6b6b73;padding:6px 16px 6px 0;white-space:nowrap;vertical-align:top;">${escapeHtml(label)}</td><td style="font-size:14px;color:#0a0a0a;padding:6px 0;${label === "Total" ? "font-weight:bold;" : ""}">${escapeHtml(value)}</td></tr>`,
+        )
+        .join("");
+      return {
+        subject: copy.subject,
+        text: [`Hi ${d.fullName},`, "", copy.intro, "", ...rows.map(([label, value]) => `${label}: ${value}`), "", `Open the order: ${d.orderUrl}`].join("\n"),
+        html: layout(
+          copy.title,
+          `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
+            Hi ${escapeHtml(d.fullName)}, ${escapeHtml(copy.intro)}
+          </td></tr>
+          <tr><td style="padding-bottom:20px;"><table role="presentation" cellpadding="0" cellspacing="0">${rowHtml}</table></td></tr>
+          <tr><td style="padding-bottom:8px;">
+            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Open the order</a>
+          </td></tr>`,
+        ),
+      };
+    }
+
     case "quote-new": {
       const { fullName, quoteReference, rfqReference, sellerName, partName, itemCount, total, deliveryDays, validUntil, revised, requestUrl } = job.data;
       const url = escapeHtml(requestUrl);
@@ -263,7 +295,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           "",
           `See the quotation and download the PDF: ${requestUrl}`,
           "",
-          "Pay only on Muhrak. Payments made outside Muhrak are not protected.",
+          "Confirm the order on Muhrak, so it is on record and you can report a problem.",
         ].join("\n"),
         html: layout(
           revised ? "Revised quotation" : "New quotation",
@@ -274,7 +306,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           <tr><td style="padding-bottom:16px;">
             <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">See the quotation</a>
           </td></tr>
-          <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;">Pay only on Muhrak. Payments made outside Muhrak are not protected.</td></tr>`,
+          <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;">Confirm the order on Muhrak, so it is on record and you can report a problem.</td></tr>`,
         ),
       };
     }
@@ -318,5 +350,50 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         ),
       };
     }
+  }
+}
+
+type OrderUpdateData = Extract<EmailJob, { template: "order-update" }>["data"];
+
+/** What each order email says (cash on delivery, Day 13). Plain text; escaped by the caller. */
+function orderUpdateCopy(d: OrderUpdateData): { subject: string; title: string; intro: string } {
+  const days = `${d.deliveryDays} day${d.deliveryDays === 1 ? "" : "s"}`;
+  switch (d.kind) {
+    case "placed":
+      return {
+        subject: `New order ${d.orderReference} from ${d.counterpartName}: please confirm`,
+        title: "New order to confirm",
+        intro: `${d.counterpartName} placed order ${d.orderReference} from your quotation. They pay you ${d.total} in cash on delivery. Confirm or decline it${d.respondBy ? ` by ${d.respondBy}` : ""}; after that it is cancelled. You see the delivery address once you confirm.`,
+      };
+    case "confirmed":
+      return {
+        subject: `${d.counterpartName} confirmed your order ${d.orderReference}`,
+        title: "Your order is confirmed",
+        intro: `${d.counterpartName} confirmed order ${d.orderReference} and will deliver within ${days}. Please have ${d.total} ready in cash for the delivery.`,
+      };
+    case "declined":
+      return {
+        subject: `${d.counterpartName} declined your order ${d.orderReference}`,
+        title: "Your order was declined",
+        intro: `${d.counterpartName} could not take order ${d.orderReference}. You can ask the seller in chat for a new quotation, or request the part from other sellers.`,
+      };
+    case "cancelled":
+      return {
+        subject: `${d.counterpartName} cancelled order ${d.orderReference}`,
+        title: "Order cancelled by the buyer",
+        intro: `${d.counterpartName} cancelled order ${d.orderReference}. Please do not send the parts.`,
+      };
+    case "lapsed":
+      return d.side === "buyer"
+        ? {
+            subject: `Your order ${d.orderReference} was cancelled`,
+            title: "Your order was cancelled",
+            intro: `${d.counterpartName} did not confirm order ${d.orderReference} in time, so it was cancelled. You can confirm the quotation again while it is valid.`,
+          }
+        : {
+            subject: `Order ${d.orderReference} was cancelled: not confirmed in time`,
+            title: "Order cancelled",
+            intro: `Order ${d.orderReference} from ${d.counterpartName} was cancelled because it was not confirmed in time.`,
+          };
   }
 }

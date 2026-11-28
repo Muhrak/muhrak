@@ -74,6 +74,32 @@ export const emailJobSchema = z.discriminatedUnion("template", [
     }),
   }),
   z.object({
+    /**
+     * Cash on delivery orders (Day 13, 29 Nov 2026):
+     * - placed:    to the seller, a buyer ordered (confirm or decline by respondBy)
+     * - confirmed: to the buyer, the seller confirmed
+     * - declined:  to the buyer, the seller declined (with the reason)
+     * - cancelled: to the seller, the buyer cancelled
+     * - lapsed:    to both, the seller did not answer in time
+     */
+    template: z.literal("order-update"),
+    to: z.string().email(),
+    data: z.object({
+      kind: z.enum(["placed", "confirmed", "declined", "cancelled", "lapsed"]),
+      /** Who reads it. */
+      side: z.enum(["buyer", "seller"]),
+      fullName: z.string(),
+      orderReference: z.string(),
+      /** The other party: the seller's company for the buyer, the buyer's name for the seller. */
+      counterpartName: z.string(),
+      total: z.string(),
+      deliveryDays: z.number().int().positive(),
+      respondBy: z.string().nullable(),
+      reason: z.string().nullable(),
+      orderUrl: z.string().url(),
+    }),
+  }),
+  z.object({
     /** A seller sent the buyer a quotation (Day 11). */
     template: z.literal("quote-new"),
     to: z.string().email(),

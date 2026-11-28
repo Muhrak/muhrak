@@ -103,8 +103,21 @@ export async function cancel(tx: Tx, input: { id: string; from: OrderStatus; by:
   return rows[0];
 }
 
+/** What the lapse sweep needs to release the quotation and tell both sides. */
+export interface LapsedOrder {
+  id: string;
+  quotationId: string;
+  number: number;
+  buyerUserId: string;
+  sellerUserId: string;
+  buyerName: string;
+  sellerCompanyName: string;
+  totalAmount: number;
+  deliveryDays: number;
+}
+
 /** Cash orders the seller did not answer in time -> cancelled, a batch at a time (SKIP LOCKED: safe with several API copies). */
-export async function cancelUnanswered(tx: Tx, input: { now: Date; reason: string; limit: number }): Promise<{ id: string; quotationId: string }[]> {
+export async function cancelUnanswered(tx: Tx, input: { now: Date; reason: string; limit: number }): Promise<LapsedOrder[]> {
   const result = await tx.execute(sql`
     update ${orders} set status = 'cancelled', cancelled_at = ${input.now}, cancelled_by = 'system', cancel_reason = ${input.reason},
       seller_respond_by = null, updated_at = ${input.now}
@@ -115,9 +128,30 @@ export async function cancelUnanswered(tx: Tx, input: { now: Date; reason: strin
       limit ${input.limit}
       for update skip locked
     )
-    returning id, quotation_id
+    returning id, quotation_id, number, buyer_user_id, seller_user_id, buyer_name, seller_company_name, total_amount, delivery_days
   `);
-  return (result.rows as { id: string; quotation_id: string }[]).map((row) => ({ id: row.id, quotationId: row.quotation_id }));
+  type Raw = {
+    id: string;
+    quotation_id: string;
+    number: number;
+    buyer_user_id: string;
+    seller_user_id: string;
+    buyer_name: string;
+    seller_company_name: string;
+    total_amount: string | number;
+    delivery_days: number;
+  };
+  return (result.rows as Raw[]).map((row) => ({
+    id: row.id,
+    quotationId: row.quotation_id,
+    number: Number(row.number),
+    buyerUserId: row.buyer_user_id,
+    sellerUserId: row.seller_user_id,
+    buyerName: row.buyer_name,
+    sellerCompanyName: row.seller_company_name,
+    totalAmount: Number(row.total_amount),
+    deliveryDays: Number(row.delivery_days),
+  }));
 }
 
 /** Unpaid orders past their time -> cancelled, a batch at a time. Safe with several API copies (SKIP LOCKED). */

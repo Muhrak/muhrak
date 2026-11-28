@@ -37,11 +37,13 @@ vi.mock("../quotation", () => ({
   withdrawQuoteForOrder: vi.fn(),
 }));
 vi.mock("../rfq", () => ({ lockRfqForOrder: vi.fn() }));
+vi.mock("../notification", () => ({ sendOrderUpdateEmail: vi.fn() }));
 
 const repo = await import("./order.repository");
 const { getUsersByIds } = await import("../auth");
 const { getQuoteForOrder, acceptQuoteForOrder, releaseQuoteForOrder, withdrawQuoteForOrder } = await import("../quotation");
 const { lockRfqForOrder } = await import("../rfq");
+const { sendOrderUpdateEmail } = await import("../notification");
 const service = await import("./order.service");
 
 const BUYER = "11111111-1111-4111-8111-111111111111";
@@ -139,7 +141,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(repo.findByKey).mockResolvedValue(undefined);
   vi.mocked(getQuoteForOrder).mockResolvedValue(quote() as never);
-  vi.mocked(getUsersByIds).mockResolvedValue([{ id: BUYER, role: "buyer", fullName: "Misfar", email: "b@example.test" }] as never);
+  const people = [
+    { id: BUYER, role: "buyer", fullName: "Misfar", email: "b@example.test" },
+    { id: SELLER, role: "seller", fullName: "Sami", email: "s@example.test" },
+  ];
+  vi.mocked(getUsersByIds).mockImplementation(async (ids: string[]) => people.filter((person) => ids.includes(person.id)) as never);
   vi.mocked(lockRfqForOrder).mockResolvedValue("quoted");
   vi.mocked(acceptQuoteForOrder).mockResolvedValue(true);
   vi.mocked(repo.insertOrder).mockImplementation(async (_tx, values) =>
@@ -485,7 +491,9 @@ describe("markOrderPaid and expiry", () => {
   });
 
   it("the sweep cancels cash orders the seller did not answer in time; their quotations are valid again", async () => {
-    vi.mocked(repo.cancelUnanswered).mockResolvedValueOnce([{ id: ORDER, quotationId: QUOTE }]);
+    vi.mocked(repo.cancelUnanswered).mockResolvedValueOnce([
+      { id: ORDER, quotationId: QUOTE, number: 1001, buyerUserId: BUYER, sellerUserId: SELLER, buyerName: "Misfar", sellerCompanyName: "DQC", totalAmount: 20500, deliveryDays: 7 },
+    ]);
     expect(await service.cancelUnansweredOrders(now)).toBe(1);
     expect(repo.cancelUnanswered).toHaveBeenCalledWith(TX, { now, reason: service.CANCEL_REASONS.unanswered, limit: 100 });
     expect(releaseQuoteForOrder).toHaveBeenCalledWith(TX, { quotationId: QUOTE, at: now });
@@ -501,5 +509,74 @@ describe("the state machine (one place)", () => {
     expect(t.cancel.from).not.toContain("shipped");
     expect(t.cancel.from).not.toContain("delivered");
     expect(t.cancel.from).not.toContain("paid");
+  });
+});
+
+// ---------------------------------------------------------------- emails (cash orders)
+
+describe("order emails (queued in the same transaction as the change)", () => {
+  const sent = () => vi.mocked(sendOrderUpdateEmail).mock.calls.map(([data, tx]) => ({ ...data, tx }));
+
+  it("a placed cash order emails the SELLER with the deadline", async () => {
+    await service.createOrder(BUYER, input(), now);
+    expect(sent()).toEqual([
+      expect.objectContaining({ to: "s@example.test", side: "seller", kind: "placed", orderReference: "OR-1001", counterpartName: "Misfar", total: "20.500 OMR", tx: TX }),
+    ]);
+    expect(sent()[0]!.respondBy).toMatch(/Nov.*\(Oman time\)/);
+  });
+
+  it("a double submit sends nothing new", async () => {
+    vi.mocked(repo.findByKey).mockResolvedValue(cashRow());
+    await service.createOrder(BUYER, input(), now);
+    expect(sendOrderUpdateEmail).not.toHaveBeenCalled();
+  });
+
+  it("confirm emails the BUYER; a repeated confirm sends nothing", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow());
+    vi.mocked(repo.confirm).mockResolvedValue(cashRow({ status: "confirmed", confirmedAt: now, sellerRespondBy: null }));
+    await service.confirmOrder(SELLER, ORDER, now);
+    expect(sent()).toEqual([expect.objectContaining({ to: "b@example.test", side: "buyer", kind: "confirmed", counterpartName: "DQC", tx: TX })]);
+    vi.mocked(sendOrderUpdateEmail).mockClear();
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "confirmed", confirmedAt: now, sellerRespondBy: null }));
+    await service.confirmOrder(SELLER, ORDER, now);
+    expect(sendOrderUpdateEmail).not.toHaveBeenCalled();
+  });
+
+  it("decline emails the BUYER with the seller's reason", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow());
+    vi.mocked(repo.cancel).mockResolvedValue(cashRow({ status: "cancelled", cancelledAt: now, cancelledBy: "seller", cancelReason: "Out of stock" }));
+    await service.declineOrder(SELLER, ORDER, "Out of stock", now);
+    expect(sent()).toEqual([expect.objectContaining({ to: "b@example.test", kind: "declined", reason: "Out of stock", tx: TX })]);
+  });
+
+  it("a buyer's cancel of a cash order emails the SELLER; an online order's does not", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "confirmed", confirmedAt: now }));
+    vi.mocked(repo.cancel).mockResolvedValue(cashRow({ status: "cancelled", cancelledAt: now, cancelledBy: "buyer" }));
+    await service.cancelOrder(BUYER, ORDER, now);
+    expect(sent()).toEqual([expect.objectContaining({ to: "s@example.test", side: "seller", kind: "cancelled", reason: null })]);
+    vi.mocked(sendOrderUpdateEmail).mockClear();
+    vi.mocked(repo.lockOrder).mockResolvedValue(orderRow());
+    vi.mocked(repo.cancel).mockResolvedValue(orderRow({ status: "cancelled", cancelledAt: now, cancelledBy: "buyer" }));
+    await service.cancelOrder(BUYER, ORDER, now);
+    expect(sendOrderUpdateEmail).not.toHaveBeenCalled();
+  });
+
+  it("a refused change (wrong seller, invalid step) sends nothing", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow());
+    await expect(service.confirmOrder(OTHER_SELLER, ORDER, now)).rejects.toMatchObject({ status: 404 });
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "shipped" }));
+    await expect(service.cancelOrder(BUYER, ORDER, now)).rejects.toMatchObject({ status: 409 });
+    expect(sendOrderUpdateEmail).not.toHaveBeenCalled();
+  });
+
+  it("the lapse sweep emails BOTH sides", async () => {
+    vi.mocked(repo.cancelUnanswered).mockResolvedValueOnce([
+      { id: ORDER, quotationId: QUOTE, number: 1001, buyerUserId: BUYER, sellerUserId: SELLER, buyerName: "Misfar", sellerCompanyName: "DQC", totalAmount: 20500, deliveryDays: 7 },
+    ]);
+    await service.cancelUnansweredOrders(now);
+    expect(sent().map((mail) => [mail.side, mail.kind, mail.to])).toEqual([
+      ["buyer", "lapsed", "b@example.test"],
+      ["seller", "lapsed", "s@example.test"],
+    ]);
   });
 });

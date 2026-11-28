@@ -560,7 +560,7 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   quote reads accepted; seller sees paid, share 19.575 and the address; no
   page scroll on desktop, phone and the zoomed Seller Centre.
 
-### Day 13: cash on delivery orders (Sun 29 Nov; part 1 of 3, API)
+### Day 13: cash on delivery orders (done 28 Nov, a day early)
 - Developer decision 28 Nov: launch with cash on delivery; online payment
   is phase 2. Orders now have `payment_method` (`cash_on_delivery` default;
   `online` refused while `PAYMENT_PROVIDER=none`).
@@ -605,6 +605,19 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   refused, confirm shows the address, buyer sees confirmed, buyer cancels,
   seller sees it, re-order, seller declines with a reason, buyer sees it,
   declined quote cannot be confirmed again; no page scroll; no page errors.
+- **Part 3, emails:** one "order-update" email (worker template), queued in
+  the same transaction as the change, one per order, kind and reader:
+  placed -> seller ("please confirm", deadline in Oman time), confirmed ->
+  buyer ("have <total> ready in cash"), declined -> buyer (with the
+  reason), buyer cancelled a cash order -> seller ("do not send the
+  parts"), lapsed -> both. The quotation email footer now says "Confirm
+  the order on Muhrak, so it is on record and you can report a problem"
+  (was "Pay only on Muhrak"). API tests 488 (emails per action, none on
+  double click or refused changes, template subjects and HTML escaping).
+  End to end on the local database: 40 checks, including every email and
+  5 simultaneous confirms -> exactly one email. Test data removed.
+- On staging, Resend still has no verified domain, so these emails reach
+  only the Resend account owner until a domain is set up (Day 18).
 
 ### Security fixes 8, 9, 10 (Sun 22 Nov, developer request)
 - **Admin on its own host.** Web: with `ADMIN_HOST` set (Vercel), `/admin`
