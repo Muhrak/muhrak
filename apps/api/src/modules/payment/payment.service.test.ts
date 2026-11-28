@@ -48,6 +48,7 @@ function order(overrides: Record<string, unknown> = {}) {
     buyerUserId: BUYER,
     sellerUserId: SELLER,
     status: "awaiting_payment",
+    paymentMethod: "online",
     currency: "OMR",
     totalAmount: 20500,
     platformFeeAmount: 925,
@@ -94,6 +95,12 @@ beforeEach(() => {
 // ---------------------------------------------------------------- start paying
 
 describe("startPayment", () => {
+  it("a cash on delivery order can never be paid online (Day 13), and nothing is created", async () => {
+    vi.mocked(getOrderForPayment).mockResolvedValue(order({ status: "placed", paymentMethod: "cash_on_delivery", paymentDueAt: null }) as never);
+    await expect(service.startPayment(BUYER, ORDER, now)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/cash on delivery/) });
+    expect(repo.insertPending).not.toHaveBeenCalled();
+  });
+
   it("opens a checkout for the order's total, read from the database (the client sends no amount)", async () => {
     vi.mocked(repo.findPendingForOrder).mockResolvedValue(undefined);
     vi.mocked(repo.insertPending).mockResolvedValue(payment({ providerPaymentId: null, checkoutUrl: null, checkoutExpiresAt: null }));

@@ -110,7 +110,7 @@ function ConfirmForm({ quote }: { quote: Quote }) {
     let orderId: string;
     try {
       const delivery = deliveryAddressInputSchema.parse(values);
-      orderId = (await create.mutateAsync({ quotationId: quote.id, orderKey, delivery })).id;
+      orderId = (await create.mutateAsync({ quotationId: quote.id, orderKey, delivery, paymentMethod: "cash_on_delivery" })).id;
     } catch (error) {
       setStep("idle");
       toast.error(error instanceof ApiError ? error.message : "The order could not be confirmed. Please try again.");

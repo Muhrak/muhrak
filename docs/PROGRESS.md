@@ -560,6 +560,36 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   quote reads accepted; seller sees paid, share 19.575 and the address; no
   page scroll on desktop, phone and the zoomed Seller Centre.
 
+### Day 13: cash on delivery orders (Sun 29 Nov; part 1 of 3, API)
+- Developer decision 28 Nov: launch with cash on delivery; online payment
+  is phase 2. Orders now have `payment_method` (`cash_on_delivery` default;
+  `online` refused while `PAYMENT_PROVIDER=none`).
+- Cash order: `placed` (no payment deadline) -> seller `confirm` ->
+  `confirmed`, or seller `decline` (reason 3-300 chars) -> `cancelled`
+  (cancelled_by seller; the quotation is WITHDRAWN so the same quote
+  cannot be ordered again). Seller has 48 h
+  (`ORDER_LIMITS.sellerConfirmHours`, default) or the worker sweep cancels
+  it (cancelled_by system; quotation valid again). Buyer cancels before
+  shipping (placed, confirmed, packed; quotation valid again). The seller
+  sees the address once they confirm. Paying online refuses cash orders.
+- `ORDER_TRANSITIONS` now also lists Day 14 cash steps (pack from
+  confirmed, deliver by the seller, `refused`). Status changes lock the
+  order row, check the transition, then update (one event each).
+- Migration `0021` (additive; uses no new enum value in the same
+  transaction): enum `placed`, `confirmed`, `refused`; columns
+  `payment_method`, `seller_respond_by`, `confirmed_at`, `cancelled_by`
+  (back-filled for Day 12 cancellations); `payment_due_at` now nullable;
+  checks: only online orders have a time to pay or a paid time.
+- Routes: `POST /v1/seller/orders/:id/confirm`, `/decline`.
+- Tests: API 477 (order tests rewritten for cash: wrong seller/buyer/side,
+  double click, races, cancel after shipping, declined then cancelled,
+  online refused, lapse sweep). End to end on the local database: 32
+  checks (5 simultaneous confirms -> one event; cancel vs decline race ->
+  one winner and the matching quotation state; lapse sweep; database
+  refuses a cash order marked paid and edits to events). Test data removed.
+- Web: only kept compiling (labels for the new statuses; Confirm order
+  sends cash on delivery). The real pages are part 2.
+
 ### Security fixes 8, 9, 10 (Sun 22 Nov, developer request)
 - **Admin on its own host.** Web: with `ADMIN_HOST` set (Vercel), `/admin`
   is served only on that host (the public host redirects there; the admin

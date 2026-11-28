@@ -8,6 +8,7 @@ import {
   type OrderListQuery,
   type OrderListResponse,
   type OrderStatus,
+  type PaymentMethod,
   type PaymentStatus,
 } from "../../schemas";
 import type { OrderRow } from "../../db/schema";
@@ -15,13 +16,18 @@ import { env } from "../../config/env";
 import { badRequest, conflict, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { getUsersByIds } from "../auth";
-import { acceptQuoteForOrder, getQuoteForOrder, getQuoteReferences, releaseQuoteForOrder } from "../quotation";
+import { acceptQuoteForOrder, getQuoteForOrder, getQuoteReferences, releaseQuoteForOrder, withdrawQuoteForOrder } from "../quotation";
 import { lockRfqForOrder } from "../rfq";
 import * as repo from "./order.repository";
 
 /**
- * Orders (Day 12, 22 Nov 2026): the buyer confirms a valid quotation and pays
- * Muhrak; Muhrak pays the seller after delivery (payment rules, docs/PLAN.md).
+ * Orders. Day 12 (22 Nov 2026): the buyer confirms a valid quotation.
+ * Day 13 (29 Nov 2026, developer decision 28 Nov): the launch method is CASH
+ * ON DELIVERY: the order starts "placed", the seller confirms or declines it
+ * (48 h, then it lapses), the buyer pays the seller in cash when the parts
+ * arrive ("Cash on delivery rules", docs/PLAN.md). Online payment through
+ * the gateway (Day 12 foundation) is phase 2 and refused while
+ * PAYMENT_PROVIDER=none.
  *
  * Rules:
  * - Only the quotation's own buyer can order it, only while it is active and
@@ -36,7 +42,8 @@ import * as repo from "./order.repository";
  *   each with a row in order_events (append-only).
  * - Only the payment webhook marks an order paid (markOrderPaid, called by
  *   the payment module in its transaction).
- * - The seller sees the delivery address only once the order is paid.
+ * - The seller sees the delivery address only once they confirm a cash
+ *   order (or an online order is paid).
  * - Orders are never deleted.
  */
 
@@ -46,25 +53,39 @@ const HOUR_MS = 3_600_000;
 
 /** The one place that says which status changes are allowed, and who may make them. */
 export const ORDER_TRANSITIONS = {
+  // Cash on delivery (Day 13).
+  /** The seller accepts a cash order. */
+  confirm: { by: "seller", from: ["placed"], to: "confirmed" },
+  /** The seller turns a cash order down, with a reason (its quotation is withdrawn). */
+  decline: { by: "seller", from: ["placed"], to: "cancelled" },
+  /** The seller did not answer in time (the sweep; the quotation is valid again). */
+  lapse: { by: "system", from: ["placed"], to: "cancelled" },
+  /** The buyer cancels: an online order before paying, a cash order before it ships. */
+  cancel: { by: "buyer", from: ["awaiting_payment", "placed", "confirmed", "packed"], to: "cancelled" },
+  // Online payment (phase 2).
   /** The gateway's signed webhook confirmed the payment (markOrderPaid). */
   pay: { by: "system", from: ["awaiting_payment"], to: "paid" },
-  /** The buyer cancels before paying. */
-  cancel: { by: "buyer", from: ["awaiting_payment"], to: "cancelled" },
   /** The time to pay ended (the unpaid-order sweep). */
   expire: { by: "system", from: ["awaiting_payment"], to: "cancelled" },
-  /** Day 14: fulfilment. */
-  pack: { by: "seller", from: ["paid"], to: "packed" },
+  // Fulfilment (Day 14).
+  pack: { by: "seller", from: ["paid", "confirmed"], to: "packed" },
   ship: { by: "seller", from: ["packed"], to: "shipped" },
-  deliver: { by: "buyer", from: ["shipped"], to: "delivered" },
+  /** Cash: the seller delivered and received the cash. Online: the buyer confirms delivery. */
+  deliver: { by: "seller", from: ["shipped"], to: "delivered" },
+  /** Cash: the buyer refused the parts at the door. */
+  refuse: { by: "seller", from: ["shipped"], to: "refused" },
   complete: { by: "system", from: ["delivered"], to: "completed" },
-  /** Day 15: refunds. */
+  /** Online refunds (phase 2). */
   refund: { by: "admin", from: ["paid", "packed", "shipped", "delivered"], to: "refunded" },
 } as const satisfies Record<string, { by: "buyer" | "seller" | "admin" | "system"; from: readonly OrderStatus[]; to: OrderStatus }>;
 
 export const CANCEL_REASONS = {
-  buyer: "Cancelled by the buyer before payment",
+  buyer: "Cancelled by the buyer",
   expired: `Not paid within ${ORDER_LIMITS.paymentHours} hours`,
+  unanswered: `The seller did not confirm within ${ORDER_LIMITS.sellerConfirmHours} hours`,
 } as const;
+
+const allowedFrom = (transition: { from: readonly OrderStatus[] }, status: OrderStatus) => transition.from.includes(status);
 
 // ---------------------------------------------------------------- amounts
 
@@ -103,9 +124,9 @@ const countryName = (code: string) => GCC_COUNTRY_NAMES[code as GccCountry] ?? c
 const money = (amountMinor: number) => ({ amountMinor, currency: "OMR" as const });
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
-/** The seller sees where to deliver only once the buyer has paid. */
+/** The seller sees where to deliver only once they confirm a cash order (or an online order is paid). */
 function deliveryVisible(row: OrderRow, side: OrderSide): boolean {
-  return side === "buyer" || row.paidAt !== null;
+  return side === "buyer" || row.paidAt !== null || row.confirmedAt !== null;
 }
 
 async function toOrders(rows: OrderRow[], side: OrderSide): Promise<Order[]> {
@@ -116,6 +137,7 @@ async function toOrders(rows: OrderRow[], side: OrderSide): Promise<Order[]> {
       id: row.id,
       reference: reference(row.number),
       status: row.status,
+      paymentMethod: row.paymentMethod as PaymentMethod,
       quotationId: row.quotationId,
       quotationReference: quotes.get(row.quotationId) ?? "",
       rfqId: row.rfqId,
@@ -139,10 +161,13 @@ async function toOrders(rows: OrderRow[], side: OrderSide): Promise<Order[]> {
             countryName: countryName(row.deliveryCountry),
           }
         : null,
-      paymentDueAt: row.status === "awaiting_payment" ? row.paymentDueAt.toISOString() : null,
+      paymentDueAt: row.status === "awaiting_payment" ? iso(row.paymentDueAt) : null,
+      sellerRespondBy: row.status === "placed" ? iso(row.sellerRespondBy) : null,
+      confirmedAt: iso(row.confirmedAt),
       payment: payment ? { status: payment.status, updatedAt: payment.updatedAt.toISOString() } : null,
       paidAt: iso(row.paidAt),
       cancelledAt: iso(row.cancelledAt),
+      cancelledBy: (row.cancelledBy as "buyer" | "seller" | "system" | null) ?? null,
       cancelReason: row.cancelReason,
       createdAt: row.createdAt.toISOString(),
     };
@@ -172,9 +197,13 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
   const [buyer] = (await getUsersByIds([buyerUserId])).filter((user) => user.role === "buyer");
   if (!buyer) throw notFound(QUOTE_NOT_FOUND);
 
+  // Online payment is phase 2: refused while no gateway is switched on.
+  const cash = input.paymentMethod === "cash_on_delivery";
+  if (!cash && env.PAYMENT_PROVIDER === "none") throw conflict("Online payment is not available yet. Choose cash on delivery.");
+
   const feeBp = env.PLATFORM_FEE_BP;
   const platformFee = computePlatformFee(quote.subtotalAmount, feeBp);
-  const paymentDueAt = new Date(now.getTime() + ORDER_LIMITS.paymentHours * HOUR_MS);
+  const firstStatus: OrderStatus = cash ? "placed" : "awaiting_payment";
 
   let result: { row: OrderRow; created: boolean } | undefined;
   try {
@@ -198,6 +227,8 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
         rfqId: quote.rfqId,
         quotationId: quote.id,
         orderKey: input.orderKey,
+        status: firstStatus,
+        paymentMethod: input.paymentMethod,
         currency: quote.currency,
         subtotalAmount: quote.subtotalAmount,
         shippingAmount: quote.shippingAmount,
@@ -216,11 +247,12 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
         deliveryNotes: input.delivery.notes,
         deliveryCity: quote.deliveryCity,
         deliveryCountry: quote.deliveryCountry,
-        paymentDueAt,
+        paymentDueAt: cash ? null : new Date(now.getTime() + ORDER_LIMITS.paymentHours * HOUR_MS),
+        sellerRespondBy: cash ? new Date(now.getTime() + ORDER_LIMITS.sellerConfirmHours * HOUR_MS) : null,
         at: now,
       });
       if (!row) throw new KeyRace();
-      await repo.insertEvent(tx, { orderId: row.id, from: null, to: "awaiting_payment", actor: "buyer", actorUserId: buyerUserId, at: now });
+      await repo.insertEvent(tx, { orderId: row.id, from: null, to: firstStatus, actor: "buyer", actorUserId: buyerUserId, at: now });
       return { row, created: true };
     });
   } catch (error) {
@@ -236,7 +268,7 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
   }
   if (!result.created) return { order: await sameForm(result.row, input), created: false };
 
-  logger.info({ orderId: result.row.id, quoteId: quote.id }, "Order confirmed, awaiting payment");
+  logger.info({ orderId: result.row.id, quoteId: quote.id, paymentMethod: input.paymentMethod }, "Order placed");
   return { order: await one(result.row, "buyer"), created: true };
 }
 
@@ -250,7 +282,7 @@ async function notOrderableMessage(status: string, quotationId: string): Promise
   switch (status) {
     case "accepted": {
       const live = await repo.findLiveForQuotation(quotationId);
-      return live ? `You already confirmed this quotation as order ${reference(live.number)}. Open it from Orders to pay.` : "This quotation was already confirmed.";
+      return live ? `You already confirmed this quotation as order ${reference(live.number)}. Open it from Orders.` : "This quotation was already confirmed.";
     }
     case "expired":
       return "This quotation has expired. Ask the seller in chat for a new one.";
@@ -263,26 +295,107 @@ async function notOrderableMessage(status: string, quotationId: string): Promise
   }
 }
 
-// ---------------------------------------------------------------- buyer: cancel before paying
+// ---------------------------------------------------------------- status changes (buyer and seller)
 
+/**
+ * Lock the order, check it belongs to this user and that `transition` is
+ * allowed from its current status, then apply `change` in the same
+ * transaction. `changed: false` returns the current row when the change
+ * does not apply (the caller words the answer).
+ */
+async function changeStatus(
+  side: OrderSide,
+  userId: string,
+  id: string,
+  transition: { from: readonly OrderStatus[] },
+  change: (tx: repo.Tx, row: OrderRow) => Promise<OrderRow | undefined>,
+): Promise<{ row: OrderRow; changed: boolean }> {
+  const result = await repo.inTransaction(async (tx) => {
+    const row = await repo.lockOrder(tx, id);
+    if (!row || ownerOf(row, side) !== userId) return undefined;
+    if (!allowedFrom(transition, row.status)) return { row, changed: false };
+    const updated = await change(tx, row);
+    if (!updated) throw new Error("Order changed while locked");
+    return { row: updated, changed: true };
+  });
+  if (!result) throw notFound(NOT_FOUND);
+  return result;
+}
+
+/** The buyer cancels: an online order before paying, a cash order before it ships. Its quotation is valid again. */
 export async function cancelOrder(buyerUserId: string, id: string, now = new Date()): Promise<Order> {
-  const current = await repo.findOrder(id);
-  if (!current || current.buyerUserId !== buyerUserId) throw notFound(NOT_FOUND);
   const t = ORDER_TRANSITIONS.cancel;
-  const row = await repo.inTransaction(async (tx) => {
-    const cancelled = await repo.cancelByBuyer(tx, { id, buyerUserId, reason: CANCEL_REASONS.buyer, at: now });
+  const { row, changed } = await changeStatus("buyer", buyerUserId, id, t, async (tx, current) => {
+    const cancelled = await repo.cancel(tx, { id, from: current.status, by: "buyer", reason: CANCEL_REASONS.buyer, at: now });
     if (!cancelled) return undefined;
     await releaseQuoteForOrder(tx, { quotationId: cancelled.quotationId, at: now });
-    await repo.insertEvent(tx, { orderId: id, from: t.from[0], to: t.to, actor: "buyer", actorUserId: buyerUserId, at: now });
+    await repo.insertEvent(tx, { orderId: id, from: current.status, to: t.to, actor: "buyer", actorUserId: buyerUserId, at: now });
     return cancelled;
   });
-  if (!row) {
-    const latest = (await repo.findOrder(id)) ?? current;
-    if (latest.status === "cancelled") return one(latest, "buyer"); // already cancelled (double click): same answer
-    throw conflict(latest.status === "awaiting_payment" ? "This order was just changed. Reload to see its current state." : "This order is already paid, so it cannot be cancelled here.");
+  if (!changed) {
+    if (row.status === "cancelled" && row.cancelledBy === "buyer") return one(row, "buyer"); // double click: same answer
+    throw conflict(cannotCancelMessage(row));
   }
   logger.info({ orderId: id }, "Order cancelled by the buyer");
   return one(row, "buyer");
+}
+
+function cannotCancelMessage(row: OrderRow): string {
+  switch (row.status) {
+    case "cancelled":
+      return row.cancelledBy === "seller" ? "The seller already declined this order." : "This order is already cancelled.";
+    case "shipped":
+      return "This order has already shipped, so it can no longer be cancelled.";
+    case "paid":
+      return "This order is already paid, so it cannot be cancelled here.";
+    default:
+      return "This order can no longer be cancelled.";
+  }
+}
+
+/** The seller accepts a placed cash order. From now on they see the delivery address. */
+export async function confirmOrder(sellerUserId: string, id: string, now = new Date()): Promise<Order> {
+  const t = ORDER_TRANSITIONS.confirm;
+  const { row, changed } = await changeStatus("seller", sellerUserId, id, t, async (tx) => {
+    const confirmed = await repo.confirm(tx, { id, at: now });
+    if (!confirmed) return undefined;
+    await repo.insertEvent(tx, { orderId: id, from: "placed", to: t.to, actor: "seller", actorUserId: sellerUserId, at: now });
+    return confirmed;
+  });
+  if (!changed) {
+    if (row.confirmedAt !== null && row.status !== "cancelled") return one(row, "seller"); // already confirmed (double click)
+    throw conflict(sellerCannotAnswerMessage(row));
+  }
+  logger.info({ orderId: id }, "Cash order confirmed by the seller");
+  return one(row, "seller");
+}
+
+/** The seller turns a placed cash order down, saying why. Its quotation is withdrawn, so the buyer cannot simply order it again. */
+export async function declineOrder(sellerUserId: string, id: string, reason: string, now = new Date()): Promise<Order> {
+  const t = ORDER_TRANSITIONS.decline;
+  const { row, changed } = await changeStatus("seller", sellerUserId, id, t, async (tx, current) => {
+    const cancelled = await repo.cancel(tx, { id, from: current.status, by: "seller", reason, at: now });
+    if (!cancelled) return undefined;
+    await withdrawQuoteForOrder(tx, { quotationId: cancelled.quotationId, at: now });
+    await repo.insertEvent(tx, { orderId: id, from: current.status, to: t.to, actor: "seller", actorUserId: sellerUserId, note: reason, at: now });
+    return cancelled;
+  });
+  if (!changed) {
+    if (row.status === "cancelled" && row.cancelledBy === "seller") return one(row, "seller"); // double click
+    throw conflict(sellerCannotAnswerMessage(row));
+  }
+  logger.info({ orderId: id }, "Cash order declined by the seller");
+  return one(row, "seller");
+}
+
+function sellerCannotAnswerMessage(row: OrderRow): string {
+  if (row.status === "cancelled") {
+    if (row.cancelledBy === "buyer") return "The buyer cancelled this order.";
+    if (row.cancelledBy === "system") return "This order was cancelled because it was not confirmed in time.";
+    return "This order is already cancelled.";
+  }
+  if (row.paymentMethod !== "cash_on_delivery") return "This order is paid online; there is nothing to confirm.";
+  return "This order was already answered. Reload to see its current state.";
 }
 
 // ---------------------------------------------------------------- reading (buyer and seller)
@@ -325,7 +438,9 @@ export interface OrderForPayment {
   totalAmount: number;
   platformFeeAmount: number;
   sellerAmount: number;
-  paymentDueAt: Date;
+  paymentMethod: PaymentMethod;
+  /** Online orders only. */
+  paymentDueAt: Date | null;
 }
 
 function forPayment(row: OrderRow): OrderForPayment {
@@ -339,6 +454,7 @@ function forPayment(row: OrderRow): OrderForPayment {
     totalAmount: row.totalAmount,
     platformFeeAmount: row.platformFeeAmount,
     sellerAmount: row.sellerAmount,
+    paymentMethod: row.paymentMethod as PaymentMethod,
     paymentDueAt: row.paymentDueAt,
   };
 }
@@ -373,6 +489,24 @@ export async function expireUnpaidOrders(now = new Date()): Promise<number> {
       for (const order of due) {
         await releaseQuoteForOrder(tx, { quotationId: order.quotationId, at: now });
         await repo.insertEvent(tx, { orderId: order.id, from: t.from[0], to: t.to, actor: "system", actorUserId: null, note: CANCEL_REASONS.expired, at: now });
+      }
+      return due.length;
+    });
+    total += count;
+    if (count < 100) return total;
+  }
+}
+
+/** Cancel cash orders the seller did not confirm in time; their quotations are valid again. Safe with several API copies. */
+export async function cancelUnansweredOrders(now = new Date()): Promise<number> {
+  const t = ORDER_TRANSITIONS.lapse;
+  let total = 0;
+  for (;;) {
+    const count = await repo.inTransaction(async (tx) => {
+      const due = await repo.cancelUnanswered(tx, { now, reason: CANCEL_REASONS.unanswered, limit: 100 });
+      for (const order of due) {
+        await releaseQuoteForOrder(tx, { quotationId: order.quotationId, at: now });
+        await repo.insertEvent(tx, { orderId: order.id, from: t.from[0], to: t.to, actor: "system", actorUserId: null, note: CANCEL_REASONS.unanswered, at: now });
       }
       return due.length;
     });

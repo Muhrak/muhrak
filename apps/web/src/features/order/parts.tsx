@@ -15,6 +15,12 @@ export const orderDateTime = (iso: string) => dateTimeFormat.format(new Date(iso
 /** What each side needs to hear about the status. */
 export function orderStatus(status: OrderStatus, side: PortalSide): { label: string; tone: Tone } {
   switch (status) {
+    case "placed":
+      return { label: side === "seller" ? "New · to confirm" : "Waiting for the seller", tone: side === "seller" ? "new" : "neutral" };
+    case "confirmed":
+      return { label: side === "seller" ? "Confirmed · to pack" : "Confirmed", tone: "done" };
+    case "refused":
+      return { label: "Refused at delivery", tone: "closed" };
     case "awaiting_payment":
       return { label: side === "buyer" ? "To pay" : "Awaiting payment", tone: side === "buyer" ? "new" : "neutral" };
     case "paid":

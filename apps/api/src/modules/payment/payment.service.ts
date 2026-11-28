@@ -80,10 +80,13 @@ export async function startPayment(buyerUserId: string, orderId: string, now = n
   const gateway = getProvider();
   const order = await getOrderForPayment(orderId);
   if (!order || order.buyerUserId !== buyerUserId) throw notFound(NOT_FOUND);
+  // Cash on delivery orders (Day 13) are paid to the seller in cash, never here.
+  if (order.paymentMethod !== "online") throw conflict("This order is paid in cash on delivery, not online.");
   if (order.status !== "awaiting_payment") {
     throw conflict(order.status === "cancelled" ? "This order was cancelled, so it cannot be paid." : "This order is already paid.");
   }
-  if (order.paymentDueAt.getTime() <= now.getTime()) throw conflict("The time to pay this order has ended. Confirm the quotation again to order it.");
+  const paymentDueAt = order.paymentDueAt;
+  if (!paymentDueAt || paymentDueAt.getTime() <= now.getTime()) throw conflict("The time to pay this order has ended. Confirm the quotation again to order it.");
   if (!gateway) throw paymentsOff();
 
   // An open checkout for this order: send the buyer back to it (one live checkout per order, so one payment).
@@ -98,7 +101,7 @@ export async function startPayment(buyerUserId: string, orderId: string, now = n
   const payment = await repo.insertPending({ orderId: order.id, buyerUserId, provider: gateway.name, currency: order.currency, amount: order.totalAmount, at: now });
   if (!payment) throw conflict("A payment for this order is being started. Please try again in a moment.");
 
-  const expiresAt = new Date(Math.min(order.paymentDueAt.getTime(), now.getTime() + CHECKOUT_MINUTES * MINUTE_MS));
+  const expiresAt = new Date(Math.min(paymentDueAt.getTime(), now.getTime() + CHECKOUT_MINUTES * MINUTE_MS));
   let checkout;
   try {
     checkout = await gateway.createCheckout({

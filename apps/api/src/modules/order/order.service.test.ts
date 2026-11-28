@@ -19,8 +19,11 @@ vi.mock("./order.repository", () => ({
   insertOrder: vi.fn(),
   insertEvent: vi.fn(),
   markPaid: vi.fn(),
-  cancelByBuyer: vi.fn(),
+  lockOrder: vi.fn(),
+  confirm: vi.fn(),
+  cancel: vi.fn(),
   cancelDue: vi.fn(),
+  cancelUnanswered: vi.fn(),
   listFor: vi.fn(),
   latestForBuyer: vi.fn(),
   findMany: vi.fn(),
@@ -31,12 +34,13 @@ vi.mock("../quotation", () => ({
   getQuoteReferences: vi.fn(async () => new Map([["55555555-5555-4555-8555-555555555555", "QT-1001"]])),
   acceptQuoteForOrder: vi.fn(),
   releaseQuoteForOrder: vi.fn(),
+  withdrawQuoteForOrder: vi.fn(),
 }));
 vi.mock("../rfq", () => ({ lockRfqForOrder: vi.fn() }));
 
 const repo = await import("./order.repository");
 const { getUsersByIds } = await import("../auth");
-const { getQuoteForOrder, acceptQuoteForOrder, releaseQuoteForOrder } = await import("../quotation");
+const { getQuoteForOrder, acceptQuoteForOrder, releaseQuoteForOrder, withdrawQuoteForOrder } = await import("../quotation");
 const { lockRfqForOrder } = await import("../rfq");
 const service = await import("./order.service");
 
@@ -79,8 +83,14 @@ function input(overrides: Partial<OrderCreateInput> = {}): OrderCreateInput {
     quotationId: QUOTE,
     orderKey: KEY,
     delivery: { recipientName: "Misfar", phone: "+968 9123 4567", addressLine: "Way 3021, Building 12, Al Khoud", notes: null },
+    paymentMethod: "cash_on_delivery",
     ...overrides,
   };
+}
+
+/** A cash on delivery order just placed (Day 13). */
+function cashRow(overrides: Partial<OrderRow> = {}): OrderRow {
+  return orderRow({ status: "placed", paymentMethod: "cash_on_delivery", paymentDueAt: null, sellerRespondBy: new Date(now.getTime() + 48 * 3_600_000), ...overrides });
 }
 
 function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
@@ -93,6 +103,7 @@ function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     quotationId: QUOTE,
     orderKey: KEY,
     status: "awaiting_payment",
+    paymentMethod: "online",
     currency: "OMR",
     subtotalAmount: 18500,
     shippingAmount: 2000,
@@ -113,7 +124,10 @@ function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     deliveryCountry: "OM",
     paymentDueAt: new Date(now.getTime() + 24 * 3_600_000),
     paidAt: null,
+    sellerRespondBy: null,
+    confirmedAt: null,
     cancelledAt: null,
+    cancelledBy: null,
     cancelReason: null,
     createdAt: now,
     updatedAt: now,
@@ -128,7 +142,9 @@ beforeEach(() => {
   vi.mocked(getUsersByIds).mockResolvedValue([{ id: BUYER, role: "buyer", fullName: "Misfar", email: "b@example.test" }] as never);
   vi.mocked(lockRfqForOrder).mockResolvedValue("quoted");
   vi.mocked(acceptQuoteForOrder).mockResolvedValue(true);
-  vi.mocked(repo.insertOrder).mockImplementation(async (_tx, values) => orderRow({ platformFeeAmount: values.platformFeeAmount, sellerAmount: values.sellerAmount }));
+  vi.mocked(repo.insertOrder).mockImplementation(async (_tx, values) =>
+    orderRow({ status: values.status, paymentMethod: values.paymentMethod, paymentDueAt: values.paymentDueAt ?? null, sellerRespondBy: values.sellerRespondBy ?? null, platformFeeAmount: values.platformFeeAmount, sellerAmount: values.sellerAmount }),
+  );
 });
 
 // ---------------------------------------------------------------- fee
@@ -182,13 +198,31 @@ describe("createOrder", () => {
       sellerAmount: 19575,
       deliveryCity: "Muscat",
       deliveryCountry: "OM",
-      paymentDueAt: new Date(now.getTime() + 24 * 3_600_000),
+      status: "placed",
+      paymentMethod: "cash_on_delivery",
+      paymentDueAt: null,
+      sellerRespondBy: new Date(now.getTime() + 48 * 3_600_000),
     });
-    expect(repo.insertEvent).toHaveBeenCalledWith(TX, expect.objectContaining({ to: "awaiting_payment", actor: "buyer", actorUserId: BUYER }));
+    expect(repo.insertEvent).toHaveBeenCalledWith(TX, expect.objectContaining({ from: null, to: "placed", actor: "buyer", actorUserId: BUYER }));
+    expect(order.status).toBe("placed");
+    expect(order.paymentMethod).toBe("cash_on_delivery");
+    expect(order.sellerRespondBy).toBe(new Date(now.getTime() + 48 * 3_600_000).toISOString());
     // The buyer never sees Muhrak's fee or the seller's share.
     expect(order.total.amountMinor).toBe(20500);
     expect(order.platformFee).toBeNull();
     expect(order.sellerAmount).toBeNull();
+  });
+
+  it("cash on delivery is the default when the client sends no method", () => {
+    const { paymentMethod: _omit, ...rest } = input();
+    expect(orderCreateSchema.parse(rest).paymentMethod).toBe("cash_on_delivery");
+    expect(orderCreateSchema.safeParse({ ...rest, paymentMethod: "card" }).success).toBe(false);
+  });
+
+  it("online payment is refused while no gateway is switched on (phase 2), and nothing is written", async () => {
+    await expect(service.createOrder(BUYER, input({ paymentMethod: "online" }), now)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/cash on delivery/) });
+    expect(repo.inTransaction).not.toHaveBeenCalled();
+    expect(repo.insertOrder).not.toHaveBeenCalled();
   });
 
   it("another buyer's quotation is not found, and nothing is written", async () => {
@@ -258,44 +292,149 @@ describe("createOrder", () => {
   });
 });
 
-// ---------------------------------------------------------------- cancel
+// ---------------------------------------------------------------- buyer cancels
 
 describe("cancelOrder", () => {
-  it("the buyer cancels before paying: the quotation becomes valid again and the event is logged, in one transaction", async () => {
-    vi.mocked(repo.findOrder).mockResolvedValue(orderRow());
-    vi.mocked(repo.cancelByBuyer).mockResolvedValue(orderRow({ status: "cancelled", cancelledAt: now, cancelReason: service.CANCEL_REASONS.buyer }));
+  it.each(["placed", "confirmed", "packed"] as const)("the buyer cancels a %s cash order: quotation valid again, event logged, in one transaction", async (status) => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status, confirmedAt: status === "placed" ? null : now }));
+    vi.mocked(repo.cancel).mockResolvedValue(cashRow({ status: "cancelled", cancelledAt: now, cancelledBy: "buyer", cancelReason: service.CANCEL_REASONS.buyer }));
     const order = await service.cancelOrder(BUYER, ORDER, now);
     expect(order.status).toBe("cancelled");
+    expect(order.cancelledBy).toBe("buyer");
+    expect(repo.cancel).toHaveBeenCalledWith(TX, { id: ORDER, from: status, by: "buyer", reason: service.CANCEL_REASONS.buyer, at: now });
     expect(releaseQuoteForOrder).toHaveBeenCalledWith(TX, { quotationId: QUOTE, at: now });
-    expect(repo.insertEvent).toHaveBeenCalledWith(TX, expect.objectContaining({ from: "awaiting_payment", to: "cancelled", actor: "buyer" }));
+    expect(repo.insertEvent).toHaveBeenCalledWith(TX, expect.objectContaining({ from: status, to: "cancelled", actor: "buyer" }));
   });
 
-  it("another buyer or the seller cannot cancel: not found", async () => {
-    vi.mocked(repo.findOrder).mockResolvedValue(orderRow());
+  it("an unpaid online order can still be cancelled (Day 12 rule kept)", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(orderRow());
+    vi.mocked(repo.cancel).mockResolvedValue(orderRow({ status: "cancelled", cancelledAt: now, cancelledBy: "buyer" }));
+    expect((await service.cancelOrder(BUYER, ORDER, now)).status).toBe("cancelled");
+  });
+
+  it("another buyer or the seller cannot cancel: not found, nothing changes", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow());
     await expect(service.cancelOrder(OTHER_BUYER, ORDER, now)).rejects.toMatchObject({ status: 404 });
     await expect(service.cancelOrder(SELLER, ORDER, now)).rejects.toMatchObject({ status: 404 });
-    expect(repo.cancelByBuyer).not.toHaveBeenCalled();
+    expect(repo.cancel).not.toHaveBeenCalled();
   });
 
-  it("a paid order cannot be cancelled here (refunds are an admin action)", async () => {
-    vi.mocked(repo.findOrder).mockResolvedValue(orderRow({ status: "paid", paidAt: now }));
-    vi.mocked(repo.cancelByBuyer).mockResolvedValue(undefined);
-    await expect(service.cancelOrder(BUYER, ORDER, now)).rejects.toMatchObject({ status: 409 });
+  it.each([
+    ["shipped", /already shipped/],
+    ["delivered", /no longer be cancelled/],
+    ["paid", /already paid/],
+  ] as const)("a %s order cannot be cancelled", async (status, message) => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status }));
+    await expect(service.cancelOrder(BUYER, ORDER, now)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(message) });
+    expect(repo.cancel).not.toHaveBeenCalled();
     expect(releaseQuoteForOrder).not.toHaveBeenCalled();
   });
 
   it("cancelling twice (double click) gives the same answer without a second event", async () => {
-    vi.mocked(repo.findOrder).mockResolvedValue(orderRow({ status: "cancelled", cancelledAt: now, cancelReason: "x" }));
-    vi.mocked(repo.cancelByBuyer).mockResolvedValue(undefined);
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "cancelled", cancelledAt: now, cancelledBy: "buyer", cancelReason: "x" }));
     const order = await service.cancelOrder(BUYER, ORDER, now);
     expect(order.status).toBe("cancelled");
+    expect(repo.cancel).not.toHaveBeenCalled();
     expect(repo.insertEvent).not.toHaveBeenCalled();
+  });
+
+  it("an order the seller declined cannot be 'cancelled' by the buyer afterwards", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "cancelled", cancelledAt: now, cancelledBy: "seller", cancelReason: "Out of stock" }));
+    await expect(service.cancelOrder(BUYER, ORDER, now)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/declined/) });
+  });
+});
+
+// ---------------------------------------------------------------- seller confirms or declines (cash)
+
+describe("confirmOrder", () => {
+  it("the seller confirms a placed cash order, with an event, and now sees the address", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow());
+    vi.mocked(repo.confirm).mockResolvedValue(cashRow({ status: "confirmed", confirmedAt: now, sellerRespondBy: null }));
+    const order = await service.confirmOrder(SELLER, ORDER, now);
+    expect(order.status).toBe("confirmed");
+    expect(order.delivery).toMatchObject({ phone: "+968 9123 4567", addressLine: "Way 3021, Building 12, Al Khoud" });
+    expect(order.sellerRespondBy).toBeNull();
+    expect(repo.insertEvent).toHaveBeenCalledWith(TX, expect.objectContaining({ from: "placed", to: "confirmed", actor: "seller", actorUserId: SELLER }));
+  });
+
+  it("another seller, or the buyer, cannot confirm: not found", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow());
+    await expect(service.confirmOrder(OTHER_SELLER, ORDER, now)).rejects.toMatchObject({ status: 404 });
+    await expect(service.confirmOrder(BUYER, ORDER, now)).rejects.toMatchObject({ status: 404 });
+    expect(repo.confirm).not.toHaveBeenCalled();
+  });
+
+  it("confirming twice (double click) gives the same answer without a second event", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "confirmed", confirmedAt: now, sellerRespondBy: null }));
+    expect((await service.confirmOrder(SELLER, ORDER, now)).status).toBe("confirmed");
+    expect(repo.confirm).not.toHaveBeenCalled();
+    expect(repo.insertEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["buyer", /buyer cancelled/],
+    ["system", /not confirmed in time/],
+  ] as const)("an order cancelled by the %s cannot be confirmed (race with the cancel)", async (by, message) => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "cancelled", cancelledAt: now, cancelledBy: by, cancelReason: "x", sellerRespondBy: null }));
+    await expect(service.confirmOrder(SELLER, ORDER, now)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(message) });
+    expect(repo.confirm).not.toHaveBeenCalled();
+  });
+
+  it("an online order has nothing to confirm", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(orderRow({ status: "paid", paidAt: now }));
+    await expect(service.confirmOrder(SELLER, ORDER, now)).rejects.toMatchObject({ status: 409 });
+    expect(repo.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("declineOrder", () => {
+  it("the seller declines with a reason: cancelled by the seller, quotation withdrawn (not reopened), event with the reason", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow());
+    vi.mocked(repo.cancel).mockResolvedValue(cashRow({ status: "cancelled", cancelledAt: now, cancelledBy: "seller", cancelReason: "Out of stock", sellerRespondBy: null }));
+    const order = await service.declineOrder(SELLER, ORDER, "Out of stock", now);
+    expect(order).toMatchObject({ status: "cancelled", cancelledBy: "seller", cancelReason: "Out of stock" });
+    expect(order.delivery).toBeNull(); // never confirmed: the seller never sees the address
+    expect(repo.cancel).toHaveBeenCalledWith(TX, { id: ORDER, from: "placed", by: "seller", reason: "Out of stock", at: now });
+    expect(withdrawQuoteForOrder).toHaveBeenCalledWith(TX, { quotationId: QUOTE, at: now });
+    expect(releaseQuoteForOrder).not.toHaveBeenCalled();
+    expect(repo.insertEvent).toHaveBeenCalledWith(TX, expect.objectContaining({ to: "cancelled", actor: "seller", note: "Out of stock" }));
+  });
+
+  it("another seller cannot decline; a confirmed order cannot be declined", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow());
+    await expect(service.declineOrder(OTHER_SELLER, ORDER, "No", now)).rejects.toMatchObject({ status: 404 });
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "confirmed", confirmedAt: now, sellerRespondBy: null }));
+    await expect(service.declineOrder(SELLER, ORDER, "Changed my mind", now)).rejects.toMatchObject({ status: 409 });
+    expect(repo.cancel).not.toHaveBeenCalled();
+    expect(withdrawQuoteForOrder).not.toHaveBeenCalled();
+  });
+
+  it("declining twice gives the same answer without a second event", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "cancelled", cancelledAt: now, cancelledBy: "seller", cancelReason: "Out of stock" }));
+    expect((await service.declineOrder(SELLER, ORDER, "Out of stock", now)).status).toBe("cancelled");
+    expect(repo.insertEvent).not.toHaveBeenCalled();
+  });
+
+  it("the decline reason must be plain text of 3 to 300 characters", async () => {
+    const { orderDeclineSchema } = await import("../../schemas");
+    expect(orderDeclineSchema.safeParse({ reason: "No" }).success).toBe(false);
+    expect(orderDeclineSchema.safeParse({ reason: "x".repeat(301) }).success).toBe(false);
+    expect(orderDeclineSchema.safeParse({ reason: "Out\u0000of stock" }).success).toBe(false);
+    expect(orderDeclineSchema.parse({ reason: "  Out of stock  " }).reason).toBe("Out of stock");
   });
 });
 
 // ---------------------------------------------------------------- reading
 
 describe("reading orders", () => {
+  it("the seller does not see the address of a cash order before confirming it", async () => {
+    vi.mocked(repo.findOrder).mockResolvedValue(cashRow());
+    const order = await service.getOrder("seller", SELLER, ORDER);
+    expect(order.delivery).toBeNull();
+    // The buyer always sees their own address.
+    expect((await service.getOrder("buyer", BUYER, ORDER)).delivery).not.toBeNull();
+  });
+
   it("the seller does not see the delivery address or phone before the order is paid", async () => {
     vi.mocked(repo.findOrder).mockResolvedValue(orderRow());
     const order = await service.getOrder("seller", SELLER, ORDER);
@@ -343,5 +482,24 @@ describe("markOrderPaid and expiry", () => {
     expect(await service.expireUnpaidOrders(now)).toBe(1);
     expect(releaseQuoteForOrder).toHaveBeenCalledWith(TX, { quotationId: QUOTE, at: now });
     expect(repo.insertEvent).toHaveBeenCalledWith(TX, expect.objectContaining({ to: "cancelled", actor: "system" }));
+  });
+
+  it("the sweep cancels cash orders the seller did not answer in time; their quotations are valid again", async () => {
+    vi.mocked(repo.cancelUnanswered).mockResolvedValueOnce([{ id: ORDER, quotationId: QUOTE }]);
+    expect(await service.cancelUnansweredOrders(now)).toBe(1);
+    expect(repo.cancelUnanswered).toHaveBeenCalledWith(TX, { now, reason: service.CANCEL_REASONS.unanswered, limit: 100 });
+    expect(releaseQuoteForOrder).toHaveBeenCalledWith(TX, { quotationId: QUOTE, at: now });
+    expect(repo.insertEvent).toHaveBeenCalledWith(TX, expect.objectContaining({ from: "placed", to: "cancelled", actor: "system", note: service.CANCEL_REASONS.unanswered }));
+  });
+});
+
+describe("the state machine (one place)", () => {
+  it("cash orders: confirm and decline only from placed; the buyer cancels only before shipping", () => {
+    const t = service.ORDER_TRANSITIONS;
+    expect(t.confirm.from).toEqual(["placed"]);
+    expect(t.decline.from).toEqual(["placed"]);
+    expect(t.cancel.from).not.toContain("shipped");
+    expect(t.cancel.from).not.toContain("delivered");
+    expect(t.cancel.from).not.toContain("paid");
   });
 });

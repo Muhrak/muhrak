@@ -10,5 +10,6 @@ export {
   getQuoteReferences,
   QUOTE_TRANSITIONS,
   releaseQuoteForOrder,
+  withdrawQuoteForOrder,
 } from "./quotation.service";
 export type { Tx as QuoteTx } from "./quotation.repository";

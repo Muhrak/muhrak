@@ -11,7 +11,10 @@ export function inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(work);
 }
 
-export type NewOrder = Omit<typeof orders.$inferInsert, "id" | "number" | "status" | "paidAt" | "cancelledAt" | "cancelReason" | "createdAt" | "updatedAt"> & { at: Date };
+export type NewOrder = Omit<typeof orders.$inferInsert, "id" | "number" | "paidAt" | "confirmedAt" | "cancelledAt" | "cancelledBy" | "cancelReason" | "createdAt" | "updatedAt"> & {
+  status: OrderStatus;
+  at: Date;
+};
 
 export async function findOrder(id: string, tx?: Tx): Promise<OrderRow | undefined> {
   const rows = await (tx ?? db).select().from(orders).where(eq(orders.id, id)).limit(1);
@@ -74,20 +77,53 @@ export async function markPaid(tx: Tx, input: { id: string; at: Date }): Promise
   return rows[0];
 }
 
-/** Awaiting payment -> cancelled, for this buyer (buyer cancels). */
-export async function cancelByBuyer(tx: Tx, input: { id: string; buyerUserId: string; reason: string; at: Date }): Promise<OrderRow | undefined> {
+/** Read an order and lock its row until the transaction ends (status changes read, check, then update). */
+export async function lockOrder(tx: Tx, id: string): Promise<OrderRow | undefined> {
+  const rows = await tx.select().from(orders).where(eq(orders.id, id)).for("update").limit(1);
+  return rows[0];
+}
+
+/** Placed -> confirmed (cash order, the seller confirms). Conditional on the status the caller checked. */
+export async function confirm(tx: Tx, input: { id: string; at: Date }): Promise<OrderRow | undefined> {
   const rows = await tx
     .update(orders)
-    .set({ status: "cancelled", cancelledAt: input.at, cancelReason: input.reason, updatedAt: input.at })
-    .where(and(eq(orders.id, input.id), eq(orders.buyerUserId, input.buyerUserId), eq(orders.status, "awaiting_payment")))
+    .set({ status: "confirmed", confirmedAt: input.at, sellerRespondBy: null, updatedAt: input.at })
+    .where(and(eq(orders.id, input.id), eq(orders.status, "placed")))
     .returning();
   return rows[0];
+}
+
+/** Any allowed status -> cancelled, recording who and why. Conditional on the status the caller checked. */
+export async function cancel(tx: Tx, input: { id: string; from: OrderStatus; by: "buyer" | "seller" | "system"; reason: string; at: Date }): Promise<OrderRow | undefined> {
+  const rows = await tx
+    .update(orders)
+    .set({ status: "cancelled", cancelledAt: input.at, cancelledBy: input.by, cancelReason: input.reason, sellerRespondBy: null, updatedAt: input.at })
+    .where(and(eq(orders.id, input.id), eq(orders.status, input.from)))
+    .returning();
+  return rows[0];
+}
+
+/** Cash orders the seller did not answer in time -> cancelled, a batch at a time (SKIP LOCKED: safe with several API copies). */
+export async function cancelUnanswered(tx: Tx, input: { now: Date; reason: string; limit: number }): Promise<{ id: string; quotationId: string }[]> {
+  const result = await tx.execute(sql`
+    update ${orders} set status = 'cancelled', cancelled_at = ${input.now}, cancelled_by = 'system', cancel_reason = ${input.reason},
+      seller_respond_by = null, updated_at = ${input.now}
+    where id in (
+      select id from ${orders}
+      where seller_respond_by is not null and seller_respond_by <= ${input.now} and status = 'placed'
+      order by seller_respond_by
+      limit ${input.limit}
+      for update skip locked
+    )
+    returning id, quotation_id
+  `);
+  return (result.rows as { id: string; quotation_id: string }[]).map((row) => ({ id: row.id, quotationId: row.quotation_id }));
 }
 
 /** Unpaid orders past their time -> cancelled, a batch at a time. Safe with several API copies (SKIP LOCKED). */
 export async function cancelDue(tx: Tx, input: { now: Date; reason: string; limit: number }): Promise<{ id: string; quotationId: string }[]> {
   const result = await tx.execute(sql`
-    update ${orders} set status = 'cancelled', cancelled_at = ${input.now}, cancel_reason = ${input.reason}, updated_at = ${input.now}
+    update ${orders} set status = 'cancelled', cancelled_at = ${input.now}, cancelled_by = 'system', cancel_reason = ${input.reason}, updated_at = ${input.now}
     where id in (
       select id from ${orders}
       where status = 'awaiting_payment' and payment_due_at <= ${input.now}

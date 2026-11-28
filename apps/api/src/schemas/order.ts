@@ -15,21 +15,39 @@ import { moneySchema } from "./money-schema";
  *   for them); the buyer adds the recipient, phone and street address. The
  *   seller sees these only after payment, so deals stay on Muhrak.
  *
+ * Cash on delivery (Day 13, 29 Nov 2026; the launch method, developer
+ * decision 28 Nov): the buyer pays the seller in cash when the parts arrive.
+ * Muhrak takes no payment; the seller sees the address once they confirm.
+ *
  * Lifecycle (ORDER_TRANSITIONS in order.service.ts, one place):
- *   awaiting_payment -> paid -> packed -> shipped -> delivered -> completed
- *   awaiting_payment -> cancelled  (buyer cancels, or the time to pay ends)
- *   paid … delivered -> refunded   (admin, Day 15)
+ *   cash:   placed -> confirmed -> packed -> shipped -> delivered -> completed
+ *           placed -> cancelled  (seller declines, buyer cancels, or the seller does not answer in time)
+ *           confirmed, packed -> cancelled (buyer cancels before shipping)
+ *           shipped -> refused (buyer refused at the door, Day 14)
+ *   online (phase 2, off at launch):
+ *           awaiting_payment -> paid -> packed -> shipped -> delivered -> completed
+ *           awaiting_payment -> cancelled  (buyer cancels, or the time to pay ends)
+ *           paid … delivered -> refunded   (admin)
  */
 
 export const ORDER_LIMITS = {
   /** Hours the buyer has to pay after confirming (developer default, 22 Nov 2026). */
   paymentHours: 24,
+  /** Cash orders: hours the seller has to confirm or decline before the order is cancelled (default, 29 Nov 2026). */
+  sellerConfirmHours: 48,
 } as const;
 
-export const orderStatusSchema = z.enum(["awaiting_payment", "paid", "packed", "shipped", "delivered", "completed", "cancelled", "refunded"]);
+export const orderStatusSchema = z.enum(["placed", "confirmed", "awaiting_payment", "paid", "packed", "shipped", "delivered", "completed", "cancelled", "refused", "refunded"]);
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 
+/** "cash_on_delivery" at launch; "online" is phase 2 (refused while no gateway is switched on). */
+export const paymentMethodSchema = z.enum(["cash_on_delivery", "online"]);
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  placed: "Placed",
+  confirmed: "Confirmed",
+  refused: "Refused at delivery",
   awaiting_payment: "Awaiting payment",
   paid: "Paid",
   packed: "Packed",
@@ -85,8 +103,13 @@ export const orderCreateSchema = z.object({
   quotationId: z.string().uuid(),
   orderKey: z.string().uuid(),
   delivery: deliveryAddressInputSchema,
+  paymentMethod: paymentMethodSchema.default("cash_on_delivery"),
 });
 export type OrderCreateInput = z.infer<typeof orderCreateSchema>;
+
+/** POST /v1/seller/orders/:id/decline: the seller says why (the buyer sees it). */
+export const orderDeclineSchema = z.object({ reason: line(3, 300) });
+export type OrderDeclineInput = z.infer<typeof orderDeclineSchema>;
 
 /** GET /v1/{buyer|seller}/orders: newest first. */
 export const orderListQuerySchema = z.object({
@@ -106,7 +129,7 @@ export const orderDeliverySchema = z.object({
 
 /**
  * An order as its buyer or seller sees it. `delivery` is null for the
- * seller until the order is paid. The seller's payout share is only on the
+ * seller until they confirm a cash order (or an online order is paid). The seller's payout share is only on the
  * seller's side (`sellerAmount`, after Muhrak's fee).
  */
 export const orderSchema = z.object({
@@ -114,6 +137,7 @@ export const orderSchema = z.object({
   /** Human reference, e.g. "OR-1001". */
   reference: z.string(),
   status: orderStatusSchema,
+  paymentMethod: paymentMethodSchema,
   quotationId: z.string().uuid(),
   quotationReference: z.string(),
   rfqId: z.string().uuid(),
@@ -130,12 +154,16 @@ export const orderSchema = z.object({
   platformFee: moneySchema.nullable(),
   deliveryDays: z.number().int(),
   delivery: orderDeliverySchema.nullable(),
-  /** While awaiting payment: when the order is cancelled if not paid. */
+  /** While awaiting payment (online): when the order is cancelled if not paid. */
   paymentDueAt: z.string().nullable(),
+  /** While placed (cash): when the order is cancelled if the seller has not answered. */
+  sellerRespondBy: z.string().nullable(),
+  confirmedAt: z.string().nullable(),
   /** The latest payment attempt, if any. */
   payment: z.object({ status: paymentStatusSchema, updatedAt: z.string() }).nullable(),
   paidAt: z.string().nullable(),
   cancelledAt: z.string().nullable(),
+  cancelledBy: z.enum(["buyer", "seller", "system"]).nullable(),
   cancelReason: z.string().nullable(),
   createdAt: z.string(),
 });

@@ -169,6 +169,16 @@ export async function release(tx: Tx, input: { id: string; at: Date }): Promise<
   return row?.status === "active" || row?.status === "expired" ? row.status : undefined;
 }
 
+/** Its cash order was declined by the seller: accepted -> withdrawn (the seller does not stand by it any more). */
+export async function withdrawAccepted(tx: Tx, input: { id: string; at: Date }): Promise<boolean> {
+  const rows = await tx
+    .update(quotations)
+    .set({ status: "withdrawn", closedAt: input.at, updatedAt: input.at })
+    .where(and(eq(quotations.id, input.id), eq(quotations.status, "accepted")))
+    .returning({ id: quotations.id });
+  return rows.length === 1;
+}
+
 /** True while the request has an accepted quotation (an order awaiting payment or paid). */
 export async function hasAccepted(tx: Tx, rfqId: string): Promise<boolean> {
   const rows = await tx

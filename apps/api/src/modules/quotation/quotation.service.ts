@@ -60,6 +60,8 @@ export const QUOTE_TRANSITIONS = {
   accept: { by: "buyer", from: ["active"], to: "accepted" },
   /** Its order is cancelled before payment: valid again, or expired if its time has passed (repository release). */
   release: { by: "system", from: ["accepted"], to: "active" },
+  /** The seller declines its cash order (Day 13): the buyer cannot order it again (repository withdrawAccepted). */
+  decline: { by: "seller", from: ["accepted"], to: "withdrawn" },
 } as const satisfies Record<string, { by: "buyer" | "seller" | "system"; from: readonly QuoteStatus[]; to: QuoteStatus }>;
 
 // ---------------------------------------------------------------- amounts
@@ -451,6 +453,11 @@ export async function acceptQuoteForOrder(tx: repo.Tx, input: { quotationId: str
 /** QUOTE_TRANSITIONS.release, in the cancelling transaction: the quotation can be confirmed again while still valid. */
 export async function releaseQuoteForOrder(tx: repo.Tx, input: { quotationId: string; at: Date }): Promise<void> {
   await repo.release(tx, { id: input.quotationId, at: input.at });
+}
+
+/** QUOTE_TRANSITIONS.decline, in the order's transaction: the seller declined the order, so the quotation is withdrawn. */
+export async function withdrawQuoteForOrder(tx: repo.Tx, input: { quotationId: string; at: Date }): Promise<void> {
+  await repo.withdrawAccepted(tx, { id: input.quotationId, at: input.at });
 }
 
 // ---------------------------------------------------------------- helpers

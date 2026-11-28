@@ -4,7 +4,7 @@ import { claimDueJobs, markJobDone, markJobFailed, onJobAdded, releaseStaleJobs 
 import { logger } from "../shared/logger";
 import { failAiJob, PermanentAiJobError, runAiJob } from "../modules/ai";
 import { PermanentChatJobError, runChatJob } from "../modules/chat";
-import { expireUnpaidOrders } from "../modules/order";
+import { cancelUnansweredOrders, expireUnpaidOrders } from "../modules/order";
 import { expireStalePayments } from "../modules/payment";
 import { expireDueQuotes } from "../modules/quotation";
 import { expireDueRfqs } from "../modules/rfq";
@@ -129,6 +129,9 @@ async function sweep(): Promise<void> {
   // Day 12: unpaid orders past their time (their quotations become valid again), and checkouts left open.
   const unpaid = await expireUnpaidOrders();
   if (unpaid > 0) logger.info(`Cancelled ${unpaid} unpaid order(s)`);
+  // Day 13: cash orders the seller did not confirm in time (their quotations become valid again).
+  const unanswered = await cancelUnansweredOrders();
+  if (unanswered > 0) logger.info(`Cancelled ${unanswered} unanswered cash order(s)`);
   const stale = await expireStalePayments();
   if (stale > 0) logger.info(`Closed ${stale} abandoned payment attempt(s)`);
 }

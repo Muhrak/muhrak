@@ -2,9 +2,11 @@ import { Router } from "express";
 import { z } from "zod";
 import {
   orderCreateSchema,
+  orderDeclineSchema,
   orderListQuerySchema,
   type LastDeliveryResponse,
   type OrderCreateInput,
+  type OrderDeclineInput,
   type OrderListQuery,
   type OrderResponse,
 } from "../../schemas";
@@ -15,8 +17,8 @@ import * as orderService from "./order.service";
 
 /**
  * Routes layer: HTTP only. The user id always comes from the token.
- * - /v1/buyer/orders:  the signed-in BUYER's orders (confirm, cancel before paying, read).
- * - /v1/seller/orders: orders for the signed-in SELLER (read; fulfilment is Day 14).
+ * - /v1/buyer/orders:  the signed-in BUYER's orders (place, cancel before shipping, read).
+ * - /v1/seller/orders: orders for the signed-in SELLER (read; confirm or decline a cash order; fulfilment is Day 14).
  * Paying is in the payment module (POST /v1/buyer/orders/:id/pay).
  */
 export const buyerOrderRouter = Router();
@@ -64,6 +66,7 @@ buyerOrderRouter.post("/:id/cancel", buyerWrite, validateParams(idParams), async
 sellerOrderRouter.use(requireAuth, requireRole("seller"));
 
 const sellerRead = limitByUser({ name: "order-read:seller", max: 600, windowMs: 15 * MINUTE });
+const sellerWrite = limitByUser({ name: "order-write:seller", max: 120, windowMs: 15 * MINUTE });
 
 sellerOrderRouter.get("/", sellerRead, validateQuery(orderListQuerySchema), async (req, res) => {
   res.json(await orderService.listOrders("seller", req.auth!.userId, res.locals.query as OrderListQuery));
@@ -71,5 +74,15 @@ sellerOrderRouter.get("/", sellerRead, validateQuery(orderListQuerySchema), asyn
 
 sellerOrderRouter.get("/:id", sellerRead, validateParams(idParams), async (req, res) => {
   const body: OrderResponse = { order: await orderService.getOrder("seller", req.auth!.userId, idOf(req.params)) };
+  res.json(body);
+});
+
+sellerOrderRouter.post("/:id/confirm", sellerWrite, validateParams(idParams), async (req, res) => {
+  const body: OrderResponse = { order: await orderService.confirmOrder(req.auth!.userId, idOf(req.params)) };
+  res.json(body);
+});
+
+sellerOrderRouter.post("/:id/decline", sellerWrite, validateParams(idParams), validateBody(orderDeclineSchema), async (req, res) => {
+  const body: OrderResponse = { order: await orderService.declineOrder(req.auth!.userId, idOf(req.params), (req.body as OrderDeclineInput).reason) };
   res.json(body);
 });

@@ -749,7 +749,20 @@ export type QuotationItemRow = typeof quotationItems.$inferSelect;
 
 // ---------------------------------------------------------------- order (Day 12)
 
-export const orderStatus = pgEnum("order_status", ["awaiting_payment", "paid", "packed", "shipped", "delivered", "completed", "cancelled", "refunded"]);
+export const orderStatus = pgEnum("order_status", [
+  "awaiting_payment",
+  "paid",
+  "packed",
+  "shipped",
+  "delivered",
+  "completed",
+  "cancelled",
+  "refunded",
+  // Cash on delivery (Day 13, 29 Nov 2026).
+  "placed",
+  "confirmed",
+  "refused",
+]);
 
 /**
  * A buyer's order for one accepted quotation (Day 12, 22 Nov 2026). Never
@@ -784,6 +797,12 @@ export const orders = pgTable(
       .references(() => quotations.id),
     orderKey: uuid("order_key").notNull(),
     status: orderStatus("status").notNull().default("awaiting_payment"),
+    /**
+     * How the buyer pays (Day 13, 29 Nov 2026): "cash_on_delivery" (the
+     * launch: the buyer pays the seller when the parts arrive) or "online"
+     * (phase 2, through the gateway). Fixed when the order is made.
+     */
+    paymentMethod: text("payment_method").notNull().default("online"),
     currency: text("currency").notNull(),
     subtotalAmount: bigint("subtotal_amount", { mode: "number" }).notNull(),
     shippingAmount: bigint("shipping_amount", { mode: "number" }).notNull(),
@@ -804,9 +823,16 @@ export const orders = pgTable(
     deliveryNotes: text("delivery_notes"),
     deliveryCity: text("delivery_city").notNull(),
     deliveryCountry: text("delivery_country").notNull(),
-    paymentDueAt: timestamp("payment_due_at", { withTimezone: true, precision: 3 }).notNull(),
+    /** Online orders only: when an unpaid order is cancelled. */
+    paymentDueAt: timestamp("payment_due_at", { withTimezone: true, precision: 3 }),
     paidAt: timestamp("paid_at", { withTimezone: true, precision: 3 }),
+    /** Cash orders: while placed, when the order is cancelled if the seller has not confirmed it. Cleared once answered. */
+    sellerRespondBy: timestamp("seller_respond_by", { withTimezone: true, precision: 3 }),
+    /** Cash orders: when the seller confirmed it. */
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true, precision: 3 }),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, precision: 3 }),
+    /** buyer, seller (declined) or system (time ran out). */
+    cancelledBy: text("cancelled_by"),
     cancelReason: text("cancel_reason"),
     // Millisecond precision (like JavaScript dates) so list cursors are exact.
     createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
@@ -838,8 +864,17 @@ export const orders = pgTable(
     check("orders_vat_rate", sql`${table.vatRateBp} IN (0, 500)`),
     check("orders_country", sql`${table.deliveryCountry} IN ('OM','AE','SA','QA','KW','BH')`),
     check("orders_buyer_not_seller", sql`${table.buyerUserId} <> ${table.sellerUserId}`),
-    // Paid orders carry the payment time; unpaid ones do not (a cancelled order may be either: paid ones are refunded, Day 15).
-    check("orders_paid_at", sql`${table.status} = 'cancelled' OR (${table.status} = 'awaiting_payment') = (${table.paidAt} IS NULL)`),
+    // The seller-answer sweep (cash orders still placed; the time is cleared once answered).
+    index("orders_respond_by_idx")
+      .on(table.sellerRespondBy)
+      .where(sql`${table.sellerRespondBy} IS NOT NULL`),
+    check("orders_payment_method", sql`${table.paymentMethod} IN ('cash_on_delivery','online')`),
+    // Only online orders have a time to pay, and only they are ever "paid" through Muhrak.
+    check("orders_payment_due", sql`(${table.paymentMethod} = 'online') = (${table.paymentDueAt} IS NOT NULL)`),
+    check("orders_cash_not_paid_online", sql`${table.paymentMethod} = 'online' OR ${table.paidAt} IS NULL`),
+    check("orders_cancelled_by", sql`${table.cancelledBy} IS NULL OR ${table.cancelledBy} IN ('buyer','seller','system')`),
+    // Online orders: paid ones carry the payment time; unpaid ones do not (a cancelled order may be either).
+    check("orders_paid_at", sql`${table.paymentMethod} = 'cash_on_delivery' OR ${table.status} = 'cancelled' OR (${table.status} = 'awaiting_payment') = (${table.paidAt} IS NULL)`),
     check("orders_cancelled", sql`(${table.status} = 'cancelled') = (${table.cancelledAt} IS NOT NULL)`),
   ],
 );
