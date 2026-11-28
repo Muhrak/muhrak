@@ -1,13 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
+import { Banknote, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
-import { deliveryAddressInputSchema, formatMoney, type Quote } from "@/schemas";
+import { deliveryAddressInputSchema, formatMoney, ORDER_LIMITS, type Quote } from "@/schemas";
 import { useQuote } from "@/features/quotation/api";
 import { describedBy, FieldBlock, focusRing, inputClass } from "@/features/seller/parts";
 import { WorkspacePanel } from "@/components/layout/workspace";
@@ -15,14 +15,17 @@ import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { startPayment, useCreateOrder, useLastDelivery } from "./api";
+import { useCreateOrder, useLastDelivery } from "./api";
 
 /**
- * Confirm order (Day 12): the buyer checks the quotation and says where to
- * deliver, then pays on the gateway's page. The amounts shown are the
- * quotation's; the server copies them again when the order is made, so
- * nothing typed here can change a price. City and country are the
- * quotation's (its shipping was priced for them).
+ * Confirm order: the buyer checks the quotation and says where to deliver.
+ * Cash on delivery (Day 13, the launch method): placing the order needs no
+ * payment; the seller confirms it within 48 hours and the buyer pays the
+ * seller in cash when the parts arrive. Online payment is phase 2.
+ *
+ * The amounts shown are the quotation's; the server copies them again when
+ * the order is made, so nothing typed here can change a price. City and
+ * country are the quotation's (its shipping was priced for them).
  */
 
 type DeliveryForm = z.input<typeof deliveryAddressInputSchema>;
@@ -33,7 +36,7 @@ export function ConfirmOrderPage() {
   const quote = useQuote("buyer", quoteId);
 
   return (
-    <WorkspacePanel side="buyer" title="Confirm order" description="Check the quotation and where to deliver, then pay.">
+    <WorkspacePanel side="buyer" title="Confirm order" description="Check the quotation and where to deliver. You pay in cash on delivery.">
       <div className="min-h-0 flex-1 overflow-y-auto">
         {!quoteId ? (
           <Missing />
@@ -91,7 +94,7 @@ function ConfirmForm({ quote }: { quote: Quote }) {
   const create = useCreateOrder();
   // Made when the page opens: confirming twice (double click, retry) returns the same order.
   const [orderKey] = useState(() => crypto.randomUUID());
-  const [step, setStep] = useState<"idle" | "ordering" | "paying">("idle");
+  const [placing, setPlacing] = useState(false);
 
   const form = useForm<DeliveryForm>({
     resolver: zodResolver(deliveryAddressInputSchema),
@@ -106,28 +109,19 @@ function ConfirmForm({ quote }: { quote: Quote }) {
   }, [last.data, formState.isDirty, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
-    setStep("ordering");
-    let orderId: string;
+    setPlacing(true);
     try {
       const delivery = deliveryAddressInputSchema.parse(values);
-      orderId = (await create.mutateAsync({ quotationId: quote.id, orderKey, delivery, paymentMethod: "cash_on_delivery" })).id;
+      const order = await create.mutateAsync({ quotationId: quote.id, orderKey, delivery, paymentMethod: "cash_on_delivery" });
+      toast.success(`Order ${order.reference} placed. ${quote.seller.companyName} will confirm it.`);
+      router.replace(`/buyer/orders?id=${encodeURIComponent(order.id)}`);
     } catch (error) {
-      setStep("idle");
-      toast.error(error instanceof ApiError ? error.message : "The order could not be confirmed. Please try again.");
-      return;
-    }
-    setStep("paying");
-    try {
-      const { checkoutUrl } = await startPayment(orderId);
-      window.location.assign(checkoutUrl);
-    } catch (error) {
-      // The order is saved; the buyer can pay from Orders (e.g. payments not switched on yet).
-      toast.info(error instanceof ApiError ? error.message : "Your order is saved. You can pay it from Orders.");
-      router.replace(`/buyer/orders?id=${encodeURIComponent(orderId)}`);
+      setPlacing(false);
+      toast.error(error instanceof ApiError ? error.message : "The order could not be placed. Please try again.");
     }
   });
 
-  const busy = step !== "idle";
+  const busy = placing;
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1fr_minmax(320px,400px)] lg:items-start">
       <section aria-label="Deliver to" className="flex flex-col gap-4">
@@ -136,7 +130,7 @@ function ConfirmForm({ quote }: { quote: Quote }) {
           <FieldBlock id="recipientName" label="Recipient name" error={errors.recipientName?.message}>
             <input id="recipientName" autoComplete="name" className={inputClass} aria-invalid={Boolean(errors.recipientName)} aria-describedby={describedBy("recipientName", errors.recipientName?.message)} {...register("recipientName")} />
           </FieldBlock>
-          <FieldBlock id="phone" label="Phone" error={errors.phone?.message} hint="For the courier only. The seller sees it after you pay.">
+          <FieldBlock id="phone" label="Phone" error={errors.phone?.message} hint="The seller sees it once they confirm your order.">
             <input id="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="+968 9123 4567" className={inputClass} aria-invalid={Boolean(errors.phone)} aria-describedby={describedBy("phone", errors.phone?.message, "x")} {...register("phone")} />
           </FieldBlock>
         </div>
@@ -154,7 +148,7 @@ function ConfirmForm({ quote }: { quote: Quote }) {
       <aside aria-label="Order summary" className="flex flex-col gap-4 rounded-[20px] border border-line p-4 sm:p-5">
         <div className="flex flex-col gap-1 leading-[normal]">
           <p className="text-[17px] font-medium text-text-strong">Quotation {quote.reference}</p>
-          <p className="text-[13px] text-text-muted">From {quote.seller.companyName} · delivery within {quote.deliveryDays} day{quote.deliveryDays === 1 ? "" : "s"} after payment</p>
+          <p className="text-[13px] text-text-muted">From {quote.seller.companyName} · delivery within {quote.deliveryDays} day{quote.deliveryDays === 1 ? "" : "s"} after the seller confirms</p>
         </div>
         <ul className="flex flex-col divide-y divide-line text-sm">
           {quote.items.map((item) => (
@@ -181,16 +175,22 @@ function ConfirmForm({ quote }: { quote: Quote }) {
             <dd className="font-semibold text-text-strong tabular-nums">{formatMoney(quote.total)}</dd>
           </div>
         </dl>
+        <div className="flex items-center gap-2.5 rounded-[14px] bg-surface px-3.5 py-3">
+          <Banknote aria-hidden className="size-5 shrink-0 text-text-muted" />
+          <p className="text-sm leading-[1.4] text-text-strong">
+            <span className="font-medium">Cash on delivery.</span> You pay {quote.seller.companyName} when the parts arrive.
+          </p>
+        </div>
         <button
           type="submit"
           disabled={busy}
           className={cn("flex h-12 items-center justify-center gap-2 rounded-full bg-side-accent px-6 text-[15px] font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
         >
           {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
-          {step === "ordering" ? "Confirming…" : step === "paying" ? "Opening payment…" : `Confirm and pay ${formatMoney(quote.total)}`}
+          {placing ? "Placing order…" : `Place order · ${formatMoney(quote.total)}`}
         </button>
         <p className="text-[13px] leading-[1.45] text-text-muted">
-          You pay Muhrak on the payment page; your card is never stored here. Muhrak pays the seller only after you receive the parts. You have 24 hours to pay.
+          Nothing to pay now. The seller confirms within {ORDER_LIMITS.sellerConfirmHours} hours; you can cancel until it ships.
         </p>
       </aside>
     </form>

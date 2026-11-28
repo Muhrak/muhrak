@@ -83,7 +83,7 @@ export function useCreateOrder() {
   });
 }
 
-/** Buyer: cancel before paying. */
+/** Buyer: cancel (online: before paying; cash: before it ships). */
 export function useCancelOrder() {
   const invalidate = useInvalidateBuyer();
   return useMutation({
@@ -102,5 +102,36 @@ export function completeTestPayment(paymentId: string, outcome: TestPaymentCompl
   return authedRequest("buyer", `/v1/buyer/payments/${encodeURIComponent(paymentId)}/test-complete`, z.object({ outcome: z.string() }), {
     method: "POST",
     body: { outcome },
+  });
+}
+
+// ---------------------------------------------------------------- seller: cash orders (Day 13)
+
+function useInvalidateSeller() {
+  const session = useSession("seller");
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ordersKey("seller", session?.user.id) });
+    // A declined order withdraws its quotation.
+    void queryClient.invalidateQueries({ queryKey: ["seller", "quotes", session?.user.id] });
+  };
+}
+
+/** Seller: accept a placed cash order (then the address shows). */
+export function useConfirmOrder() {
+  const invalidate = useInvalidateSeller();
+  return useMutation({
+    mutationFn: async (id: string) => (await authedRequest("seller", `/v1/seller/orders/${encodeURIComponent(id)}/confirm`, orderResponseSchema, { method: "POST" })).order,
+    onSettled: invalidate,
+  });
+}
+
+/** Seller: turn a placed cash order down, saying why (the buyer sees the reason). */
+export function useDeclineOrder() {
+  const invalidate = useInvalidateSeller();
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) =>
+      (await authedRequest("seller", `/v1/seller/orders/${encodeURIComponent(id)}/decline`, orderResponseSchema, { method: "POST", body: { reason } })).order,
+    onSettled: invalidate,
   });
 }

@@ -13,7 +13,7 @@ import { moneySchema } from "./money-schema";
  *   "checking payment".
  * - Delivery city and country are the quotation's (its shipping was priced
  *   for them); the buyer adds the recipient, phone and street address. The
- *   seller sees these only after payment, so deals stay on Muhrak.
+ *   seller sees these only once they confirm (cash) or the order is paid (online).
  *
  * Cash on delivery (Day 13, 29 Nov 2026; the launch method, developer
  * decision 28 Nov): the buyer pays the seller in cash when the parts arrive.

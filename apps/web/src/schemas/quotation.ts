@@ -37,7 +37,7 @@ export const QUOTE_LIMITS = {
   minValidDays: 1,
   maxValidDays: 30,
   defaultValidDays: 15,
-  /** Delivery time the seller promises, in days after payment. */
+  /** Delivery time the seller promises, in days after the order is confirmed (cash) or paid (online). */
   maxDeliveryDays: 365,
   /** Largest total of one quotation: 10,000,000.000 OMR (keeps every sum a safe integer). */
   maxTotalMinor: 10_000_000_000,

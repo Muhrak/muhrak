@@ -587,8 +587,24 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   checks (5 simultaneous confirms -> one event; cancel vs decline race ->
   one winner and the matching quotation state; lapse sweep; database
   refuses a cash order marked paid and edits to events). Test data removed.
-- Web: only kept compiling (labels for the new statuses; Confirm order
-  sends cash on delivery). The real pages are part 2.
+- **Part 2, web:** buyer Confirm order: "Cash on delivery. You pay <seller>
+  when the parts arrive", button "Place order · <total>", "Nothing to pay
+  now. The seller confirms within 48 hours; you can cancel until it
+  ships"; opens the order (no payment step). Orders (both sides): cash
+  status chips ("Waiting for the seller" / "New · to confirm"),
+  "Cash on delivery" in the header. Buyer: waiting (deadline), confirmed
+  ("have <total> ready in cash"), Cancel order until shipping, why it was
+  cancelled (seller's reason, timed out, or you). Seller: "New order:
+  confirm it if you can supply it" with Confirm order / Decline (reason
+  required, shown to the buyer), address hidden until confirmed, amounts
+  "Buyer pays you in cash / Muhrak commission (you owe) / Your share".
+  Delivery time now reads "after the order is confirmed" everywhere
+  (quote card, PDF, email). Online pay screens kept for phase 2.
+- Checked in headless Chrome (32 checks, desktop and phone): place order,
+  empty form errors, one order made, seller decline without a reason
+  refused, confirm shows the address, buyer sees confirmed, buyer cancels,
+  seller sees it, re-order, seller declines with a reason, buyer sees it,
+  declined quote cannot be confirmed again; no page scroll; no page errors.
 
 ### Security fixes 8, 9, 10 (Sun 22 Nov, developer request)
 - **Admin on its own host.** Web: with `ADMIN_HOST` set (Vercel), `/admin`

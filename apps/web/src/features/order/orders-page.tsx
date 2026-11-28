@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CircleAlert, Clock, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { formatMoney, type Order } from "@/schemas";
+import { formatMoney, ORDER_LIMITS, orderDeclineSchema, type Order } from "@/schemas";
 import type { PortalSide } from "@/features/auth/paths";
 import { RfqChip } from "@/features/rfq/parts";
 import { focusRing } from "@/features/seller/parts";
@@ -13,15 +13,20 @@ import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { startPayment, useCancelOrder, useOrder, useOrders } from "./api";
+import { startPayment, useCancelOrder, useConfirmOrder, useDeclineOrder, useOrder, useOrders } from "./api";
 import { OrderAmounts, orderDate, orderDateTime, orderStatus } from "./parts";
 
 /**
- * Orders (Day 12) for the buyer and the seller: one full-height panel like
- * the Messenger, list on the left and the order on the right. The buyer pays
- * here; after the gateway the buyer comes back with `checking=1` and the page
- * waits for the gateway's confirmation (only the signed webhook marks an
- * order paid, never this page).
+ * Orders for the buyer and the seller: one full-height panel like the
+ * Messenger, list on the left and the order on the right.
+ *
+ * Cash on delivery (Day 13, the launch method): the seller confirms or
+ * declines a new order within 48 hours; the buyer can cancel until it ships
+ * and pays the seller in cash when the parts arrive.
+ *
+ * Online payment (Day 12, phase 2, off at launch): the buyer pays here; after
+ * the gateway the buyer comes back with `checking=1` and the page waits for
+ * the gateway's confirmation (only the signed webhook marks an order paid).
  */
 export function OrdersPage({ side }: { side: PortalSide }) {
   const params = useSearchParams();
@@ -38,7 +43,7 @@ export function OrdersPage({ side }: { side: PortalSide }) {
     <WorkspacePanel
       side={side}
       title="Orders"
-      description={side === "buyer" ? "Your orders and payments." : "Orders from buyers. Pack and ship once paid."}
+      description={side === "buyer" ? "Your orders. You pay the seller in cash on delivery." : `Orders from buyers. Confirm new ones within ${ORDER_LIMITS.sellerConfirmHours} hours.`}
     >
       <WorkspaceSplit
         showDetail={Boolean(idParam)}
@@ -139,7 +144,8 @@ function OrderDetail({ side, id, checking, onBack }: { side: PortalSide; id: str
         </span>
         <h2 className="text-xl font-medium tracking-[-0.01em] text-text-strong sm:text-[22px]">Order {order.reference}</h2>
         <p className="text-[13px] text-text-subtle">
-          {side === "buyer" ? `From ${order.seller.companyName}` : `For ${order.buyer.name}`} · Confirmed {orderDate(order.createdAt)} · Quotation {order.quotationReference}
+          {side === "buyer" ? `From ${order.seller.companyName}` : `For ${order.buyer.name}`} · Ordered {orderDate(order.createdAt)} · Quotation {order.quotationReference}
+          {order.paymentMethod === "cash_on_delivery" ? " · Cash on delivery" : ""}
         </p>
       </header>
 
@@ -148,7 +154,7 @@ function OrderDetail({ side, id, checking, onBack }: { side: PortalSide; id: str
       <section aria-label="Amounts" className="flex flex-col gap-3 rounded-[20px] border border-line p-4 sm:p-5">
         <OrderAmounts order={order} />
         <p className="text-[13px] text-text-muted">
-          Delivery within {order.deliveryDays} day{order.deliveryDays === 1 ? "" : "s"} after payment.
+          Delivery within {order.deliveryDays} day{order.deliveryDays === 1 ? "" : "s"} after {order.paymentMethod === "cash_on_delivery" ? "the seller confirms" : "payment"}.
         </p>
       </section>
 
@@ -165,7 +171,9 @@ function OrderDetail({ side, id, checking, onBack }: { side: PortalSide; id: str
             {order.delivery.notes ? <span className="text-text-muted">{order.delivery.notes}</span> : null}
           </div>
         ) : (
-          <p className="text-sm text-text-muted">The buyer&apos;s address and phone appear here once the order is paid.</p>
+          <p className="text-sm text-text-muted">
+            {order.paymentMethod === "cash_on_delivery" ? "The buyer\u2019s address and phone appear here once you confirm the order." : "The buyer\u2019s address and phone appear here once the order is paid."}
+          </p>
         )}
       </section>
 
@@ -186,8 +194,8 @@ function OrderDetail({ side, id, checking, onBack }: { side: PortalSide; id: str
 
 // ---------------------------------------------------------------- buyer
 
-function Notice({ tone, title, children }: { tone: "info" | "success" | "error"; title: string; children?: ReactNode }) {
-  const Icon = tone === "success" ? CheckCircle2 : tone === "error" ? CircleAlert : Loader2;
+function Notice({ tone, title, children }: { tone: "info" | "wait" | "success" | "error"; title: string; children?: ReactNode }) {
+  const Icon = tone === "success" ? CheckCircle2 : tone === "error" ? CircleAlert : tone === "wait" ? Clock : Loader2;
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
@@ -196,7 +204,10 @@ function Notice({ tone, title, children }: { tone: "info" | "success" | "error";
         tone === "success" ? "bg-success/12" : tone === "error" ? "bg-destructive/8" : "bg-surface",
       )}
     >
-      <Icon aria-hidden className={cn("mt-0.5 size-5 shrink-0", tone === "info" && "animate-spin text-text-muted", tone === "success" && "text-success", tone === "error" && "text-destructive")} />
+      <Icon
+        aria-hidden
+        className={cn("mt-0.5 size-5 shrink-0", tone === "info" && "animate-spin text-text-muted", tone === "wait" && "text-text-muted", tone === "success" && "text-success", tone === "error" && "text-destructive")}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="text-[15px] font-medium text-text-strong">{title}</p>
         {children}
@@ -205,7 +216,28 @@ function Notice({ tone, title, children }: { tone: "info" | "success" | "error";
   );
 }
 
+const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+
+/** Why a cash order was cancelled, worded for the side reading it. */
+function cancelledText(order: Order, side: PortalSide): { title: string; detail: string } {
+  switch (order.cancelledBy) {
+    case "seller":
+      return side === "buyer"
+        ? { title: `${order.seller.companyName} declined this order.`, detail: `Reason: ${order.cancelReason ?? "not given"}. Ask the seller in chat for a new quotation.` }
+        : { title: "You declined this order.", detail: `Reason: ${order.cancelReason ?? "not given"}.` };
+    case "system":
+      return side === "buyer"
+        ? { title: "The seller did not confirm in time, so the order was cancelled.", detail: "You can confirm the quotation again while it is valid." }
+        : { title: `Cancelled: not confirmed within ${ORDER_LIMITS.sellerConfirmHours} hours.`, detail: "The buyer can order this quotation again while it is valid." };
+    default:
+      return side === "buyer"
+        ? { title: "You cancelled this order.", detail: "You can confirm the quotation again while it is valid." }
+        : { title: "The buyer cancelled this order.", detail: "Nothing to send." };
+  }
+}
+
 function BuyerState({ order, checking }: { order: Order; checking: boolean }) {
+  if (order.paymentMethod === "cash_on_delivery") return <BuyerCashState order={order} />;
   if (order.status === "awaiting_payment") {
     const failed = order.payment?.status === "failed";
     if (checking && !failed) return <CheckingPayment />;
@@ -252,9 +284,7 @@ function CheckingPayment() {
 
 function PayBox({ order }: { order: Order }) {
   const toast = useToast();
-  const cancel = useCancelOrder();
   const [paying, setPaying] = useState(false);
-  const [confirmCancel, setConfirmCancel] = useState(false);
 
   async function pay() {
     setPaying(true);
@@ -286,32 +316,86 @@ function PayBox({ order }: { order: Order }) {
           {paying ? "Opening payment…" : `Pay ${formatMoney(order.total)}`}
         </button>
       </div>
-      {confirmCancel ? (
-        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-          <p className="min-w-0 flex-1 text-sm text-text-body">Cancel this order? The quotation stays available while it is valid.</p>
-          <button
-            type="button"
-            disabled={cancel.isPending}
-            onClick={() =>
-              cancel.mutate(order.id, {
-                onSuccess: () => toast.success("Order cancelled."),
-                onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not cancel. Please try again."),
-                onSettled: () => setConfirmCancel(false),
-              })
-            }
-            className={cn("h-9 rounded-full bg-[#0c0c0d] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
-          >
-            {cancel.isPending ? "Cancelling…" : "Yes, cancel"}
-          </button>
-          <button type="button" onClick={() => setConfirmCancel(false)} className={cn("h-9 rounded-full border border-line px-4 text-sm font-medium text-text-strong hover:bg-black/4", focusRing)}>
-            Keep it
-          </button>
+      <CancelControl order={order} embedded />
+    </div>
+  );
+}
+
+function BuyerCashState({ order }: { order: Order }) {
+  const cash = formatMoney(order.total);
+  switch (order.status) {
+    case "placed":
+      return (
+        <div className="flex flex-col gap-3">
+          <Notice tone="wait" title={`Waiting for ${order.seller.companyName} to confirm.`}>
+            <p className="text-sm text-text-body">
+              {order.sellerRespondBy ? `They have until ${orderDateTime(order.sellerRespondBy)}. ` : ""}You pay {cash} in cash when the parts arrive. Nothing to pay now.
+            </p>
+          </Notice>
+          <CancelControl order={order} />
         </div>
-      ) : (
-        <button type="button" onClick={() => setConfirmCancel(true)} className={cn("w-fit rounded-sm text-sm font-medium text-text-muted hover:text-text-strong", focusRing)}>
-          Cancel order
-        </button>
-      )}
+      );
+    case "confirmed":
+    case "packed":
+      return (
+        <div className="flex flex-col gap-3">
+          <Notice tone="success" title={`${order.seller.companyName} confirmed your order.`}>
+            <p className="text-sm text-text-body">
+              Delivery within {days(order.deliveryDays)}. Have {cash} ready in cash for the delivery.
+            </p>
+          </Notice>
+          <CancelControl order={order} />
+        </div>
+      );
+    case "cancelled": {
+      const text = cancelledText(order, "buyer");
+      return (
+        <Notice tone="error" title={text.title}>
+          <p className="text-sm text-text-body">{text.detail}</p>
+        </Notice>
+      );
+    }
+    case "refused":
+      return <Notice tone="error" title="The order was refused at delivery." />;
+    case "shipped":
+      return <Notice tone="success" title={`On its way. Pay ${cash} in cash when it arrives.`} />;
+    default:
+      return <Notice tone="success" title="Delivered. Thank you for ordering on Muhrak." />;
+  }
+}
+
+/** Buyer: cancel with a second click to confirm. Cash orders until they ship; online orders before paying. */
+function CancelControl({ order, embedded = false }: { order: Order; embedded?: boolean }) {
+  const toast = useToast();
+  const cancel = useCancelOrder();
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <button type="button" onClick={() => setAsking(true)} className={cn("w-fit rounded-sm text-sm font-medium text-text-muted hover:text-text-strong", focusRing)}>
+        Cancel order
+      </button>
+    );
+  }
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2", embedded ? "border-t border-line pt-3" : "rounded-[16px] border border-line p-3")}>
+      <p className="min-w-0 flex-1 text-sm text-text-body">Cancel this order? The quotation stays available while it is valid.</p>
+      <button
+        type="button"
+        disabled={cancel.isPending}
+        onClick={() =>
+          cancel.mutate(order.id, {
+            onSuccess: () => toast.success("Order cancelled."),
+            onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not cancel. Please try again."),
+            onSettled: () => setAsking(false),
+          })
+        }
+        className={cn("h-9 rounded-full bg-[#0c0c0d] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
+      >
+        {cancel.isPending ? "Cancelling…" : "Yes, cancel"}
+      </button>
+      <button type="button" onClick={() => setAsking(false)} className={cn("h-9 rounded-full border border-line px-4 text-sm font-medium text-text-strong hover:bg-black/4", focusRing)}>
+        Keep it
+      </button>
     </div>
   );
 }
@@ -319,6 +403,7 @@ function PayBox({ order }: { order: Order }) {
 // ---------------------------------------------------------------- seller
 
 function SellerState({ order }: { order: Order }) {
+  if (order.paymentMethod === "cash_on_delivery") return <SellerCashState order={order} />;
   if (order.status === "awaiting_payment") {
     return (
       <Notice tone="info" title="Waiting for the buyer to pay.">
@@ -337,4 +422,138 @@ function SellerState({ order }: { order: Order }) {
     );
   }
   return null;
+}
+
+function SellerCashState({ order }: { order: Order }) {
+  switch (order.status) {
+    case "placed":
+      return <SellerAnswer order={order} />;
+    case "confirmed":
+      return (
+        <Notice tone="success" title="Confirmed. Please prepare the parts.">
+          <p className="text-sm text-text-body">
+            Deliver within {days(order.deliveryDays)} to the address below and collect {formatMoney(order.total)} in cash from the buyer.
+          </p>
+        </Notice>
+      );
+    case "cancelled": {
+      const text = cancelledText(order, "seller");
+      return (
+        <Notice tone="error" title={text.title}>
+          <p className="text-sm text-text-body">{text.detail}</p>
+        </Notice>
+      );
+    }
+    case "refused":
+      return <Notice tone="error" title="The buyer refused the parts at delivery." />;
+    default:
+      return null;
+  }
+}
+
+/** Seller: a new cash order. Confirm it, or decline it with a reason the buyer will read. */
+function SellerAnswer({ order }: { order: Order }) {
+  const toast = useToast();
+  const confirm = useConfirmOrder();
+  const decline = useDeclineOrder();
+  const [declining, setDeclining] = useState(false);
+  const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState<string | null>(null);
+  const busy = confirm.isPending || decline.isPending;
+
+  function sendDecline() {
+    const parsed = orderDeclineSchema.safeParse({ reason });
+    if (!parsed.success) {
+      setReasonError("Write a short reason the buyer will see (3 to 300 characters).");
+      return;
+    }
+    setReasonError(null);
+    decline.mutate(
+      { id: order.id, reason: parsed.data.reason },
+      {
+        onSuccess: () => toast.success("Order declined. The buyer has been told why."),
+        onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not decline. Please try again."),
+      },
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-[20px] bg-surface p-4 sm:p-5">
+      <div className="flex flex-col gap-1 leading-[normal]">
+        <p className="text-[15px] font-medium text-text-strong">New order: confirm it if you can supply it</p>
+        <p className="text-[13px] text-text-muted">
+          {order.sellerRespondBy ? `Answer by ${orderDateTime(order.sellerRespondBy)}, or it is cancelled. ` : ""}The buyer pays you {formatMoney(order.total)} in cash on delivery. You see the address once you confirm.
+        </p>
+      </div>
+      {declining ? (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <label htmlFor="decline-reason" className="text-sm font-medium text-text-strong">
+            Why are you declining?
+          </label>
+          <textarea
+            id="decline-reason"
+            rows={2}
+            maxLength={300}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder="E.g. out of stock, cannot deliver to this city"
+            aria-invalid={reasonError ? true : undefined}
+            aria-describedby={reasonError ? "decline-reason-error" : undefined}
+            className={cn("w-full resize-none rounded-[12px] border border-line bg-panel px-3 py-2 text-[15px] text-text-strong outline-none placeholder:text-text-subtle aria-invalid:border-destructive", focusRing)}
+          />
+          {reasonError ? (
+            <p id="decline-reason-error" className="text-[13px] text-destructive">
+              {reasonError}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={sendDecline}
+              className={cn("h-9 rounded-full bg-[#0c0c0d] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
+            >
+              {decline.isPending ? "Declining…" : "Decline order"}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setDeclining(false);
+                setReasonError(null);
+              }}
+              className={cn("h-9 rounded-full border border-line px-4 text-sm font-medium text-text-strong hover:bg-black/4", focusRing)}
+            >
+              Back
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              confirm.mutate(order.id, {
+                onSuccess: () => toast.success("Order confirmed. The buyer has been told."),
+                onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not confirm. Please try again."),
+              })
+            }
+            className={cn("flex h-11 items-center gap-2 rounded-full bg-side-accent px-6 text-[15px] font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
+          >
+            {confirm.isPending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
+            {confirm.isPending ? "Confirming…" : "Confirm order"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setDeclining(true)}
+            className={cn("h-11 rounded-full border border-line px-5 text-sm font-medium text-text-strong hover:bg-black/4 disabled:opacity-60", focusRing)}
+          >
+            Decline
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }

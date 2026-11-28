@@ -320,7 +320,7 @@ export async function renderQuotePdf(quote: Quote): Promise<Buffer> {
   const terms = [
     `Validity of this quotation is (${quote.validDays}) days from date of issuance.`,
     "100% advance payment through Muhrak. The order starts once Muhrak confirms the payment. Payments made outside Muhrak are not protected.",
-    `Delivery within (${quote.deliveryDays}) days after payment, to ${quote.buyer.deliveryCity}, ${quote.buyer.deliveryCountryName}.`,
+    `Delivery within (${quote.deliveryDays}) days after the order is confirmed, to ${quote.buyer.deliveryCity}, ${quote.buyer.deliveryCountryName}.`,
     quote.vatRateBp > 0
       ? `VAT ${quote.vatRateBp / 100}% is charged on the items and shipping and is included in the total.`
       : "The seller is not VAT registered; no VAT is charged.",

@@ -240,7 +240,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         ["From", sellerName],
         ["For", itemCount > 1 ? `${partName} and ${itemCount - 1} more item${itemCount > 2 ? "s" : ""}` : partName],
         ["Total", total],
-        ["Delivery", `${deliveryDays} day${deliveryDays === 1 ? "" : "s"} after payment`],
+        ["Delivery", `${deliveryDays} day${deliveryDays === 1 ? "" : "s"} after the order is confirmed`],
         ["Valid until", validUntil],
       ];
       const rowHtml = rows

@@ -40,8 +40,13 @@ export function orderStatus(status: OrderStatus, side: PortalSide): { label: str
   }
 }
 
-/** Items, shipping, VAT, total; on the seller's side also Muhrak's fee and what the seller receives. */
+/**
+ * Items, shipping, VAT, total; on the seller's side also Muhrak's fee and
+ * the seller's share. Cash orders: the buyer pays the seller the total in
+ * cash, and the seller owes Muhrak the commission.
+ */
 export function OrderAmounts({ order }: { order: Order }) {
+  const cash = order.paymentMethod === "cash_on_delivery";
   const rows: [string, string][] = [
     ["Items", formatMoney(order.subtotal)],
     ["Shipping", order.shipping.amountMinor === 0 ? "Free" : formatMoney(order.shipping)],
@@ -52,22 +57,22 @@ export function OrderAmounts({ order }: { order: Order }) {
       {rows.map(([label, value]) => (
         <div key={label} className="flex justify-between gap-4">
           <dt className="text-text-muted">{label}</dt>
-          <dd className="text-text-strong tabular-nums">{value}</dd>
+          <dd className="shrink-0 whitespace-nowrap text-text-strong tabular-nums">{value}</dd>
         </div>
       ))}
       <div className="mt-1 flex justify-between gap-4 border-t border-line pt-2.5 text-base">
-        <dt className="font-medium text-text-strong">{order.sellerAmount ? "Buyer pays" : "Total"}</dt>
-        <dd className="font-semibold text-text-strong tabular-nums">{formatMoney(order.total)}</dd>
+        <dt className="font-medium text-text-strong">{order.sellerAmount ? (cash ? "Buyer pays you in cash" : "Buyer pays") : cash ? "Total, in cash on delivery" : "Total"}</dt>
+        <dd className="shrink-0 whitespace-nowrap font-semibold text-text-strong tabular-nums">{formatMoney(order.total)}</dd>
       </div>
       {order.platformFee && order.sellerAmount ? (
         <>
           <div className="flex justify-between gap-4">
-            <dt className="text-text-muted">Muhrak fee</dt>
-            <dd className="text-text-strong tabular-nums">− {formatMoney(order.platformFee)}</dd>
+            <dt className="text-text-muted">{cash ? "Muhrak commission (you owe)" : "Muhrak fee"}</dt>
+            <dd className="shrink-0 whitespace-nowrap text-text-strong tabular-nums">− {formatMoney(order.platformFee)}</dd>
           </div>
           <div className="flex justify-between gap-4 text-base">
-            <dt className="font-medium text-text-strong">You receive</dt>
-            <dd className="font-semibold text-text-strong tabular-nums">{formatMoney(order.sellerAmount)}</dd>
+            <dt className="font-medium text-text-strong">{cash ? "Your share" : "You receive"}</dt>
+            <dd className="shrink-0 whitespace-nowrap font-semibold text-text-strong tabular-nums">{formatMoney(order.sellerAmount)}</dd>
           </div>
         </>
       ) : null}

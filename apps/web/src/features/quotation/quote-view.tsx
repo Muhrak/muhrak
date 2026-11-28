@@ -144,7 +144,7 @@ function QuoteDetails({ side, quote }: { side: PortalSide; quote: Quote }) {
       <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
         <dt className="text-text-muted">Delivery</dt>
         <dd className="text-text-strong">
-          Within {quote.deliveryDays} day{quote.deliveryDays === 1 ? "" : "s"} after payment, to {quote.buyer.deliveryCity}, {quote.buyer.deliveryCountryName}
+          Within {quote.deliveryDays} day{quote.deliveryDays === 1 ? "" : "s"} after the order is confirmed, to {quote.buyer.deliveryCity}, {quote.buyer.deliveryCountryName}
         </dd>
         <dt className="text-text-muted">Payment</dt>
         <dd className="text-text-strong">On Muhrak, before the order starts</dd>
