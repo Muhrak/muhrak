@@ -216,24 +216,22 @@ function Products({
 function ProductCardView({ sellerId, product }: { sellerId: string; product: PublicProductCard }) {
   const unit = product.unit === "piece" ? "" : ` / ${UNIT_LABELS[product.unit].one}`;
   return (
-    <Link
-      href={`/sellers/${sellerId}/products/${product.id}`}
-      className={cn("group flex h-full flex-col p-2.5 transition-shadow hover:shadow-[0_18px_44px_-22px_rgba(10,11,18,0.35),inset_0_0_0_1px_rgba(10,11,18,0.08)]", softCard, softFocus)}
-    >
-      <div className="relative aspect-square overflow-hidden rounded-[18px] bg-linear-to-b from-white to-[#eef3f8]">
+    <Link href={`/sellers/${sellerId}/products/${product.id}`} className={cn("group flex h-full flex-col gap-3 rounded-[14px]", softFocus)}>
+      {/* Photo alone in a plain white frame; the details sit below it, outside the frame. */}
+      <div className="relative aspect-[5/4] overflow-hidden rounded-[14px] border border-black/[0.08] bg-white transition-colors group-hover:border-black/20">
         {product.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- public product photo from storage, sized by CSS
-          <img src={product.photoUrl} alt="" loading="lazy" className="absolute inset-[8%] size-[84%] object-contain" />
+          <img src={product.photoUrl} alt="" loading="lazy" className="absolute inset-[10%] size-[80%] object-contain" />
         ) : (
           <span className="absolute inset-0 flex items-center justify-center text-[13px] text-ink-placeholder">No photo yet</span>
         )}
       </div>
-      <div className="flex flex-col gap-1 px-1.5 pt-3 pb-1.5">
+      <div className="flex flex-col gap-1 px-0.5">
         <h3 className="line-clamp-2 text-base leading-snug font-medium text-ink group-hover:underline">{product.name}</h3>
-        {product.partNumber ? <p className="truncate text-[13px] text-ink-tertiary">{product.partNumber}</p> : null}
-        <p className="text-[15px] text-ink">
+        {product.partNumber ? <p className="line-clamp-2 text-[14px] leading-snug text-ink-tertiary">{product.partNumber}</p> : null}
+        <p className="text-[14px] text-ink-secondary">
           {product.price ? `${formatMoney(product.price)}${unit}` : "Price on request"}
-          <span className="text-[13px] text-ink-tertiary"> · {availability(product)}</span>
+          <span className="text-ink-tertiary"> · {availability(product)}</span>
         </p>
       </div>
     </Link>
