@@ -98,7 +98,7 @@ export function CardImage({ src, children }: { src: string | null; children?: Re
   );
 }
 
-/** Figma "Pagination": a progress hairline, "Showing x–y of n", page pills, "Page p of q". */
+/** Figma "Pagination": "Showing x–y of n", page pills, "Page p of q" (the progress hairline removed, developer request 29 Nov 2026). */
 export function Pagination({
   page,
   pageSize,
@@ -118,10 +118,7 @@ export function Pagination({
   const to = Math.min(total, page * pageSize);
   const numbers = pageNumbers(page, pages);
   return (
-    <div className="flex flex-col items-center gap-[26px]">
-      <div className="relative h-px w-full bg-black/10">
-        <div className="absolute top-[-0.25px] left-0 h-[1.5px] bg-ink" style={{ width: `${Math.max(64 / 1320, page / pages) * 100}%` }} />
-      </div>
+    <div className="flex flex-col items-center">
       <div className="flex w-full flex-col items-center gap-4 sm:flex-row">
         <p className="flex-1 text-[13px] leading-[normal] text-ink-tertiary">
           Showing {from.toLocaleString("en-US")}–{to.toLocaleString("en-US")} of {total.toLocaleString("en-US")} {total === 1 ? noun.replace(/s$/, "") : noun}
