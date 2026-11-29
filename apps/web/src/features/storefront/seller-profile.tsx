@@ -234,7 +234,7 @@ function Products({
         </p>
       ) : data && data.items.length > 0 ? (
         <>
-          <ul className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {data.items.map((product) => (
               <li key={product.id}>
                 <ProductCardView product={product} onRequest={() => onRequest(product.id)} />
@@ -255,8 +255,8 @@ function Products({
 function ProductCardView({ product, onRequest }: { product: PublicProductCard; onRequest: () => void }) {
   const unit = product.unit === "piece" ? "" : ` / ${UNIT_LABELS[product.unit].one}`;
   return (
-    <article className={cn("flex h-full flex-col p-3", softCard)}>
-      <div className="relative aspect-square overflow-hidden rounded-[20px] bg-linear-to-b from-white to-[#eef3f8]">
+    <article className={cn("flex h-full flex-col p-2.5", softCard)}>
+      <div className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-linear-to-b from-white to-[#eef3f8]">
         {product.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- public product photo from storage, sized by CSS
           <img src={product.photoUrl} alt={product.name} loading="lazy" className="absolute inset-[6%] size-[88%] object-contain" />
@@ -264,21 +264,21 @@ function ProductCardView({ product, onRequest }: { product: PublicProductCard; o
           <span className="absolute inset-0 flex items-center justify-center text-[13px] text-ink-placeholder">No photo yet</span>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 px-2 pt-4 pb-2">
+      <div className="flex flex-1 flex-col gap-1 px-1.5 pt-3 pb-1.5">
         <h3 className="line-clamp-2 text-base leading-snug font-medium text-ink">{product.name}</h3>
         <p className="text-base text-ink">
           {product.price ? `${formatMoney(product.price)}${unit}` : "Price on request"}
           <span className="text-[13px] text-ink-tertiary"> · {availability(product)}</span>
         </p>
         <p className="truncate text-[13px] text-ink-tertiary">{product.partNumber ? `Part no. ${product.partNumber}` : product.categoryName}</p>
-        <div className="mt-auto flex flex-wrap gap-1.5 pt-3">
+        <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
           <span className="rounded-full bg-black/[0.055] px-2.5 py-1 text-[12px] text-ink-secondary">{CONDITION_LABELS[product.condition]}</span>
           {product.partNumber ? <span className="rounded-full bg-black/[0.055] px-2.5 py-1 text-[12px] text-ink-secondary">{product.categoryName}</span> : null}
         </div>
         <button
           type="button"
           onClick={onRequest}
-          className={cn("mt-4 h-11 w-full rounded-full bg-ink text-base font-medium text-white hover:opacity-90", softFocus)}
+          className={cn("mt-3 h-10 w-full rounded-full bg-ink text-[15px] font-medium text-white hover:opacity-90", softFocus)}
         >
           Request quote
         </button>
