@@ -2,7 +2,6 @@
 
 import { ArrowUp, BadgeCheck, Search } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { SoftGlow } from "@/components/landing/soft-glow";
 import { cn } from "@/lib/utils";
 import { initials } from "./parts";
 
@@ -15,12 +14,28 @@ import { initials } from "./parts";
 
 export const softFocus = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/** Hero area: the soft glow rising from the bottom, content centred above it. */
+/**
+ * Hero area with the soft blue light (developer request, 29 Nov 2026: no band
+ * with edges; it must melt into the white). One wide, soft oval under the
+ * search box and two faint ones at the sides, every gradient ending fully
+ * transparent, so nothing has an edge. It reaches 200 px below the hero, so
+ * the light fades out behind the next section instead of stopping at a line.
+ */
 export function SoftHero({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <section className={cn("relative isolate", className)}>
-      {/* Fades into white at the bottom, so the next section starts without a hard line. */}
-      <SoftGlow fill fadeBottom strength={1.2} className="-z-10" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -bottom-[200px] -z-10 overflow-hidden">
+        <div
+          className="absolute inset-0"
+          style={{
+            background: [
+              "radial-gradient(60% 42% at 50% 62%, rgba(132,201,232,0.30) 0%, rgba(132,201,232,0.16) 38%, rgba(132,201,232,0.05) 62%, rgba(132,201,232,0) 80%)",
+              "radial-gradient(32% 36% at 10% 66%, rgba(132,201,232,0.20) 0%, rgba(132,201,232,0) 72%)",
+              "radial-gradient(32% 36% at 90% 62%, rgba(87,127,186,0.18) 0%, rgba(87,127,186,0) 72%)",
+            ].join(","),
+          }}
+        />
+      </div>
       {children}
     </section>
   );
