@@ -44,6 +44,9 @@ const seller: UserRow = {
   updatedAt: now,
   totpSecret: null,
   totpLastStep: null,
+  suspendedAt: null,
+  suspendedReason: null,
+  suspendedBy: null,
 };
 
 function tokenRow(overrides: Partial<PasswordResetTokenRow> = {}): PasswordResetTokenRow {

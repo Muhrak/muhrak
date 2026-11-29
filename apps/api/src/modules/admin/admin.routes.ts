@@ -2,6 +2,12 @@ import { Router } from "express";
 import { z } from "zod";
 import {
   adminSellerListQuerySchema,
+  adminUserListQuerySchema,
+  reinstateUserSchema,
+  suspendUserSchema,
+  type AdminUserListQuery,
+  type ReinstateUserInput,
+  type SuspendUserInput,
   closeMaintenanceSchema,
   maintenanceHistoryQuerySchema,
   reviewSellerSchema,
@@ -18,7 +24,18 @@ import {
 } from "../../schemas";
 import { validateBody, validateParams, validateQuery } from "../../shared/http";
 import { clientIp, limitByUser } from "../../shared/rate-limit";
-import { refuseOtherOrigins, requireAuth, requireRole } from "../auth";
+import {
+  getUserStatsForAdmin,
+  listUsersForAdmin,
+  refuseOtherOrigins,
+  reinstateUser,
+  requireAuth,
+  requireRole,
+  sendPasswordResetForAdmin,
+  signOutUserForAdmin,
+  suspendUser,
+} from "../auth";
+import { getUserDetailForAdmin } from "./admin.service";
 import {
   cancelMaintenance,
   endMaintenance,
@@ -143,3 +160,50 @@ adminRouter.post(
     res.json(await cancelMaintenance({ userId: req.auth!.userId, ip: clientIp(req) }, id, req.body as CloseMaintenanceInput));
   },
 );
+
+// ---------------------------------------------------------------- users (29 Nov 2026)
+
+/**
+ * Buyer and seller accounts. Suspend and reinstate ask for the admin's
+ * password again (checked in the service) and are audit logged; every
+ * action is limited per admin.
+ */
+const userParams = z.object({ id: z.string().uuid() });
+const userWriteLimit = limitByUser({ name: "admin-users-write:user", max: 30, windowMs: 15 * MINUTE });
+
+adminRouter.get("/users/stats", readLimit, async (_req, res) => {
+  res.json(await getUserStatsForAdmin());
+});
+
+adminRouter.get("/users", readLimit, validateQuery(adminUserListQuerySchema), async (_req, res) => {
+  res.json(await listUsersForAdmin(res.locals.query as AdminUserListQuery));
+});
+
+adminRouter.get("/users/:id", readLimit, validateParams(userParams), async (req, res) => {
+  const { id } = userParams.parse(req.params);
+  res.json(await getUserDetailForAdmin(id));
+});
+
+adminRouter.post("/users/:id/suspend", userWriteLimit, validateParams(userParams), validateBody(suspendUserSchema), async (req, res) => {
+  const { id } = userParams.parse(req.params);
+  await suspendUser({ userId: req.auth!.userId, ip: clientIp(req) }, id, req.body as SuspendUserInput);
+  res.json(await getUserDetailForAdmin(id));
+});
+
+adminRouter.post("/users/:id/reinstate", userWriteLimit, validateParams(userParams), validateBody(reinstateUserSchema), async (req, res) => {
+  const { id } = userParams.parse(req.params);
+  await reinstateUser({ userId: req.auth!.userId, ip: clientIp(req) }, id, req.body as ReinstateUserInput);
+  res.json(await getUserDetailForAdmin(id));
+});
+
+adminRouter.post("/users/:id/sign-out", userWriteLimit, validateParams(userParams), async (req, res) => {
+  const { id } = userParams.parse(req.params);
+  await signOutUserForAdmin({ userId: req.auth!.userId, ip: clientIp(req) }, id);
+  res.json(await getUserDetailForAdmin(id));
+});
+
+adminRouter.post("/users/:id/password-reset", userWriteLimit, validateParams(userParams), async (req, res) => {
+  const { id } = userParams.parse(req.params);
+  await sendPasswordResetForAdmin({ userId: req.auth!.userId, ip: clientIp(req) }, id);
+  res.json(await getUserDetailForAdmin(id));
+});

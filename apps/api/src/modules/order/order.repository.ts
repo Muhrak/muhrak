@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "../../db/client";
 import { orderEvents, orders, type OrderRow } from "../../db/schema";
 import type { OrderStatus } from "../../schemas";
@@ -238,4 +238,16 @@ export async function latestForBuyer(buyerUserId: string): Promise<OrderRow | un
 export async function findMany(ids: string[]): Promise<OrderRow[]> {
   if (ids.length === 0) return [];
   return db.select().from(orders).where(inArray(orders.id, ids));
+}
+
+/** Orders where the user is the buyer or the seller: all, and those not finished (orders_buyer/seller_created_idx). */
+export async function countForUser(userId: string, openStatuses: OrderRow["status"][]): Promise<{ total: number; open: number }> {
+  const rows = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      open: sql<number>`count(*) filter (where ${inArray(orders.status, openStatuses)})::int`,
+    })
+    .from(orders)
+    .where(or(eq(orders.buyerUserId, userId), eq(orders.sellerUserId, userId)));
+  return rows[0] ?? { total: 0, open: 0 };
 }

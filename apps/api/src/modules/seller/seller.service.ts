@@ -20,7 +20,7 @@ import type { SellerDocumentRow, SellerProfileRow, SellerProfileUpdateRow } from
 import { AppError, badRequest, conflict, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { recordAudit } from "../audit";
-import { getUsersByIds } from "../auth";
+import { getSuspendedUserIds, getUsersByIds, isUserSuspended } from "../auth";
 import { sendSellerChangesNeededEmail, sendSellerUpdateReviewedEmail, sendSellerVerifiedEmail } from "../notification";
 import { attachUpload, getDownloadLink, getUploads } from "../upload";
 import * as repo from "./seller.repository";
@@ -726,8 +726,10 @@ export async function hasPendingBankProofUpdate(sellerUserId: string): Promise<b
  * while the company is approved. A verified seller's pending update does not
  * change this (21 Nov 2026).
  */
+/** Verified AND not suspended by an admin: may sell, be found and get quote requests. */
 export async function isSellerVerified(userId: string): Promise<boolean> {
-  return (await repo.findProfile(userId))?.verificationStatus === "approved";
+  if ((await repo.findProfile(userId))?.verificationStatus !== "approved") return false;
+  return !(await isUserSuspended(userId));
 }
 
 // ---------------------------------------------------------------- public directory (for the storefront module)
@@ -759,14 +761,17 @@ function toPublicProfile(row: SellerProfileRow): PublicSellerProfile {
   };
 }
 
+/** Verified sellers buyers may see: suspended accounts are left out (29 Nov 2026). */
 export async function listVerifiedSellerIds(): Promise<string[]> {
-  return repo.findVerifiedSellerIds();
+  const [ids, suspended] = await Promise.all([repo.findVerifiedSellerIds(), getSuspendedUserIds()]);
+  return ids.filter((id) => !suspended.has(id));
 }
 
-/** A verified seller's public profile, or undefined (not a seller, not verified, or no longer verified). */
+/** A verified seller's public profile, or undefined (not a seller, not verified, no longer verified, or suspended). */
 export async function getVerifiedSellerProfile(userId: string): Promise<PublicSellerProfile | undefined> {
   const row = await repo.findVerifiedProfile(userId);
-  return row ? toPublicProfile(row) : undefined;
+  if (!row || (await isUserSuspended(userId))) return undefined;
+  return toPublicProfile(row);
 }
 
 export async function listVerifiedSellersPage(input: {
@@ -779,6 +784,7 @@ export async function listVerifiedSellersPage(input: {
 }): Promise<{ rows: PublicSellerProfile[]; total: number }> {
   const filter: repo.VerifiedProfileFilter = {
     ids: input.ids,
+    excludeIds: [...(await getSuspendedUserIds())],
     // Escape LIKE wildcards so a search for "50%" means the text "50%".
     q: input.q ? { pattern: `%${input.q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`, alsoIds: input.alsoMatchingIds } : null,
   };
@@ -792,8 +798,9 @@ export async function listVerifiedSellersPage(input: {
 
 /** Verified sellers among `userIds`, with what a public page may show. */
 export async function getVerifiedSellerProfiles(userIds: string[]): Promise<Map<string, PublicSellerProfile>> {
-  const rows = await repo.findProfilesByIds([...new Set(userIds)]);
-  return new Map(rows.filter((row) => row.verificationStatus === "approved").map((row) => [row.userId, toPublicProfile(row)]));
+  const unique = [...new Set(userIds)];
+  const [rows, suspended] = await Promise.all([repo.findProfilesByIds(unique), getSuspendedUserIds(unique)]);
+  return new Map(rows.filter((row) => row.verificationStatus === "approved" && !suspended.has(row.userId)).map((row) => [row.userId, toPublicProfile(row)]));
 }
 
 /**
@@ -815,6 +822,12 @@ export async function getSellerForQuote(
   userId: string,
 ): Promise<{ companyName: string; city: string; country: GccCountry; vatRegistered: boolean } | undefined> {
   const row = await repo.findProfile(userId);
-  if (!row || row.verificationStatus !== "approved") return undefined;
+  if (!row || row.verificationStatus !== "approved" || (await isUserSuspended(userId))) return undefined;
   return { companyName: row.companyName, city: row.city, country: row.country as GccCountry, vatRegistered: row.vatRegistered };
+}
+
+/** For the admin "Users" page: the company and its verification, or null (no profile yet). */
+export async function getSellerSummaryForAdmin(userId: string): Promise<{ companyName: string; verificationStatus: SellerProfileRow["verificationStatus"] } | null> {
+  const row = await repo.findProfile(userId);
+  return row ? { companyName: row.companyName, verificationStatus: row.verificationStatus } : null;
 }

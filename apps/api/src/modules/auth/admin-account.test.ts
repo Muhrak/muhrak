@@ -31,6 +31,9 @@ const account = (overrides: Partial<UserRow>): UserRow => ({
   updatedAt: at,
   totpSecret: null,
   totpLastStep: null,
+  suspendedAt: null,
+  suspendedReason: null,
+  suspendedBy: null,
   ...overrides,
 });
 

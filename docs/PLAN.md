@@ -258,8 +258,9 @@ Day 16) moved to "Phase 2".
 
 ### Day 15, Tue 1 Dec: admin
 - No commission for now (developer decision, 29 Nov 2026).
-- Admin: orders list and detail, problem reports, suspend user, AI on/off
-  (each action in the audit log).
+- Admin: orders list and detail, problem reports, AI on/off (each action
+  in the audit log). **Users done 29 Nov** (search, suspend/reinstate,
+  sign out, password reset link).
 - **Aim:** an admin can follow every order and act on problem reports.
 
 ### Day 16, Wed 2 Dec: legal and finish

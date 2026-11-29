@@ -68,6 +68,51 @@ export function renderEmail(job: EmailJob): RenderedEmail {
       };
     }
 
+    case "account-suspended": {
+      const { fullName, reason } = job.data;
+      return {
+        subject: "Your Muhrak account is suspended",
+        text: [
+          `Hi ${fullName},`,
+          "",
+          "Your Muhrak account has been suspended. You cannot sign in while it is suspended.",
+          "",
+          "Reason given by Muhrak:",
+          reason,
+          "",
+          "If you think this is a mistake, reply to this email.",
+        ].join("\n"),
+        html: layout(
+          "Your account is suspended",
+          `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
+            Hi ${escapeHtml(fullName)}, your Muhrak account has been suspended. You cannot sign in while it is suspended.
+          </td></tr>
+          <tr><td style="padding-bottom:16px;">
+            <div style="background:#f5f5f7;border-radius:16px;padding:16px 20px;font-size:14px;line-height:1.5;color:#0a0b12;white-space:pre-line;"><strong>Reason</strong><br>${escapeHtml(reason)}</div>
+          </td></tr>
+          <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;">If you think this is a mistake, reply to this email.</td></tr>`,
+        ),
+      };
+    }
+
+    case "account-reinstated": {
+      const { fullName, loginUrl } = job.data;
+      const url = escapeHtml(loginUrl);
+      return {
+        subject: "Your Muhrak account is active again",
+        text: [`Hi ${fullName},`, "", "Your Muhrak account is active again. You can sign in now:", loginUrl].join("\n"),
+        html: layout(
+          "Your account is active again",
+          `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:24px;">
+            Hi ${escapeHtml(fullName)}, your Muhrak account is active again. You can sign in now.
+          </td></tr>
+          <tr><td style="padding-bottom:8px;">
+            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Log in</a>
+          </td></tr>`,
+        ),
+      };
+    }
+
     case "password-changed": {
       const { fullName, resetUrl } = job.data;
       const url = escapeHtml(resetUrl);

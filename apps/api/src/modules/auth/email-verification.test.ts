@@ -58,6 +58,9 @@ function user(overrides: Partial<UserRow> = {}): UserRow {
     updatedAt: now,
     totpSecret: null,
     totpLastStep: null,
+    suspendedAt: null,
+    suspendedReason: null,
+    suspendedBy: null,
     ...overrides,
   };
 }

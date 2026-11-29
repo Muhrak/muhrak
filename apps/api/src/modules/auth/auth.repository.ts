@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db/client";
 import {
   emailVerificationTokens,
@@ -219,4 +219,114 @@ export async function useTotpStep(userId: string, step: number): Promise<boolean
 /** Every admin account's email and name (for alerts such as a reported problem). */
 export async function findAdmins(): Promise<{ email: string; fullName: string }[]> {
   return db.select({ email: users.email, fullName: users.fullName }).from(users).where(eq(users.role, "admin"));
+}
+
+// ---------------------------------------------------------------- admin "Users" (29 Nov 2026)
+
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export function inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.transaction(work);
+}
+
+/** Lock one buyer or seller row for a status change. */
+export async function lockMarketUser(tx: Tx, userId: string): Promise<UserRow | undefined> {
+  const rows = await tx
+    .select()
+    .from(users)
+    .where(and(eq(users.id, userId), inArray(users.role, ["buyer", "seller"])))
+    .for("update");
+  return rows[0];
+}
+
+export async function setSuspension(tx: Tx, userId: string, values: { suspendedAt: Date | null; suspendedReason: string | null; suspendedBy: string | null }): Promise<UserRow> {
+  const rows = await tx.update(users).set({ ...values, updatedAt: new Date() }).where(eq(users.id, userId)).returning();
+  return rows[0]!;
+}
+
+export async function revokeAllRefreshTokensForUserTx(tx: Tx, userId: string): Promise<void> {
+  await tx
+    .update(refreshTokens)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+}
+
+export interface UserListFilter {
+  /** LIKE pattern (wildcards already escaped) on email or name. */
+  pattern?: string;
+  role?: "buyer" | "seller";
+  status?: "active" | "unverified" | "suspended";
+}
+
+function userListWhere(filter: UserListFilter) {
+  return and(
+    filter.role ? eq(users.role, filter.role) : inArray(users.role, ["buyer", "seller"]),
+    filter.pattern ? or(ilike(users.email, filter.pattern), ilike(users.fullName, filter.pattern)) : undefined,
+    filter.status === "suspended"
+      ? isNotNull(users.suspendedAt)
+      : filter.status === "unverified"
+        ? and(isNull(users.suspendedAt), isNull(users.emailVerifiedAt))
+        : filter.status === "active"
+          ? and(isNull(users.suspendedAt), isNotNull(users.emailVerifiedAt))
+          : undefined,
+  );
+}
+
+/**
+ * One page, newest first (users_created_idx). The cursor carries the
+ * database's own text of created_at, so microseconds are not lost.
+ */
+export async function listUsersForAdmin(
+  filter: UserListFilter & { cursor: { at: string; id: string } | null; limit: number },
+): Promise<(UserRow & { createdAtKey: string })[]> {
+  return db
+    .select({ ...getTableColumns(users), createdAtKey: sql<string>`${users.createdAt}::text` })
+    .from(users)
+    .where(and(userListWhere(filter), filter.cursor ? sql`(${users.createdAt}, ${users.id}) < (${filter.cursor.at}::timestamptz, ${filter.cursor.id}::uuid)` : undefined))
+    .orderBy(desc(users.createdAt), desc(users.id))
+    .limit(filter.limit);
+}
+
+export async function countUsersForAdmin(since: Date) {
+  const rows = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      buyers: sql<number>`count(*) filter (where ${users.role} = 'buyer')::int`,
+      sellers: sql<number>`count(*) filter (where ${users.role} = 'seller')::int`,
+      suspended: sql<number>`count(*) filter (where ${users.suspendedAt} is not null)::int`,
+      unverified: sql<number>`count(*) filter (where ${users.suspendedAt} is null and ${users.emailVerifiedAt} is null)::int`,
+      newThisWeek: sql<number>`count(*) filter (where ${users.createdAt} >= ${since})::int`,
+    })
+    .from(users)
+    .where(inArray(users.role, ["buyer", "seller"]));
+  return rows[0]!;
+}
+
+/** Newest sign-in and how many devices are signed in now. */
+export async function findSessionSummary(userId: string, now: Date): Promise<{ lastSignInAt: Date | null; active: number }> {
+  const rows = await db
+    .select({
+      last: sql<string | null>`max(${refreshTokens.sessionStartedAt})`,
+      active: sql<number>`count(distinct ${refreshTokens.sessionStartedAt}) filter (where ${refreshTokens.revokedAt} is null and ${refreshTokens.expiresAt} > ${now})::int`,
+    })
+    .from(refreshTokens)
+    .where(eq(refreshTokens.userId, userId));
+  const row = rows[0];
+  return { lastSignInAt: row?.last ? new Date(row.last) : null, active: row?.active ?? 0 };
+}
+
+/** Ids of suspended accounts among `ids` (all suspended accounts when `ids` is null). */
+export async function findSuspendedIds(ids: string[] | null): Promise<string[]> {
+  if (ids && ids.length === 0) return [];
+  const rows = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(isNotNull(users.suspendedAt), ids ? inArray(users.id, ids) : undefined));
+  return rows.map((row) => row.id);
+}
+
+/** Is the account suspended now (primary-key read). */
+export async function findSuspendedAt(userId: string): Promise<Date | null> {
+  const rows = await db.select({ at: users.suspendedAt }).from(users).where(eq(users.id, userId)).limit(1);
+  return rows[0]?.at ?? null;
 }

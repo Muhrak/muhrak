@@ -162,6 +162,13 @@
       "when": 1795938809673,
       "tag": "0022_black_sphinx",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795951507289,
+      "tag": "0023_slim_the_enforcers",
+      "breakpoints": true
     }
   ]
 }

@@ -412,3 +412,8 @@ export async function markRfqQuoted(tx: repo.Tx, input: { rfqId: string; sellerU
   const t = RFQ_TRANSITIONS.quote;
   return repo.markQuoted(tx, { id: input.rfqId, sellerUserId: input.sellerUserId, from: [...t.from], to: t.to, at: input.at });
 }
+
+/** For the admin "Users" page. */
+export function countRfqsForUser(userId: string): Promise<number> {
+  return repo.countForUser(userId);
+}

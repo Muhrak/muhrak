@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import { db } from "../../db/client";
 import {
   sellerDocuments,
@@ -379,6 +379,8 @@ export async function findVerifiedProfile(userId: string): Promise<SellerProfile
 export interface VerifiedProfileFilter {
   /** Only these sellers (e.g. those with products in a category); null = all. */
   ids: string[] | null;
+  /** Never these (suspended accounts). */
+  excludeIds?: string[];
   /** Text search on company name and brands, OR any of `alsoIds` (product matches). */
   q: { pattern: string; alsoIds: string[] } | null;
 }
@@ -387,6 +389,7 @@ function verifiedWhere(filter: VerifiedProfileFilter) {
   return and(
     eq(sellerProfiles.verificationStatus, "approved"),
     filter.ids ? (filter.ids.length > 0 ? inArray(sellerProfiles.userId, filter.ids) : sql`false`) : undefined,
+    filter.excludeIds && filter.excludeIds.length > 0 ? notInArray(sellerProfiles.userId, filter.excludeIds) : undefined,
     filter.q
       ? or(
           ilike(sellerProfiles.companyName, filter.q.pattern),

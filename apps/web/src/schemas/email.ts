@@ -27,6 +27,18 @@ export const emailJobSchema = z.discriminatedUnion("template", [
     }),
   }),
   z.object({
+    /** An admin suspended the account; the reason is shown. */
+    template: z.literal("account-suspended"),
+    to: z.string().email(),
+    data: z.object({ fullName: z.string(), reason: z.string() }),
+  }),
+  z.object({
+    /** An admin reinstated a suspended account. */
+    template: z.literal("account-reinstated"),
+    to: z.string().email(),
+    data: z.object({ fullName: z.string(), loginUrl: z.string().url() }),
+  }),
+  z.object({
     /** The password was changed from account settings; a warning in case it was not the owner. */
     template: z.literal("password-changed"),
     to: z.string().email(),

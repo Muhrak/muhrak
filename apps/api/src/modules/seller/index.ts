@@ -8,6 +8,7 @@ export {
   getSellerStatsForAdmin,
   getSellerCompanies,
   getSellerForQuote,
+  getSellerSummaryForAdmin,
   getVerifiedSellerProfile,
   getVerifiedSellerProfiles,
   isSellerVerified,

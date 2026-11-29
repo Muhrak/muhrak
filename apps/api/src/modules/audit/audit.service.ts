@@ -28,3 +28,16 @@ export async function recordAudit(entry: AuditEntry, ex?: repo.Executor): Promis
     ex,
   );
 }
+
+export interface AuditRecord {
+  actorUserId: string;
+  action: string;
+  details: Record<string, unknown>;
+  createdAt: Date;
+}
+
+/** For admin pages: what admins did to one entity, newest first. */
+export async function listAuditForEntity(entityType: string, entityId: string, actions: string[], limit = 50): Promise<AuditRecord[]> {
+  const rows = await repo.findEntityEntries(entityType, entityId, actions, limit);
+  return rows.map((row) => ({ actorUserId: row.actorUserId, action: row.action, details: (row.details ?? {}) as Record<string, unknown>, createdAt: row.createdAt }));
+}

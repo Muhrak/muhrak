@@ -3,6 +3,8 @@
  */
 export {
   sendAccountExistsEmail,
+  sendAccountReinstatedEmail,
+  sendAccountSuspendedEmail,
   sendNewQuoteEmail,
   sendNewRfqEmail,
   sendOrderUpdateEmail,

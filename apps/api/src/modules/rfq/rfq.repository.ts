@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/client";
 import { rfqBuyerPhotos, rfqs, type RfqRow } from "../../db/schema";
 import type { RfqListFilter, RfqStatus } from "../../schemas";
@@ -251,4 +251,10 @@ export async function lockForOrder(tx: Tx, input: { id: string; buyerUserId: str
     .where(and(eq(rfqs.id, input.id), eq(rfqs.buyerUserId, input.buyerUserId)))
     .for("update");
   return rows[0];
+}
+
+/** Quote requests the user sent (buyer) or received (seller) (rfqs_buyer/seller_created_idx). */
+export async function countForUser(userId: string): Promise<number> {
+  const rows = await db.select({ count: sql<number>`count(*)::int` }).from(rfqs).where(or(eq(rfqs.buyerUserId, userId), eq(rfqs.sellerUserId, userId)));
+  return rows[0]?.count ?? 0;
 }

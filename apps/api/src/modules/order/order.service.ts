@@ -784,3 +784,11 @@ function decodeCursor(cursor: string | undefined): repo.ListCursor | null {
     throw badRequest("This page link is not valid. Go back to the first page.");
   }
 }
+
+/** Orders not finished yet (an admin checks these before suspending someone). */
+const OPEN_STATUSES: OrderStatus[] = ["placed", "confirmed", "packed", "shipped", "delivered", "awaiting_payment", "paid"];
+
+/** For the admin "Users" page: how many orders the user has, and how many are still running. */
+export function countOrdersForUser(userId: string): Promise<{ total: number; open: number }> {
+  return repo.countForUser(userId, OPEN_STATUSES);
+}

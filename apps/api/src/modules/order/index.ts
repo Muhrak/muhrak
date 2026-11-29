@@ -5,6 +5,7 @@ export { buyerOrderRouter, sellerOrderRouter } from "./order.routes";
 export {
   cancelUnansweredOrders,
   completeDueOrders,
+  countOrdersForUser,
   computePlatformFee,
   expireUnpaidOrders,
   getOrderForPayment,

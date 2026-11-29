@@ -18,3 +18,14 @@ export {
   upsertAdminAccount,
 } from "./auth.service";
 export { refuseOtherOrigins } from "./auth.cookies";
+export {
+  getSuspendedUserIds,
+  getUserAccountForAdmin,
+  getUserStatsForAdmin,
+  isUserSuspended,
+  listUsersForAdmin,
+  reinstateUser,
+  sendPasswordResetForAdmin,
+  signOutUserForAdmin,
+  suspendUser,
+} from "./admin-users.service";

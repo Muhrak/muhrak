@@ -43,6 +43,16 @@ export async function sendPasswordResetEmail(input: {
   );
 }
 
+/** "Your account was suspended", with the admin's reason. `dedupeKey`: unique per suspension. */
+export async function sendAccountSuspendedEmail(input: { to: string; fullName: string; reason: string; dedupeKey: string }, tx?: JobExecutor): Promise<void> {
+  await enqueueEmail({ template: "account-suspended", to: input.to, data: { fullName: input.fullName, reason: input.reason } }, `account-suspended-${input.dedupeKey}`, tx);
+}
+
+/** "Your account is active again". `dedupeKey`: unique per reinstatement. */
+export async function sendAccountReinstatedEmail(input: { to: string; fullName: string; loginUrl: string; dedupeKey: string }, tx?: JobExecutor): Promise<void> {
+  await enqueueEmail({ template: "account-reinstated", to: input.to, data: { fullName: input.fullName, loginUrl: input.loginUrl } }, `account-reinstated-${input.dedupeKey}`, tx);
+}
+
 /** "Your password was changed" (account settings). `dedupeKey`: unique per change. */
 export async function sendPasswordChangedEmail(input: { to: string; fullName: string; resetUrl: string; dedupeKey: string }): Promise<void> {
   await enqueueEmail(

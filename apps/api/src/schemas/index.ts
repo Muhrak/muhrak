@@ -5,6 +5,7 @@ export * from "./money-schema";
 export * from "./seller";
 export * from "./upload";
 export * from "./admin";
+export * from "./admin-users";
 export * from "./catalog";
 export * from "./storefront";
 export * from "./maintenance";

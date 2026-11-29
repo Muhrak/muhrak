@@ -1,7 +1,7 @@
 import type { ChangePasswordInput, LoginInput, PublicUser, UpdateProfileInput, RegisterInput, ResetPasswordInput, Role, VerifyEmailCodeInput } from "../../schemas";
 import { env } from "../../config/env";
 import type { UserRow } from "../../db/schema";
-import { PASSWORD_INCORRECT, TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
+import { ACCOUNT_SUSPENDED, PASSWORD_INCORRECT, TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
 import { AppError, badRequest, conflict, emailNotVerified, forbidden, notFound, unauthorized } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { hit, peek, reset, subjectHash, tooManyRequests, type Limit } from "../../shared/rate-limit";
@@ -219,6 +219,7 @@ export async function verifyEmailCode(input: VerifyEmailCodeInput, now = new Dat
   // Right code: use it exactly once (a double submit cannot sign in twice).
   if (!(await repo.markEmailVerificationTokenUsed(latest.id))) throw invalid;
   await repo.markUserEmailVerified(user.id, now);
+  if (user.suspendedAt) throw suspendedError();
   return issueTokens({ ...user, emailVerifiedAt: now });
 }
 
@@ -269,7 +270,8 @@ export async function login(input: LoginInput, clientIp: string, now = new Date(
     await checkAdminCode(user, input.totpCode, now, checks);
   }
   await reset(LOGIN_FAILURE_LIMITS.emailAndIp, pairKey);
-  // Checked only after the password is right, so it tells a stranger nothing.
+  // Checked only after the password is right, so they tell a stranger nothing.
+  if (user.suspendedAt) throw suspendedError();
   if (!user.emailVerifiedAt) {
     throw emailNotVerified("Verify your email first. Enter the code we sent you, or ask for a new one.");
   }
@@ -296,6 +298,11 @@ async function checkAdminCode(user: UserRow, code: string | undefined, now: Date
     logger.info({ userId: user.id }, "Admin two-factor code refused");
     throw new AppError(401, TWO_FACTOR_INVALID, "That code is not right. Enter the newest code from your authenticator app.");
   }
+}
+
+/** 403 for a suspended account (only after the right password or code, so it reveals nothing to a stranger). */
+function suspendedError(): AppError {
+  return new AppError(403, ACCOUNT_SUSPENDED, "This account is suspended. Check your email for the reason, or contact Muhrak.");
 }
 
 const WRONG_SIDE_MESSAGE: Record<Role, string> = {
@@ -326,8 +333,8 @@ export async function refresh(refreshToken: string, side: Role): Promise<IssuedS
     throw unauthorized("Session is not valid");
   }
   const user = await repo.findUserById(stored.userId);
-  // A session only ever works on its own side (buyer, seller, admin), and only for a verified email.
-  if (!user || user.role !== side || !user.emailVerifiedAt) {
+  // A session only ever works on its own side (buyer, seller, admin), only for a verified email, never for a suspended account.
+  if (!user || user.role !== side || !user.emailVerifiedAt || user.suspendedAt) {
     throw unauthorized("Session is not valid");
   }
   // Admin sessions also end a fixed time after login, however often they refresh.

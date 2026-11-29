@@ -1,6 +1,8 @@
 import type { RequestHandler } from "express";
 import type { Role } from "../../schemas";
-import { forbidden, unauthorized } from "../../shared/errors";
+import { ACCOUNT_SUSPENDED } from "../../schemas";
+import { AppError, forbidden, unauthorized } from "../../shared/errors";
+import { isUserSuspended } from "./admin-users.service";
 import { verifyAccessToken, type AccessTokenClaims } from "./tokens";
 
 declare global {
@@ -25,6 +27,18 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
   if (!claims) {
     next(unauthorized("Session has expired"));
     return;
+  }
+  // A suspended buyer or seller is refused at once, even with an access token issued before (admins cannot be suspended).
+  if (claims.role !== "admin") {
+    try {
+      if (await isUserSuspended(claims.userId)) {
+        next(new AppError(401, ACCOUNT_SUSPENDED, "This account is suspended."));
+        return;
+      }
+    } catch (error) {
+      next(error);
+      return;
+    }
   }
   req.auth = claims;
   next();

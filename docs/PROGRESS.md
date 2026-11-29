@@ -1498,6 +1498,24 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **29 Nov: admin "Users"** (`/admin/users`, developer request; part of
+  Day 15): every buyer and seller account; search by name or email,
+  filter by role and status (active, email not verified, suspended), cursor
+  pages; detail page with account facts (joined, email verified, last
+  sign-in, devices signed in, seller company and verification), activity
+  (quote requests, orders, orders still running) and the admin history.
+  Actions: **suspend** and **reinstate** (reason 10-500 plain characters +
+  the admin's password again; one transaction with the audit row and the
+  user's email), **sign out of all devices**, **send password reset link**
+  (the normal reset email; refused while suspended). Suspended accounts:
+  refresh tokens revoked, every request with an older access token refused
+  at once (`requireAuth` checks `isUserSuspended`, 30 s cache cleared on
+  suspend), login answers 403 `account_suspended` only after the right
+  password, a suspended seller is hidden from the directory, store page,
+  product results, quote requests and quotations. Running orders are not
+  changed (the dialog warns the admin). Admins are never listed or
+  changed. Migration `0023` (users.suspended_at/reason/by + two indexes,
+  additive). 14 + 2 service tests; local e2e 38/38.
 - **29 Nov: buyer Settings page** (`/buyer/settings`, developer request):
   change name; email shown read-only (changing it needs its own
   verification, not built); change password (current one required, 5 wrong

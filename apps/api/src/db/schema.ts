@@ -34,9 +34,22 @@ export const users = pgTable("users", {
   totpSecret: text("totp_secret"),
   /** The 30-second step of the last accepted code, so a code works only once. */
   totpLastStep: bigint("totp_last_step", { mode: "number" }),
+  /**
+   * Set by an admin (29 Nov 2026): the account cannot sign in or use any
+   * session, and a suspended seller is hidden from buyers. Cleared when
+   * reinstated. The reasons and who did it are in the audit log too.
+   */
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  suspendedReason: text("suspended_reason"),
+  suspendedBy: uuid("suspended_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  // Admin "Users" list: newest first, page by (created_at, id).
+  index("users_created_idx").on(table.createdAt, table.id),
+  // Suspended accounts (few): the public pages leave their sellers out.
+  index("users_suspended_idx").on(table.id).where(sql`${table.suspendedAt} is not null`),
+]);
 
 /**
  * Refresh tokens are stored as SHA-256 hashes, never in plain text.
