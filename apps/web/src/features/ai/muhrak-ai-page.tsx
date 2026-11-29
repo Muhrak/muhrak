@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowUp, Camera, ChevronLeft, ChevronRight, ImageIcon, Loader2, Pencil, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowUp, Camera, ChevronLeft, ChevronRight, Hash, ImageIcon, Loader2, Pencil, Plus, RotateCcw, Store, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -66,6 +66,10 @@ type LocalRun = { previewUrls: string[]; stage: "uploading" | "identifying"; id?
 
 /** A photo chosen but not sent yet (the tray above the composer). */
 type Picked = { file: File; url: string };
+
+/** A quick action on the start screen: icon and text in a row, a soft highlight on hover. */
+const quickAction =
+  "flex h-12 items-center gap-3.5 rounded-full px-4 text-base font-medium text-ink-secondary transition-colors outline-none hover:bg-black/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50";
 
 const chip = cn(
   "inline-flex h-11 items-center gap-2 rounded-full bg-black/[0.055] px-[18px] text-[15px] leading-none text-ink-secondary transition-colors hover:bg-black/[0.09] disabled:opacity-50 sm:h-12 sm:px-5 sm:text-base",
@@ -511,26 +515,39 @@ export function MuhrakAiPage() {
     <div className="flex w-full flex-col items-center">
       <h1 className="text-center font-ai-serif text-[38px] leading-[1.08] tracking-[-0.02em] text-[#8b8d96] sm:text-[56px]">Which part do you need?</h1>
       <div className="mt-8 w-full sm:mt-10">{composer}</div>
-      <div className="mt-6 flex w-full flex-wrap justify-center gap-2.5">
+      {/* Quick actions as a list under the search box, icon and text (developer request, 29 Nov 2026). */}
+      <ul aria-label="Quick actions" className="mt-6 flex w-full flex-col items-start gap-1 sm:pl-2">
         {photoOff ? (
-          <p className="w-full text-center text-[15px] leading-normal text-ink-tertiary">Photo search is not available right now. Type the part number or name above.</p>
+          <li className="px-4 py-3 text-base leading-normal text-ink-tertiary">Photo search is not available right now. Type the part number or name above.</li>
         ) : (
           <>
-            <button type="button" onClick={() => choosePhoto(true)} className={cn(chip, "hidden pointer-coarse:inline-flex")}>
-              Take a photo
-            </button>
-            <button type="button" onClick={() => choosePhoto(false)} className={chip}>
-              Upload photos
-            </button>
+            <li className="hidden pointer-coarse:block">
+              <button type="button" onClick={() => choosePhoto(true)} className={quickAction}>
+                <Camera aria-hidden className="size-[18px] shrink-0 text-ink-tertiary" />
+                Take a photo
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={() => choosePhoto(false)} className={quickAction}>
+                <ImageIcon aria-hidden className="size-[18px] shrink-0 text-ink-tertiary" />
+                Upload photos of the part
+              </button>
+            </li>
           </>
         )}
-        <button type="button" onClick={() => textRef.current?.focus()} className={chip}>
-          Type a part number
-        </button>
-        <Link href="/sellers" className={chip}>
-          Browse sellers
-        </Link>
-      </div>
+        <li>
+          <button type="button" onClick={() => textRef.current?.focus()} className={quickAction}>
+            <Hash aria-hidden className="size-[18px] shrink-0 text-ink-tertiary" />
+            Type a part number
+          </button>
+        </li>
+        <li>
+          <Link href="/sellers" className={quickAction}>
+            <Store aria-hidden className="size-[18px] shrink-0 text-ink-tertiary" />
+            Browse verified sellers
+          </Link>
+        </li>
+      </ul>
     </div>
   );
 
