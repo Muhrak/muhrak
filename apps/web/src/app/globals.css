@@ -53,9 +53,10 @@
 
   /* Fonts: auth screens use Geist, the buyer and seller centres use Albert Sans. */
   --font-portal: var(--font-albert-sans);
-  /* Muhrak AI page (refs/muhrak ai): clean sans text, serif question. */
-  --font-ai: var(--font-manrope);
-  --font-ai-serif: var(--font-gloock);
+  /* Muhrak AI page and the public Sellers pages: the site's own font (Geist, like the
+     landing pages), developer request 29 Nov 2026; was Manrope text and a Gloock serif. */
+  --font-ai: var(--font-geist-sans);
+  --font-ai-serif: var(--font-geist-sans);
 
   /* Auth screens: "Buyer – Log in / Sign up (Light)" */
   --color-ink: #0a0b12;

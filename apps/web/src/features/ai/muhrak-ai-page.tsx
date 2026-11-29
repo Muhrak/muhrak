@@ -599,7 +599,7 @@ function AiHeader() {
             <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={128} height={24.44} priority />
           </Link>
           <span aria-hidden className="h-5 w-px bg-black/12" />
-          <span className="font-ai text-[15px] font-semibold whitespace-nowrap text-sky-blue">Muhrak AI</span>
+          <span className="font-[family-name:var(--font-manrope)] text-[15px] font-semibold whitespace-nowrap text-sky-blue">Muhrak AI</span>
         </div>
       }
     />
