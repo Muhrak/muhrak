@@ -7,7 +7,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { updateProfileSchema, type PublicUser } from "@/schemas";
-import { WorkspacePanel } from "@/components/layout/workspace";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { FormError } from "@/features/auth/field";
@@ -29,34 +28,40 @@ import { useChangePassword, useSignOutEverywhere, useUpdateProfile } from "./api
 
 type MarketSide = "buyer" | "seller";
 
-const primaryButton = cn("h-10 rounded-full bg-[#0c0c0d] px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50", focusRing);
-const outlineButton = cn("h-10 rounded-full border border-line px-5 text-sm font-medium text-text-strong hover:bg-black/4 disabled:opacity-50", focusRing);
+// Same pills as the dashboard ("Browse parts" / "Ask Muhrak AI").
+const pill = "flex h-[52px] w-fit items-center justify-center gap-2 rounded-full px-7 text-base leading-[normal] font-semibold whitespace-nowrap transition-opacity disabled:opacity-50";
+const primaryButton = cn(pill, "bg-side-accent text-white hover:opacity-90", focusRing);
+const outlineButton = cn(pill, "border-[1.5px] border-text-strong text-text-strong hover:bg-black/4", focusRing);
 
 export function SettingsPage({ side }: { side: MarketSide }) {
   const user = useCurrentUser(side);
+  if (!user) return <Spinner label="Loading your account" className="py-16" />;
+  const memberSince = new Date(user.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  // Laid out like the dashboard (developer request, 29 Nov 2026): white cards on the page background.
   return (
-    <WorkspacePanel side={side} title="Settings" description="Your account, password and signed-in devices.">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {user ? (
-          <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-6 sm:px-6">
-            <ProfileSection side={side} user={user} />
-            <PasswordSection side={side} />
-            <SessionsSection side={side} />
-          </div>
-        ) : (
-          <Spinner label="Loading your account" className="py-16" />
-        )}
+    <div className="flex flex-1 flex-col gap-5">
+      <section aria-label="Your account" className="flex flex-col gap-2.5 rounded-[24px] bg-panel px-5 py-6 leading-[normal] sm:px-7">
+        <h1 className="text-[24px] font-medium tracking-[-0.02em] text-text-strong sm:text-[28px]">Settings</h1>
+        <p className="text-base text-text-muted">
+          {side === "buyer" ? "Buyer" : "Seller"} account · member since {memberSince}
+        </p>
+      </section>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <ProfileSection side={side} user={user} />
+        <PasswordSection side={side} />
       </div>
-    </WorkspacePanel>
+      <SessionsSection side={side} />
+    </div>
   );
 }
 
-function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+/** A dashboard card: 24 px radius, white, title like "My requests". */
+function Section({ title, description, children, className }: { title: string; description: string; children: ReactNode; className?: string }) {
   return (
-    <section className="flex flex-col gap-5 rounded-[20px] border border-line p-5 sm:p-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-base font-medium text-text-strong">{title}</h2>
-        <p className="text-[13px] text-text-muted">{description}</p>
+    <section aria-label={title} className={cn("flex flex-col gap-6 rounded-[24px] bg-panel px-6 py-[22px] sm:px-7 sm:py-7", className)}>
+      <div className="flex flex-col gap-1.5 leading-[normal]">
+        <h2 className="text-xl font-medium tracking-[-0.01em] text-text-strong">{title}</h2>
+        <p className="text-[15px] text-text-muted">{description}</p>
       </div>
       {children}
     </section>
@@ -89,11 +94,9 @@ function ProfileSection({ side, user }: { side: MarketSide; user: PublicUser }) 
     }),
   );
 
-  const memberSince = new Date(user.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-
   return (
     <Section title="Profile" description="Sellers see this name on your requests and orders.">
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
         <FieldBlock id="settings-name" label="Full name" error={errors.fullName?.message}>
           <input
             id="settings-name"
@@ -108,11 +111,8 @@ function ProfileSection({ side, user }: { side: MarketSide; user: PublicUser }) 
         <FieldBlock id="settings-email" label="Email" hint="You sign in with this email. It cannot be changed here.">
           <input id="settings-email" value={user.email} readOnly aria-describedby="settings-email-hint" className={inputClass} />
         </FieldBlock>
-        <p className="text-[13px] text-text-muted">
-          {side === "buyer" ? "Buyer" : "Seller"} account · member since {memberSince}
-        </p>
         <FormError message={errors.root?.server?.message} />
-        <div>
+        <div className="mt-auto pt-2">
           <button type="submit" disabled={!isDirty || save.isPending} className={primaryButton}>
             {save.isPending ? "Saving…" : "Save changes"}
           </button>
@@ -181,14 +181,14 @@ function PasswordSection({ side }: { side: MarketSide }) {
 
   return (
     <Section title="Password" description="Changing it signs you out on every other device.">
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
         {field("currentPassword", "Current password", "current-password")}
         <div className="flex flex-col gap-4 sm:flex-row">
           {field("newPassword", "New password", "new-password", "At least 10 characters.")}
           {field("confirmPassword", "Repeat new password", "new-password")}
         </div>
         <FormError message={errors.root?.server?.message} />
-        <div>
+        <div className="mt-auto pt-2">
           <button type="submit" disabled={change.isPending} className={primaryButton}>
             {change.isPending ? "Changing…" : "Change password"}
           </button>
@@ -221,8 +221,12 @@ function SessionsSection({ side }: { side: MarketSide }) {
   };
 
   return (
-    <Section title="Signed-in devices" description="Lost a phone, or signed in on a shared computer? End every session, this one too.">
-      <div>
+    <Section
+      title="Signed-in devices"
+      description="Lost a phone, or signed in on a shared computer? End every session, this one too."
+      className="sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="shrink-0">
         <button type="button" disabled={signOutAll.isPending} onClick={() => setAsking(true)} className={outlineButton}>
           {signOutAll.isPending ? "Signing out…" : "Sign out of all devices"}
         </button>
