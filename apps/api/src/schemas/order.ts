@@ -189,11 +189,14 @@ export const orderSchema = z.object({
   refuseReason: z.string().nullable(),
   problemReportedAt: z.string().nullable(),
   problemNote: z.string().nullable(),
+  /** Muhrak closed the problem report: when, and the note both sides read. */
+  problemResolvedAt: z.string().nullable(),
+  problemResolution: z.string().nullable(),
   /** The latest payment attempt, if any. */
   payment: z.object({ status: paymentStatusSchema, updatedAt: z.string() }).nullable(),
   paidAt: z.string().nullable(),
   cancelledAt: z.string().nullable(),
-  cancelledBy: z.enum(["buyer", "seller", "system"]).nullable(),
+  cancelledBy: z.enum(["buyer", "seller", "system", "admin"]).nullable(),
   cancelReason: z.string().nullable(),
   createdAt: z.string(),
 });

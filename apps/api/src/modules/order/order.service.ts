@@ -2,6 +2,14 @@ import {
   formatMoney,
   GCC_COUNTRY_NAMES,
   ORDER_LIMITS,
+  type AdminCancelOrderInput,
+  type AdminOrderDetail,
+  type AdminOrderList,
+  type AdminOrderListQuery,
+  type AdminOrderNoteInput,
+  type AdminOrderStats,
+  type AdminResolveProblemInput,
+  type ResolveOutcome,
   type DeliveryAddressInput,
   type GccCountry,
   type Order,
@@ -16,7 +24,8 @@ import type { OrderRow } from "../../db/schema";
 import { env } from "../../config/env";
 import { badRequest, conflict, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
-import { getAdminContacts, getUsersByIds } from "../auth";
+import { recordAudit } from "../audit";
+import { confirmPassword, getAdminContacts, getUsersByIds } from "../auth";
 import { sendOrderUpdateEmail } from "../notification";
 import { acceptQuoteForOrder, getQuoteForOrder, getQuoteReferences, releaseQuoteForOrder, withdrawQuoteForOrder } from "../quotation";
 import { lockRfqForOrder } from "../rfq";
@@ -85,6 +94,15 @@ export const ORDER_TRANSITIONS = {
   complete: { by: "system", from: ["delivered"], to: "completed" },
   /** Online refunds (phase 2). */
   refund: { by: "admin", from: ["paid", "packed", "shipped", "delivered"], to: "refunded" },
+  // Admin "Orders" (29 Nov 2026).
+  /**
+   * Muhrak cancels a running order (e.g. a suspended seller). A delivered
+   * order only while its problem report is open; never a paid online order
+   * (that needs a refund, phase 2).
+   */
+  adminCancel: { by: "admin", from: ["awaiting_payment", "placed", "confirmed", "packed", "shipped", "delivered"], to: "cancelled" },
+  /** Muhrak closes a problem report on a delivered order in the seller's favour. */
+  adminComplete: { by: "admin", from: ["delivered"], to: "completed" },
 } as const satisfies Record<string, { by: "buyer" | "seller" | "admin" | "system"; from: readonly OrderStatus[]; to: OrderStatus }>;
 
 export const CANCEL_REASONS = {
@@ -127,17 +145,19 @@ export function reference(number: number): string {
 }
 
 export type OrderSide = "buyer" | "seller";
+/** Who reads an order: one of its sides, or an admin (sees everything). */
+type OrderReader = OrderSide | "admin";
 
 const countryName = (code: string) => GCC_COUNTRY_NAMES[code as GccCountry] ?? code;
 const money = (amountMinor: number) => ({ amountMinor, currency: "OMR" as const });
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
 /** The seller sees where to deliver only once they confirm a cash order (or an online order is paid). */
-function deliveryVisible(row: OrderRow, side: OrderSide): boolean {
-  return side === "buyer" || row.paidAt !== null || row.confirmedAt !== null;
+function deliveryVisible(row: OrderRow, side: OrderReader): boolean {
+  return side !== "seller" || row.paidAt !== null || row.confirmedAt !== null;
 }
 
-async function toOrders(rows: OrderRow[], side: OrderSide): Promise<Order[]> {
+async function toOrders(rows: OrderRow[], side: OrderReader): Promise<Order[]> {
   const [quotes, payments] = await Promise.all([getQuoteReferences(rows.map((row) => row.quotationId)), paymentSummaries(rows.map((row) => row.id))]);
   return rows.map((row) => {
     const payment = payments.get(row.id);
@@ -156,8 +176,8 @@ async function toOrders(rows: OrderRow[], side: OrderSide): Promise<Order[]> {
       vatRateBp: row.vatRateBp,
       vat: money(row.vatAmount),
       total: money(row.totalAmount),
-      sellerAmount: side === "seller" ? money(row.sellerAmount) : null,
-      platformFee: side === "seller" ? money(row.platformFeeAmount) : null,
+      sellerAmount: side !== "buyer" ? money(row.sellerAmount) : null,
+      platformFee: side !== "buyer" ? money(row.platformFeeAmount) : null,
       deliveryDays: row.deliveryDays,
       delivery: deliveryVisible(row, side)
         ? {
@@ -183,17 +203,19 @@ async function toOrders(rows: OrderRow[], side: OrderSide): Promise<Order[]> {
       refuseReason: row.refuseReason,
       problemReportedAt: iso(row.problemReportedAt),
       problemNote: row.problemNote,
+      problemResolvedAt: iso(row.problemResolvedAt),
+      problemResolution: row.problemResolution,
       payment: payment ? { status: payment.status, updatedAt: payment.updatedAt.toISOString() } : null,
       paidAt: iso(row.paidAt),
       cancelledAt: iso(row.cancelledAt),
-      cancelledBy: (row.cancelledBy as "buyer" | "seller" | "system" | null) ?? null,
+      cancelledBy: (row.cancelledBy as "buyer" | "seller" | "system" | "admin" | null) ?? null,
       cancelReason: row.cancelReason,
       createdAt: row.createdAt.toISOString(),
     };
   });
 }
 
-async function one(row: OrderRow, side: OrderSide): Promise<Order> {
+async function one(row: OrderRow, side: OrderReader): Promise<Order> {
   const [order] = await toOrders([row], side);
   if (!order) throw new Error("Order mapping failed");
   return order;
@@ -201,7 +223,19 @@ async function one(row: OrderRow, side: OrderSide): Promise<Order> {
 
 // ---------------------------------------------------------------- emails (cash orders, Day 13)
 
-type OrderNews = "placed" | "confirmed" | "declined" | "cancelled" | "lapsed" | "shipped" | "delivered" | "refused" | "completed" | "problem";
+type OrderNews =
+  | "placed"
+  | "confirmed"
+  | "declined"
+  | "cancelled"
+  | "lapsed"
+  | "shipped"
+  | "delivered"
+  | "refused"
+  | "completed"
+  | "problem"
+  | "admin_cancelled"
+  | "resolved";
 type NewsOrder = Pick<OrderRow, "id" | "number" | "buyerUserId" | "sellerUserId" | "buyerName" | "sellerCompanyName" | "totalAmount" | "deliveryDays"> & {
   sellerRespondBy?: Date | null;
   cancelReason?: string | null;
@@ -209,6 +243,7 @@ type NewsOrder = Pick<OrderRow, "id" | "number" | "buyerUserId" | "sellerUserId"
   trackingNumber?: string | null;
   refuseReason?: string | null;
   problemNote?: string | null;
+  problemResolution?: string | null;
 };
 
 /** The extra line an email carries: the decline reason, the courier and tracking, the refusal or the problem. */
@@ -222,6 +257,10 @@ function newsDetail(order: NewsOrder, kind: OrderNews): string | null {
       return order.refuseReason ?? null;
     case "problem":
       return order.problemNote ?? null;
+    case "admin_cancelled":
+      return order.cancelReason ?? null;
+    case "resolved":
+      return order.problemResolution ?? null;
     default:
       return null;
   }
@@ -791,4 +830,188 @@ const OPEN_STATUSES: OrderStatus[] = ["placed", "confirmed", "packed", "shipped"
 /** For the admin "Users" page: how many orders the user has, and how many are still running. */
 export function countOrdersForUser(userId: string): Promise<{ total: number; open: number }> {
   return repo.countForUser(userId, OPEN_STATUSES);
+}
+
+// ---------------------------------------------------------------- admin "Orders" (29 Nov 2026)
+
+export interface AdminActor {
+  userId: string;
+  ip: string | null;
+}
+
+function encodeAdminCursor(row: OrderRow): string {
+  return encodeCursor(row);
+}
+
+/** "OR-1001", "or1001" or "1001" -> 1001. */
+function orderNumberFrom(text: string): number | undefined {
+  const match = /^(?:or-?)?(\d{1,9})$/i.exec(text.trim());
+  return match ? Number(match[1]) : undefined;
+}
+
+export async function listOrdersForAdmin(query: AdminOrderListQuery): Promise<AdminOrderList> {
+  const number = query.q ? orderNumberFrom(query.q) : undefined;
+  const pattern = query.q && number === undefined ? `%${query.q.replace(/[\\%_]/g, (char) => `\\${char}`)}%` : undefined;
+  const rows = await repo.listForAdmin({ view: query.view, number, pattern, cursor: decodeCursor(query.cursor), limit: query.limit + 1 });
+  const page = rows.slice(0, query.limit);
+  const last = page.at(-1);
+  return {
+    items: page.map((row) => ({
+      id: row.id,
+      reference: reference(row.number),
+      status: row.status,
+      paymentMethod: row.paymentMethod as PaymentMethod,
+      buyerName: row.buyerName,
+      sellerCompanyName: row.sellerCompanyName,
+      total: money(row.totalAmount),
+      problemOpen: row.problemReportedAt !== null && row.problemResolvedAt === null,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    nextCursor: rows.length > query.limit && last ? encodeAdminCursor(last) : null,
+  };
+}
+
+export async function getOrderStatsForAdmin(now = new Date()): Promise<AdminOrderStats> {
+  const stats = await repo.statsForAdmin(new Date(now.getTime() - 7 * 86_400_000));
+  const value = Number(stats.completedValue);
+  return { ...stats, completedValue: money(Number.isSafeInteger(value) ? value : 0) };
+}
+
+const problemOpen = (row: OrderRow) => row.problemReportedAt !== null && row.problemResolvedAt === null;
+const paidOnline = (row: OrderRow) => row.paymentMethod === "online" && row.paidAt !== null;
+
+/** Why an admin may not cancel this order now, or null when they may. */
+function adminCancelRefusal(row: OrderRow): string | null {
+  if (!allowedFrom(ORDER_TRANSITIONS.adminCancel, row.status)) return "This order is already finished, so it cannot be cancelled.";
+  if (paidOnline(row)) return "This order was paid online. It needs a refund, which comes with online payments.";
+  if (row.status === "delivered" && !problemOpen(row)) return "This order was delivered and paid in cash. Cancel it only through an open problem report.";
+  return null;
+}
+
+/** The ways an open problem report may be closed, for the order's status now. */
+function resolveOutcomes(row: OrderRow): ResolveOutcome[] {
+  if (!problemOpen(row)) return [];
+  const outcomes: ResolveOutcome[] = [];
+  if (allowedFrom(ORDER_TRANSITIONS.adminComplete, row.status)) outcomes.push("complete");
+  if (adminCancelRefusal(row) === null) outcomes.push("cancel");
+  outcomes.push("continue");
+  return outcomes;
+}
+
+export async function getOrderForAdmin(id: string): Promise<AdminOrderDetail> {
+  const row = await repo.findOrder(id);
+  if (!row) throw notFound(NOT_FOUND);
+  const [order, events] = await Promise.all([one(row, "admin"), repo.findEvents(id)]);
+  const peopleIds = [row.buyerUserId, row.sellerUserId, ...(row.problemResolvedBy ? [row.problemResolvedBy] : []), ...events.flatMap((event) => (event.actorUserId ? [event.actorUserId] : []))];
+  const people = new Map((await getUsersByIds(peopleIds)).map((user) => [user.id, user]));
+  return {
+    order,
+    buyer: { id: row.buyerUserId, name: row.buyerName, email: people.get(row.buyerUserId)?.email ?? null },
+    seller: { id: row.sellerUserId, companyName: row.sellerCompanyName, email: people.get(row.sellerUserId)?.email ?? null },
+    problem:
+      row.problemReportedAt && row.problemNote
+        ? {
+            reportedAt: row.problemReportedAt.toISOString(),
+            note: row.problemNote,
+            resolvedAt: iso(row.problemResolvedAt),
+            resolution: row.problemResolution,
+            resolvedByName: row.problemResolvedBy ? (people.get(row.problemResolvedBy)?.fullName ?? "An admin") : null,
+          }
+        : null,
+    events: events.map((event) => ({
+      from: event.fromStatus,
+      to: event.toStatus,
+      actor: event.actor as "buyer" | "seller" | "admin" | "system",
+      actorName: event.actorUserId ? (people.get(event.actorUserId)?.fullName ?? null) : null,
+      note: event.note,
+      internal: event.internal,
+      createdAt: event.createdAt.toISOString(),
+    })),
+    actions: { cancel: adminCancelRefusal(row) === null, resolve: resolveOutcomes(row) },
+  };
+}
+
+/** Lock the order for an admin change; the caller checks and writes in the same transaction. */
+async function withLockedOrder<T>(id: string, work: (tx: repo.Tx, row: OrderRow) => Promise<T>): Promise<T> {
+  return repo.inTransaction(async (tx) => {
+    const row = await repo.lockOrder(tx, id);
+    if (!row) throw notFound(NOT_FOUND);
+    return work(tx, row);
+  });
+}
+
+/** Cancel with the admin as the one who did it; the quotation is withdrawn (not re-orderable). */
+async function cancelAsAdmin(tx: repo.Tx, actor: AdminActor, row: OrderRow, reason: string, now: Date): Promise<OrderRow> {
+  const cancelled = await repo.cancel(tx, { id: row.id, from: row.status, by: "admin", reason, at: now });
+  if (!cancelled) throw new Error("Order changed while locked");
+  await withdrawQuoteForOrder(tx, { quotationId: cancelled.quotationId, at: now });
+  await repo.insertEvent(tx, { orderId: row.id, from: row.status, to: "cancelled", actor: "admin", actorUserId: actor.userId, note: reason, at: now });
+  return cancelled;
+}
+
+/**
+ * Muhrak cancels an order (the admin's password again, a reason both
+ * sides read). Running orders only; a delivered order only through its
+ * open problem report; never a paid online order.
+ */
+export async function adminCancelOrder(actor: AdminActor, id: string, input: AdminCancelOrderInput, now = new Date()): Promise<AdminOrderDetail> {
+  await confirmPassword(actor.userId, input.password, "admin");
+  await withLockedOrder(id, async (tx, row) => {
+    const refusal = adminCancelRefusal(row);
+    if (refusal) throw conflict(refusal);
+    let cancelled = await cancelAsAdmin(tx, actor, row, input.reason, now);
+    // An open problem report is closed by the cancellation.
+    if (problemOpen(row)) cancelled = (await repo.resolveProblem(tx, { id, by: actor.userId, note: `Order cancelled: ${input.reason}`, at: now, completeAfter: null })) ?? cancelled;
+    await recordAudit({ actorUserId: actor.userId, action: "order.cancelled_by_admin", entityType: "order", entityId: id, details: { reason: input.reason, from: row.status }, ip: actor.ip }, tx);
+    await notifyOrder(tx, cancelled, "admin_cancelled", "buyer");
+    await notifyOrder(tx, cancelled, "admin_cancelled", "seller");
+  });
+  logger.warn({ orderId: id, adminId: actor.userId }, "Order cancelled by an admin");
+  return getOrderForAdmin(id);
+}
+
+const OUTCOME_TEXT: Record<ResolveOutcome, string> = {
+  complete: "The order is complete.",
+  cancel: "The order is cancelled.",
+  continue: "The order carries on.",
+};
+
+/** Close a problem report: complete the order, cancel it, or let it carry on. Both sides are emailed the note. */
+export async function resolveOrderProblem(actor: AdminActor, id: string, input: AdminResolveProblemInput, now = new Date()): Promise<AdminOrderDetail> {
+  await confirmPassword(actor.userId, input.password, "admin");
+  await withLockedOrder(id, async (tx, row) => {
+    if (!problemOpen(row)) throw conflict(row.problemReportedAt ? "This problem report is already resolved." : "No problem was reported on this order.");
+    if (!resolveOutcomes(row).includes(input.outcome)) throw conflict("That decision does not fit this order's status now. Reload the page.");
+    const resolution = `${OUTCOME_TEXT[input.outcome]} ${input.note}`;
+    let updated: OrderRow | undefined;
+    if (input.outcome === "complete") {
+      const t = ORDER_TRANSITIONS.adminComplete;
+      const completed = await repo.advance(tx, { id, from: row.status, to: t.to, fields: { completedAt: now, completeAfter: null }, at: now });
+      if (!completed) throw new Error("Order changed while locked");
+      await repo.insertEvent(tx, { orderId: id, from: row.status, to: t.to, actor: "admin", actorUserId: actor.userId, note: `Problem resolved: ${input.note}`, at: now });
+      updated = await repo.resolveProblem(tx, { id, by: actor.userId, note: resolution, at: now });
+    } else if (input.outcome === "cancel") {
+      await cancelAsAdmin(tx, actor, row, `Problem resolved: ${input.note}`, now);
+      updated = await repo.resolveProblem(tx, { id, by: actor.userId, note: resolution, at: now, completeAfter: null });
+    } else {
+      // Carry on: a delivered order completes by itself again after the usual days.
+      const completeAfter = row.status === "delivered" ? new Date(now.getTime() + ORDER_LIMITS.autoCompleteDays * 86_400_000) : undefined;
+      updated = await repo.resolveProblem(tx, { id, by: actor.userId, note: resolution, at: now, completeAfter });
+      await repo.insertEvent(tx, { orderId: id, from: row.status, to: row.status, actor: "admin", actorUserId: actor.userId, note: `Problem resolved: ${input.note}`, at: now });
+    }
+    if (!updated) throw new Error("Order changed while locked");
+    await recordAudit({ actorUserId: actor.userId, action: "order.problem_resolved", entityType: "order", entityId: id, details: { outcome: input.outcome, note: input.note, from: row.status }, ip: actor.ip }, tx);
+    await notifyOrder(tx, updated, "resolved", "buyer");
+    await notifyOrder(tx, updated, "resolved", "seller");
+  });
+  logger.info({ orderId: id, adminId: actor.userId, outcome: input.outcome }, "Order problem resolved by an admin");
+  return getOrderForAdmin(id);
+}
+
+/** An internal note on the order's history: admins only, never emailed or shown to the buyer or seller. */
+export async function addOrderNoteForAdmin(actor: AdminActor, id: string, input: AdminOrderNoteInput, now = new Date()): Promise<AdminOrderDetail> {
+  await withLockedOrder(id, async (tx, row) => {
+    await repo.insertEvent(tx, { orderId: id, from: row.status, to: row.status, actor: "admin", actorUserId: actor.userId, note: input.note, internal: true, at: now });
+  });
+  return getOrderForAdmin(id);
 }

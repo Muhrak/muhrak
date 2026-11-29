@@ -2,8 +2,8 @@ import type { IconName } from "@/components/layout/icon";
 
 /**
  * Admin sidebar, cut to what the MVP needs (developer request, 29 Nov 2026).
- * Built: Sellers, Users, Maintenance Mode. Day 15: Orders (with problem
- * reports), Muhrak AI (on/off); they open "Coming soon" until then.
+ * Built: Sellers, Orders, Users, Maintenance Mode. Day 15: Muhrak AI
+ * (on/off) opens "Coming soon" until then.
  * Removed until after launch: Dashboard, Products & Categories, RFQs,
  * Payments, Refunds, Support, Notifications, Website pages, SEO, Admin
  * users, Activity logs, System settings.
@@ -15,14 +15,14 @@ export interface NavItem {
   count?: number;
 }
 
-export function navGroups(pending: number | undefined): { label?: string; items: NavItem[] }[] {
+export function navGroups(pending: number | undefined, attention?: number): { label?: string; items: NavItem[] }[] {
   const soon = (slug: string) => `/admin/soon/${slug}`;
   return [
     {
       label: "Marketplace",
       items: [
         { label: "Sellers", href: "/admin/sellers", icon: "building", count: pending },
-        { label: "Orders", href: soon("orders"), icon: "truck" },
+        { label: "Orders", href: "/admin/orders", icon: "truck", count: attention },
         { label: "Users", href: "/admin/users", icon: "users" },
       ],
     },

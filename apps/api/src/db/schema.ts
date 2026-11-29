@@ -860,8 +860,12 @@ export const orders = pgTable(
     /** The buyer reported a problem (stops auto-complete; the admin follows up). */
     problemReportedAt: timestamp("problem_reported_at", { withTimezone: true, precision: 3 }),
     problemNote: text("problem_note"),
+    /** An admin closed the problem report (admin "Orders", 29 Nov 2026): when, who and the note both sides read. */
+    problemResolvedAt: timestamp("problem_resolved_at", { withTimezone: true, precision: 3 }),
+    problemResolvedBy: uuid("problem_resolved_by"),
+    problemResolution: text("problem_resolution"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, precision: 3 }),
-    /** buyer, seller (declined) or system (time ran out). */
+    /** buyer, seller (declined), system (time ran out) or admin (Muhrak stepped in). */
     cancelledBy: text("cancelled_by"),
     cancelReason: text("cancel_reason"),
     // Millisecond precision (like JavaScript dates) so list cursors are exact.
@@ -906,7 +910,14 @@ export const orders = pgTable(
     // Only online orders have a time to pay, and only they are ever "paid" through Muhrak.
     check("orders_payment_due", sql`(${table.paymentMethod} = 'online') = (${table.paymentDueAt} IS NOT NULL)`),
     check("orders_cash_not_paid_online", sql`${table.paymentMethod} = 'online' OR ${table.paidAt} IS NULL`),
-    check("orders_cancelled_by", sql`${table.cancelledBy} IS NULL OR ${table.cancelledBy} IN ('buyer','seller','system')`),
+    check("orders_cancelled_by", sql`${table.cancelledBy} IS NULL OR ${table.cancelledBy} IN ('buyer','seller','system','admin')`),
+    // A problem is resolved only after it was reported.
+    check("orders_problem_resolved", sql`${table.problemResolvedAt} IS NULL OR ${table.problemReportedAt} IS NOT NULL`),
+    // Admin "Orders": every order, newest first; and the open problem reports.
+    index("orders_created_idx").on(table.createdAt, table.id),
+    index("orders_open_problems_idx")
+      .on(table.problemReportedAt)
+      .where(sql`${table.problemReportedAt} IS NOT NULL AND ${table.problemResolvedAt} IS NULL`),
     // Online orders: paid ones carry the payment time; unpaid ones do not (a cancelled order may be either).
     check("orders_paid_at", sql`${table.paymentMethod} = 'cash_on_delivery' OR ${table.status} = 'cancelled' OR (${table.status} = 'awaiting_payment') = (${table.paidAt} IS NULL)`),
     check("orders_cancelled", sql`(${table.status} = 'cancelled') = (${table.cancelledAt} IS NOT NULL)`),
@@ -933,6 +944,8 @@ export const orderEvents = pgTable(
     actor: text("actor").notNull(),
     actorUserId: uuid("actor_user_id").references(() => users.id),
     note: text("note"),
+    /** An admin's internal note (29 Nov 2026): only admins ever see it. */
+    internal: boolean("internal").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [

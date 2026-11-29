@@ -13,6 +13,7 @@ import { useSession } from "@/features/auth/session";
 import { cn } from "@/lib/utils";
 import { adminRequest } from "./api";
 import { navGroups } from "./nav";
+import { useOrderStats } from "./orders/api";
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-white/40";
 
@@ -34,6 +35,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const signOut = useSignOut("admin");
   const session = useSession("admin");
   const stats = useSellerStats();
+  const orders = useOrderStats();
   const name = session?.user.fullName ?? "";
 
   return (
@@ -44,7 +46,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </Link>
         <p className="bg-admin-gradient bg-clip-text text-sm leading-[normal] font-extrabold text-transparent italic">Admin Console</p>
       </div>
-      {navGroups(stats.data?.pending).map((group, index) => (
+      {navGroups(stats.data?.pending, orders.data?.openProblems).map((group, index) => (
         <div key={group.label ?? index} className="flex flex-col">
           {group.label ? (
             <p className="pt-3.5 pb-1.5 pl-3.5 text-[11px] leading-[normal] font-medium tracking-[0.08em] text-sidebar-group uppercase">{group.label}</p>

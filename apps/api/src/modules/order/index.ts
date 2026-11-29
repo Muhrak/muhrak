@@ -3,7 +3,13 @@
  */
 export { buyerOrderRouter, sellerOrderRouter } from "./order.routes";
 export {
+  addOrderNoteForAdmin,
+  adminCancelOrder,
   cancelUnansweredOrders,
+  getOrderForAdmin,
+  getOrderStatsForAdmin,
+  listOrdersForAdmin,
+  resolveOrderProblem,
   completeDueOrders,
   countOrdersForUser,
   computePlatformFee,

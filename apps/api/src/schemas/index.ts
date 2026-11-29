@@ -6,6 +6,7 @@ export * from "./seller";
 export * from "./upload";
 export * from "./admin";
 export * from "./admin-users";
+export * from "./admin-orders";
 export * from "./catalog";
 export * from "./storefront";
 export * from "./maintenance";

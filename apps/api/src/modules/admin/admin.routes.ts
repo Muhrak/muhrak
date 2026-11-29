@@ -1,6 +1,14 @@
 import { Router } from "express";
 import { z } from "zod";
 import {
+  adminCancelOrderSchema,
+  adminOrderListQuerySchema,
+  adminOrderNoteSchema,
+  adminResolveProblemSchema,
+  type AdminCancelOrderInput,
+  type AdminOrderListQuery,
+  type AdminOrderNoteInput,
+  type AdminResolveProblemInput,
   adminSellerListQuerySchema,
   adminUserListQuerySchema,
   reinstateUserSchema,
@@ -35,6 +43,7 @@ import {
   signOutUserForAdmin,
   suspendUser,
 } from "../auth";
+import { addOrderNoteForAdmin, adminCancelOrder, getOrderForAdmin, getOrderStatsForAdmin, listOrdersForAdmin, resolveOrderProblem } from "../order";
 import { getUserDetailForAdmin } from "./admin.service";
 import {
   cancelMaintenance,
@@ -206,4 +215,42 @@ adminRouter.post("/users/:id/password-reset", userWriteLimit, validateParams(use
   const { id } = userParams.parse(req.params);
   await sendPasswordResetForAdmin({ userId: req.auth!.userId, ip: clientIp(req) }, id);
   res.json(await getUserDetailForAdmin(id));
+});
+
+// ---------------------------------------------------------------- orders (29 Nov 2026)
+
+/**
+ * Every order. Cancel and resolve ask for the admin's password again
+ * (checked in the order service), are audit logged and email both sides;
+ * internal notes are for admins only. Every write is limited per admin.
+ */
+const orderParams = z.object({ id: z.string().uuid() });
+const orderWriteLimit = limitByUser({ name: "admin-orders-write:user", max: 60, windowMs: 15 * MINUTE });
+
+adminRouter.get("/orders/stats", readLimit, async (_req, res) => {
+  res.json(await getOrderStatsForAdmin());
+});
+
+adminRouter.get("/orders", readLimit, validateQuery(adminOrderListQuerySchema), async (_req, res) => {
+  res.json(await listOrdersForAdmin(res.locals.query as AdminOrderListQuery));
+});
+
+adminRouter.get("/orders/:id", readLimit, validateParams(orderParams), async (req, res) => {
+  const { id } = orderParams.parse(req.params);
+  res.json(await getOrderForAdmin(id));
+});
+
+adminRouter.post("/orders/:id/cancel", orderWriteLimit, validateParams(orderParams), validateBody(adminCancelOrderSchema), async (req, res) => {
+  const { id } = orderParams.parse(req.params);
+  res.json(await adminCancelOrder({ userId: req.auth!.userId, ip: clientIp(req) }, id, req.body as AdminCancelOrderInput));
+});
+
+adminRouter.post("/orders/:id/resolve", orderWriteLimit, validateParams(orderParams), validateBody(adminResolveProblemSchema), async (req, res) => {
+  const { id } = orderParams.parse(req.params);
+  res.json(await resolveOrderProblem({ userId: req.auth!.userId, ip: clientIp(req) }, id, req.body as AdminResolveProblemInput));
+});
+
+adminRouter.post("/orders/:id/notes", orderWriteLimit, validateParams(orderParams), validateBody(adminOrderNoteSchema), async (req, res) => {
+  const { id } = orderParams.parse(req.params);
+  res.json(await addOrderNoteForAdmin({ userId: req.auth!.userId, ip: clientIp(req) }, id, req.body as AdminOrderNoteInput));
 });

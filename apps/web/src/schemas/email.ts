@@ -108,11 +108,14 @@ export const emailJobSchema = z.discriminatedUnion("template", [
      * - refused:   to the buyer, the seller says the parts were refused
      * - completed: to the seller, the order is complete
      * - problem:   to the seller and the admins, the buyer's note in `reason`
+     * Admin "Orders" (29 Nov 2026), to both sides:
+     * - admin_cancelled: Muhrak cancelled the order, the admin's reason in `reason`
+     * - resolved:        Muhrak closed the problem report, the outcome and note in `reason`
      */
     template: z.literal("order-update"),
     to: z.string().email(),
     data: z.object({
-      kind: z.enum(["placed", "confirmed", "declined", "cancelled", "lapsed", "shipped", "delivered", "refused", "completed", "problem"]),
+      kind: z.enum(["placed", "confirmed", "declined", "cancelled", "lapsed", "shipped", "delivered", "refused", "completed", "problem", "admin_cancelled", "resolved"]),
       /** Who reads it. */
       side: z.enum(["buyer", "seller", "admin"]),
       fullName: z.string(),

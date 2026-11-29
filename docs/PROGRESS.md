@@ -1498,6 +1498,27 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **29 Nov: admin "Orders"** (`/admin/orders`, developer request; Day
+  15): KPIs (total, in progress, need attention, completed with value),
+  views (all, needs attention = open problem reports, waiting for seller,
+  in progress, completed, cancelled), search by order number (OR-1001 or
+  1001) or buyer / seller name, cursor pages, sidebar badge with the open
+  problem count. Detail: both sides (links to Users, emails, phone),
+  delivery address, amounts, the problem report, the full history (every
+  status change and note) and the actions that fit the status now:
+  **resolve a problem** (complete / cancel / close and carry on; a
+  delivered order carrying on completes by itself again after 3 days),
+  **cancel** (running orders; a delivered one only through its open
+  problem; never a paid online order), **internal notes** (admins only).
+  Resolve and cancel need a note both sides read + the admin's password,
+  run in one locked transaction with the history event, audit row and the
+  emails to both sides (new kinds `admin_cancelled`, `resolved`); an admin
+  cancel withdraws the quotation. Buyer and seller order pages show
+  "Muhrak cancelled this order" and Muhrak's decision on a problem.
+  Transitions `adminCancel` / `adminComplete` in ORDER_TRANSITIONS.
+  Migration `0024` (orders.problem_resolved_*, cancelled_by may be admin,
+  order_events.internal, two indexes; additive). 16 service tests; local
+  e2e 29/29.
 - **29 Nov: admin "Users"** (`/admin/users`, developer request; part of
   Day 15): every buyer and seller account; search by name or email,
   filter by role and status (active, email not verified, suspended), cursor

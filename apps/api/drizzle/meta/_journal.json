@@ -169,6 +169,13 @@
       "when": 1795951507289,
       "tag": "0023_slim_the_enforcers",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795952965873,
+      "tag": "0024_clammy_blockbuster",
+      "breakpoints": true
     }
   ]
 }

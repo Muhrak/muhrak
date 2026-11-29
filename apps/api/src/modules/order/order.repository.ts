@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { db } from "../../db/client";
 import { orderEvents, orders, type OrderRow } from "../../db/schema";
 import type { OrderStatus } from "../../schemas";
@@ -54,7 +54,16 @@ export async function insertOrder(tx: Tx, values: NewOrder): Promise<OrderRow | 
 
 export async function insertEvent(
   tx: Tx,
-  input: { orderId: string; from: OrderStatus | null; to: OrderStatus; actor: "buyer" | "seller" | "admin" | "system"; actorUserId: string | null; note?: string | null; at: Date },
+  input: {
+    orderId: string;
+    from: OrderStatus | null;
+    to: OrderStatus;
+    actor: "buyer" | "seller" | "admin" | "system";
+    actorUserId: string | null;
+    note?: string | null;
+    internal?: boolean;
+    at: Date;
+  },
 ): Promise<void> {
   await tx.insert(orderEvents).values({
     orderId: input.orderId,
@@ -63,6 +72,7 @@ export async function insertEvent(
     actor: input.actor,
     actorUserId: input.actorUserId,
     note: input.note ?? null,
+    internal: input.internal ?? false,
     createdAt: input.at,
   });
 }
@@ -137,7 +147,7 @@ export async function completeDue(tx: Tx, input: { now: Date; limit: number }): 
 }
 
 /** Any allowed status -> cancelled, recording who and why. Conditional on the status the caller checked. */
-export async function cancel(tx: Tx, input: { id: string; from: OrderStatus; by: "buyer" | "seller" | "system"; reason: string; at: Date }): Promise<OrderRow | undefined> {
+export async function cancel(tx: Tx, input: { id: string; from: OrderStatus; by: "buyer" | "seller" | "system" | "admin"; reason: string; at: Date }): Promise<OrderRow | undefined> {
   const rows = await tx
     .update(orders)
     .set({ status: "cancelled", cancelledAt: input.at, cancelledBy: input.by, cancelReason: input.reason, sellerRespondBy: null, updatedAt: input.at })
@@ -250,4 +260,96 @@ export async function countForUser(userId: string, openStatuses: OrderRow["statu
     .from(orders)
     .where(or(eq(orders.buyerUserId, userId), eq(orders.sellerUserId, userId)));
   return rows[0] ?? { total: 0, open: 0 };
+}
+
+// ---------------------------------------------------------------- admin "Orders" (29 Nov 2026)
+
+export type AdminView = "all" | "attention" | "awaiting_seller" | "in_progress" | "completed" | "closed";
+const IN_PROGRESS: OrderStatus[] = ["confirmed", "packed", "shipped", "delivered", "awaiting_payment", "paid"];
+const CLOSED: OrderStatus[] = ["cancelled", "refused", "refunded"];
+
+function viewWhere(view: AdminView) {
+  switch (view) {
+    case "attention":
+      return sql`${orders.problemReportedAt} is not null and ${orders.problemResolvedAt} is null`;
+    case "awaiting_seller":
+      return eq(orders.status, "placed");
+    case "in_progress":
+      return inArray(orders.status, IN_PROGRESS);
+    case "completed":
+      return eq(orders.status, "completed");
+    case "closed":
+      return inArray(orders.status, CLOSED);
+    default:
+      return undefined;
+  }
+}
+
+/** Every order, newest first (orders_created_idx), by view and search: an order number, or a LIKE pattern on buyer name or seller company. */
+export async function listForAdmin(input: {
+  view: AdminView;
+  number?: number;
+  pattern?: string;
+  cursor: ListCursor | null;
+  limit: number;
+}): Promise<OrderRow[]> {
+  return db
+    .select()
+    .from(orders)
+    .where(
+      and(
+        viewWhere(input.view),
+        input.number !== undefined || input.pattern
+          ? or(
+              input.number !== undefined ? eq(orders.number, input.number) : undefined,
+              input.pattern ? ilike(orders.buyerName, input.pattern) : undefined,
+              input.pattern ? ilike(orders.sellerCompanyName, input.pattern) : undefined,
+            )
+          : undefined,
+        input.cursor ? sql`(${orders.createdAt}, ${orders.id}) < (${input.cursor.at}, ${input.cursor.id})` : undefined,
+      ),
+    )
+    .orderBy(desc(orders.createdAt), desc(orders.id))
+    .limit(input.limit);
+}
+
+export async function statsForAdmin(since: Date) {
+  const rows = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      awaitingSeller: sql<number>`count(*) filter (where ${orders.status} = 'placed')::int`,
+      inProgress: sql<number>`count(*) filter (where ${inArray(orders.status, IN_PROGRESS)})::int`,
+      openProblems: sql<number>`count(*) filter (where ${orders.problemReportedAt} is not null and ${orders.problemResolvedAt} is null)::int`,
+      completed: sql<number>`count(*) filter (where ${orders.status} = 'completed')::int`,
+      closed: sql<number>`count(*) filter (where ${inArray(orders.status, CLOSED)})::int`,
+      // bigint sum as text, so no precision is lost on the way to JavaScript.
+      completedValue: sql<string>`coalesce(sum(${orders.totalAmount}) filter (where ${orders.status} = 'completed'), 0)::text`,
+      newThisWeek: sql<number>`count(*) filter (where ${orders.createdAt} >= ${since})::int`,
+    })
+    .from(orders);
+  return rows[0]!;
+}
+
+/** The order's whole history, oldest first (order_events_order_idx). */
+export async function findEvents(orderId: string) {
+  return db.select().from(orderEvents).where(eq(orderEvents.orderId, orderId)).orderBy(asc(orderEvents.createdAt), asc(orderEvents.id));
+}
+
+/** Close the problem report (row locked by the caller). `completeAfter`: restart auto-complete (a delivered order carrying on). */
+export async function resolveProblem(
+  tx: Tx,
+  input: { id: string; by: string; note: string; at: Date; completeAfter?: Date | null },
+): Promise<OrderRow | undefined> {
+  const rows = await tx
+    .update(orders)
+    .set({
+      problemResolvedAt: input.at,
+      problemResolvedBy: input.by,
+      problemResolution: input.note,
+      ...(input.completeAfter !== undefined ? { completeAfter: input.completeAfter } : {}),
+      updatedAt: input.at,
+    })
+    .where(and(eq(orders.id, input.id), sql`${orders.problemReportedAt} is not null and ${orders.problemResolvedAt} is null`))
+    .returning();
+  return rows[0];
 }

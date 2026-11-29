@@ -313,7 +313,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         ["Order", d.orderReference],
         [d.side === "buyer" ? "Seller" : d.side === "seller" ? "Buyer" : "Order between", d.counterpartName],
         ["Total", `${d.total}, cash on delivery`],
-        ...(d.reason ? ([[d.kind === "shipped" ? "Shipping" : d.kind === "problem" ? "Problem" : "Reason", d.reason]] as [string, string][]) : []),
+        ...(d.reason ? ([[d.kind === "shipped" ? "Shipping" : d.kind === "problem" ? "Problem" : d.kind === "resolved" ? "Decision" : "Reason", d.reason]] as [string, string][]) : []),
       ];
       const rowHtml = rows
         .map(
@@ -490,6 +490,21 @@ function orderUpdateCopy(d: OrderUpdateData): { subject: string; title: string; 
         subject: `Order ${d.orderReference} is complete`,
         title: "Order complete",
         intro: `Order ${d.orderReference} from ${d.counterpartName} is complete. Thank you for selling on Muhrak.`,
+      };
+    case "admin_cancelled":
+      return {
+        subject: `Order ${d.orderReference} was cancelled by Muhrak`,
+        title: "Order cancelled by Muhrak",
+        intro:
+          d.side === "seller"
+            ? `Muhrak cancelled order ${d.orderReference} from ${d.counterpartName}. Please do not send the parts. The reason is below.`
+            : `Muhrak cancelled your order ${d.orderReference} with ${d.counterpartName}. Do not pay for it. The reason is below.`,
+      };
+    case "resolved":
+      return {
+        subject: `Muhrak resolved the problem with order ${d.orderReference}`,
+        title: "Problem resolved",
+        intro: `Muhrak looked into the problem reported on order ${d.orderReference} with ${d.counterpartName}. What was decided is below.`,
       };
     case "problem":
       return d.side === "admin"

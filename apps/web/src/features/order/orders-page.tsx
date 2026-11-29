@@ -220,9 +220,29 @@ function Notice({ tone, title, children }: { tone: "info" | "wait" | "success" |
 
 const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 
+/** The buyer's problem report, and Muhrak's decision once an admin resolved it. */
+function ProblemNotice({ order, side }: { order: Order; side: PortalSide }) {
+  if (!order.problemReportedAt) return null;
+  if (order.problemResolvedAt) {
+    return (
+      <Notice tone="success" title="Muhrak resolved the problem.">
+        <p className="text-sm break-words text-text-body">{order.problemResolution}</p>
+        <p className="text-[13px] break-words text-text-muted">Reported: {order.problemNote}</p>
+      </Notice>
+    );
+  }
+  return (
+    <Notice tone="error" title={side === "buyer" ? "You reported a problem. Muhrak will follow up." : "The buyer reported a problem. Muhrak will follow up."}>
+      <p className="text-sm break-words text-text-body">{order.problemNote}</p>
+    </Notice>
+  );
+}
+
 /** Why a cash order was cancelled, worded for the side reading it. */
 function cancelledText(order: Order, side: PortalSide): { title: string; detail: string } {
   switch (order.cancelledBy) {
+    case "admin":
+      return { title: "Muhrak cancelled this order.", detail: `Reason: ${order.cancelReason ?? "not given"}.${side === "buyer" ? " Do not pay for it." : " Do not send the parts."}` };
     case "seller":
       return side === "buyer"
         ? { title: `${order.seller.companyName} declined this order.`, detail: `Reason: ${order.cancelReason ?? "not given"}. Ask the seller in chat for a new quotation.` }
@@ -325,11 +345,9 @@ function PayBox({ order }: { order: Order }) {
 
 function BuyerCashState({ order }: { order: Order }) {
   const cash = formatMoney(order.total);
-  const problem = order.problemReportedAt ? (
-    <Notice tone="error" title="You reported a problem. Muhrak will follow up.">
-      <p className="text-sm break-words text-text-body">{order.problemNote}</p>
-    </Notice>
-  ) : null;
+  const problem = order.problemReportedAt ? <ProblemNotice order={order} side="buyer" /> : null;
+  // A problem waiting for Muhrak: the order's other boxes wait too.
+  const open = Boolean(order.problemReportedAt && !order.problemResolvedAt);
   switch (order.status) {
     case "placed":
       return (
@@ -357,7 +375,8 @@ function BuyerCashState({ order }: { order: Order }) {
     case "shipped":
       return (
         <div className="flex flex-col gap-3">
-          {problem ?? (
+          {problem}
+          {open ? null : (
             <Notice tone="success" title={`On its way. Pay ${cash} in cash when it arrives.`}>
               {order.courier || order.trackingNumber ? <p className="text-sm text-text-body">{shippingLine(order)}</p> : null}
             </Notice>
@@ -366,15 +385,30 @@ function BuyerCashState({ order }: { order: Order }) {
         </div>
       );
     case "delivered":
-      return problem ?? <ReceiveBox order={order} />;
+      return open ? (
+        problem
+      ) : (
+        <div className="flex flex-col gap-3">
+          {problem}
+          <ReceiveBox order={order} />
+        </div>
+      );
     case "completed":
-      return <Notice tone="success" title="Order complete. Thank you for ordering on Muhrak." />;
+      return (
+        <div className="flex flex-col gap-3">
+          {problem}
+          <Notice tone="success" title="Order complete. Thank you for ordering on Muhrak." />
+        </div>
+      );
     case "cancelled": {
       const text = cancelledText(order, "buyer");
       return (
-        <Notice tone="error" title={text.title}>
-          <p className="text-sm text-text-body">{text.detail}</p>
-        </Notice>
+        <div className="flex flex-col gap-3">
+          {problem}
+          <Notice tone="error" title={text.title}>
+            <p className="text-sm text-text-body">{text.detail}</p>
+          </Notice>
+        </div>
       );
     }
     case "refused":
@@ -557,11 +591,8 @@ function SellerState({ order }: { order: Order }) {
 }
 
 function SellerCashState({ order }: { order: Order }) {
-  const problem = order.problemReportedAt ? (
-    <Notice tone="error" title="The buyer reported a problem. Muhrak will follow up.">
-      <p className="text-sm break-words text-text-body">{order.problemNote}</p>
-    </Notice>
-  ) : null;
+  const problem = order.problemReportedAt ? <ProblemNotice order={order} side="seller" /> : null;
+  const open = Boolean(order.problemReportedAt && !order.problemResolvedAt);
   switch (order.status) {
     case "placed":
       return <SellerAnswer order={order} />;
@@ -576,23 +607,34 @@ function SellerCashState({ order }: { order: Order }) {
         </div>
       );
     case "delivered":
-      return (
-        problem ?? (
+      return open ? (
+        problem
+      ) : (
+        <div className="flex flex-col gap-3">
+          {problem}
           <Notice tone="success" title="Delivered and cash received.">
             <p className="text-sm text-text-body">
               {order.completeAfter ? `The order completes on ${orderDateTime(order.completeAfter)} unless the buyer reports a problem.` : "Waiting for the buyer to confirm."}
             </p>
           </Notice>
-        )
+        </div>
       );
     case "completed":
-      return <Notice tone="success" title="Order complete." />;
+      return (
+        <div className="flex flex-col gap-3">
+          {problem}
+          <Notice tone="success" title="Order complete." />
+        </div>
+      );
     case "cancelled": {
       const text = cancelledText(order, "seller");
       return (
-        <Notice tone="error" title={text.title}>
-          <p className="text-sm text-text-body">{text.detail}</p>
-        </Notice>
+        <div className="flex flex-col gap-3">
+          {problem}
+          <Notice tone="error" title={text.title}>
+            <p className="text-sm text-text-body">{text.detail}</p>
+          </Notice>
+        </div>
       );
     }
     case "refused":
@@ -776,7 +818,7 @@ function Timeline({ order }: { order: Order }) {
     { label: "Completed", at: order.completedAt },
   ];
   const ended: Step | null =
-    order.status === "cancelled" ? { label: "Cancelled", at: order.cancelledAt } : order.status === "refused" ? { label: "Refused at delivery", at: order.refusedAt } : null;
+    order.status === "cancelled" ? { label: order.cancelledBy === "admin" ? "Cancelled by Muhrak" : "Cancelled", at: order.cancelledAt } : order.status === "refused" ? { label: "Refused at delivery", at: order.refusedAt } : null;
   const shown: Step[] = ended ? [...steps.filter((item) => item.at), ended] : steps;
   return (
     <section aria-label="Order timeline" className="flex flex-col gap-2">
