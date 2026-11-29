@@ -90,7 +90,7 @@ function Hero() {
       {/* Figma: copy starts 190 px from the section top; the 84 px nav is above it in the flow. */}
       <div className="relative flex flex-1 flex-col items-center justify-center px-4 pb-[10svh] text-center lg:flex-none lg:justify-start lg:pt-[106px] lg:pb-0">
         <p className="text-[13px] leading-[1.3] tracking-[0.06em] text-[rgba(74,77,89,0.9)]">AI-POWERED SPARE PARTS MARKETPLACE</p>
-        <h1 className="mt-10 bg-linear-to-b from-ink via-[#292b36] via-55% to-[#737585] bg-clip-text pb-2 text-[64px] leading-[0.84] font-medium tracking-[-0.05em] text-transparent sm:text-[96px] lg:text-[150px]">
+        <h1 className="mt-10 bg-linear-to-b from-ink via-[#292b36] via-55% to-[#737585] bg-clip-text pb-2 text-[52px] leading-[0.86] font-medium tracking-[-0.05em] text-transparent sm:text-[80px] lg:text-[112px]">
           {/* Shorter headline (developer request, 18 Nov 2026; was "find any Spares."). */}
           <span className="block">Any part.</span>
           <span className="block">Found.</span>
