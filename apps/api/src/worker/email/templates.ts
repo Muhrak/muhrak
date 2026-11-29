@@ -68,6 +68,33 @@ export function renderEmail(job: EmailJob): RenderedEmail {
       };
     }
 
+    case "password-changed": {
+      const { fullName, resetUrl } = job.data;
+      const url = escapeHtml(resetUrl);
+      return {
+        subject: "Your Muhrak password was changed",
+        text: [
+          `Hi ${fullName},`,
+          "",
+          "The password for your Muhrak account was just changed, and every other device was signed out.",
+          "",
+          "If this was you, there is nothing to do.",
+          `If it was not you, reset your password now: ${resetUrl}`,
+        ].join("\n"),
+        html: layout(
+          "Your password was changed",
+          `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:24px;">
+            Hi ${escapeHtml(fullName)}, the password for your Muhrak account was just changed, and every other device was signed out.
+            If this was you, there is nothing to do.
+          </td></tr>
+          <tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:24px;">If it was <strong>not</strong> you, reset your password now:</td></tr>
+          <tr><td style="padding-bottom:24px;">
+            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Reset my password</a>
+          </td></tr>`,
+        ),
+      };
+    }
+
     case "verify-email": {
       const { fullName, code, expiresInMinutes } = job.data;
       return {

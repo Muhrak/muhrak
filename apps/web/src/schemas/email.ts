@@ -27,6 +27,15 @@ export const emailJobSchema = z.discriminatedUnion("template", [
     }),
   }),
   z.object({
+    /** The password was changed from account settings; a warning in case it was not the owner. */
+    template: z.literal("password-changed"),
+    to: z.string().email(),
+    data: z.object({
+      fullName: z.string(),
+      resetUrl: z.string().url(),
+    }),
+  }),
+  z.object({
     /** Someone signed up with an email that already has an account. */
     template: z.literal("account-exists"),
     to: z.string().email(),

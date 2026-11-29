@@ -5,7 +5,7 @@ import { allSectionSlugs, sectionLabel } from "@/components/layout/portal-nav";
 
 /** Menu pages that are not built yet. Unknown paths are a real 404. */
 /** Pages with their own route folder. */
-const BUILT = new Set(["dashboard", "requests", "orders"]);
+const BUILT = new Set(["dashboard", "requests", "orders", "settings"]);
 
 export function generateStaticParams() {
   return allSectionSlugs("buyer")

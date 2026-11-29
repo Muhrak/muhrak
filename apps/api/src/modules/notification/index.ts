@@ -6,6 +6,7 @@ export {
   sendNewQuoteEmail,
   sendNewRfqEmail,
   sendOrderUpdateEmail,
+  sendPasswordChangedEmail,
   sendPasswordResetEmail,
   sendSellerChangesNeededEmail,
   sendSellerUpdateReviewedEmail,

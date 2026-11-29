@@ -1,11 +1,11 @@
-import type { LoginInput, PublicUser, RegisterInput, ResetPasswordInput, Role, VerifyEmailCodeInput } from "../../schemas";
+import type { ChangePasswordInput, LoginInput, PublicUser, UpdateProfileInput, RegisterInput, ResetPasswordInput, Role, VerifyEmailCodeInput } from "../../schemas";
 import { env } from "../../config/env";
 import type { UserRow } from "../../db/schema";
-import { TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
+import { PASSWORD_INCORRECT, TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
 import { AppError, badRequest, conflict, emailNotVerified, forbidden, notFound, unauthorized } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { hit, peek, reset, subjectHash, tooManyRequests, type Limit } from "../../shared/rate-limit";
-import { sendAccountExistsEmail, sendPasswordResetEmail, sendVerifyEmail } from "../notification";
+import { sendAccountExistsEmail, sendPasswordChangedEmail, sendPasswordResetEmail, sendVerifyEmail } from "../notification";
 import * as repo from "./auth.repository";
 import { hashPassword, verifyPassword } from "./password";
 import {
@@ -451,9 +451,64 @@ export async function confirmPassword(userId: string, password: string, role: Ro
   const passwordOk = await verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
   if (!user || user.role !== role || !passwordOk) {
     logger.info({ userId }, "Password confirmation refused");
-    throw new AppError(403, "password_incorrect", "That password is not correct.");
+    throw new AppError(403, PASSWORD_INCORRECT, "That password is not correct.");
   }
   await reset(PASSWORD_CONFIRM_LIMIT, userId);
+}
+
+// ---------------------------------------------------------------- account settings (buyer and seller)
+
+/** Buyers and sellers only; admins are managed from the command line. */
+function isMarketSide(role: Role): role is "buyer" | "seller" {
+  return role === "buyer" || role === "seller";
+}
+
+/** Change the account's name. Only the signed-in user, on their own side. */
+export async function updateProfile(userId: string, role: Role, input: UpdateProfileInput): Promise<PublicUser> {
+  if (!isMarketSide(role)) throw forbidden();
+  const user = await repo.findUserById(userId);
+  if (!user || user.role !== role) throw notFound("User not found");
+  if (user.fullName === input.fullName) return toPublicUser(user);
+  const updated = await repo.updateUserFullName(userId, input.fullName);
+  if (!updated) throw notFound("User not found");
+  return toPublicUser(updated);
+}
+
+/**
+ * Change the password from account settings:
+ * - the current password is checked (5 wrong tries per 15 minutes, shared
+ *   with the other password confirmations, then locked);
+ * - every session of the account is signed out (a thief with an old
+ *   session loses it), and this device gets a new session;
+ * - the owner is emailed, with a reset link in case it was not them.
+ */
+export async function changePassword(userId: string, role: Role, input: ChangePasswordInput, now = new Date()): Promise<IssuedSession> {
+  if (!isMarketSide(role) || input.role !== role) throw forbidden();
+  await confirmPassword(userId, input.currentPassword, role);
+  const user = await repo.findUserById(userId);
+  if (!user || user.role !== role) throw notFound("User not found");
+  await repo.updateUserPassword(userId, await hashPassword(input.newPassword));
+  await repo.revokeAllRefreshTokensForUser(userId);
+  logger.info({ userId }, "Password changed from account settings; all sessions signed out");
+  try {
+    await sendPasswordChangedEmail({
+      to: user.email,
+      fullName: user.fullName,
+      resetUrl: `${env.WEB_APP_URL}/${role}/login`,
+      dedupeKey: `${userId}-${now.getTime()}`,
+    });
+  } catch (err) {
+    // The password is changed either way; the alert is best effort.
+    logger.error({ err, userId }, "Could not queue the password-changed email");
+  }
+  return issueTokens(user);
+}
+
+/** End every session of the account (this device too). */
+export async function signOutEverywhere(userId: string, role: Role): Promise<void> {
+  if (!isMarketSide(role)) throw forbidden();
+  await repo.revokeAllRefreshTokensForUser(userId);
+  logger.info({ userId }, "Signed out of every device");
 }
 
 export async function getCurrentUser(userId: string): Promise<PublicUser> {

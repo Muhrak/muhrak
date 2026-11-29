@@ -1,13 +1,18 @@
 import { Router, type Response } from "express";
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
   resendVerificationSchema,
   resetPasswordSchema,
   sessionSideSchema,
+  signOutEverywhereSchema,
+  updateProfileSchema,
   verifyEmailCodeSchema,
   type AuthResponse,
+  type ChangePasswordInput,
+  type UpdateProfileInput,
   type ForgotPasswordInput,
   type LoginInput,
   type RegisterInput,
@@ -16,12 +21,12 @@ import {
   type SessionSideInput,
   type VerifyEmailCodeInput,
 } from "../../schemas";
-import { unauthorized } from "../../shared/errors";
+import { forbidden, unauthorized } from "../../shared/errors";
 import { validateBody } from "../../shared/http";
 import { logger } from "../../shared/logger";
-import { clientIp, limitByIp, type Limit } from "../../shared/rate-limit";
+import { clientIp, limitByIp, limitByUser, type Limit } from "../../shared/rate-limit";
 import { clearRefreshCookie, readRefreshCookie, requireSideOrigin, requireTrustedOrigin, setRefreshCookie } from "./auth.cookies";
-import { requireAuth } from "./auth.middleware";
+import { requireAuth, requireRole } from "./auth.middleware";
 import * as authService from "./auth.service";
 
 /**
@@ -48,6 +53,8 @@ const LIMITS = {
   verifyEmail: { name: "verify:ip", max: 20, windowMs: 15 * MINUTE },
   resendVerification: { name: "resend-verify:ip", max: 5, windowMs: 15 * MINUTE },
   me: { name: "me:ip", max: 300, windowMs: 15 * MINUTE },
+  account: { name: "account:ip", max: 60, windowMs: 15 * MINUTE },
+  accountUser: { name: "account:user", max: 30, windowMs: 15 * MINUTE },
 } satisfies Record<string, Limit>;
 
 /** Put the refresh token in its cookie and send the rest. */
@@ -178,3 +185,58 @@ authRouter.get("/me", limitByIp(LIMITS.me), requireAuth, async (req, res) => {
   const user = await authService.getCurrentUser(req.auth.userId);
   res.json({ user });
 });
+
+// ---------------------------------------------------------------- account settings (buyer and seller)
+
+/** Change the name. The email cannot be changed here. */
+authRouter.patch(
+  "/account/profile",
+  limitByIp(LIMITS.account),
+  requireTrustedOrigin,
+  requireAuth,
+  requireRole("buyer", "seller"),
+  limitByUser(LIMITS.accountUser),
+  validateBody(updateProfileSchema),
+  async (req, res) => {
+    const user = await authService.updateProfile(req.auth!.userId, req.auth!.role, req.body as UpdateProfileInput);
+    res.json({ user });
+  },
+);
+
+/**
+ * Change the password (current one required). Every session is signed out
+ * and this device gets a new one, so it answers like login and sets the
+ * side's cookie (our origins only). `role` must be the token's side.
+ */
+authRouter.post(
+  "/account/password",
+  limitByIp(LIMITS.account),
+  requireTrustedOrigin,
+  requireAuth,
+  requireRole("buyer", "seller"),
+  limitByUser(LIMITS.accountUser),
+  validateBody(changePasswordSchema),
+  requireSideOrigin,
+  async (req, res) => {
+    sendSession(res, await authService.changePassword(req.auth!.userId, req.auth!.role, req.body as ChangePasswordInput));
+  },
+);
+
+/** Sign out of every device, this one too: all refresh tokens revoked, this side's cookie cleared. */
+authRouter.post(
+  "/account/sign-out-everywhere",
+  limitByIp(LIMITS.account),
+  requireTrustedOrigin,
+  requireAuth,
+  requireRole("buyer", "seller"),
+  limitByUser(LIMITS.accountUser),
+  validateBody(signOutEverywhereSchema),
+  requireSideOrigin,
+  async (req, res) => {
+    const { role } = req.body as SessionSideInput;
+    if (role !== req.auth!.role) throw forbidden();
+    await authService.signOutEverywhere(req.auth!.userId, req.auth!.role);
+    clearRefreshCookie(res, role);
+    res.status(204).end();
+  },
+);

@@ -1498,6 +1498,16 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **29 Nov: buyer Settings page** (`/buyer/settings`, developer request):
+  change name; email shown read-only (changing it needs its own
+  verification, not built); change password (current one required, 5 wrong
+  tries then locked, all other sessions signed out, this device gets a new
+  session under the refresh lock, "password changed" email with a reset
+  link); sign out of all devices. API: `PATCH /v1/auth/account/profile`,
+  `POST /v1/auth/account/password`, `POST /v1/auth/account/sign-out-everywhere`
+  (buyer and seller tokens only, side must match, our origins only, rate
+  limited). 14 service tests; local e2e 32/32. The seller side can reuse
+  `features/account/settings-page.tsx` (`side="seller"`) when wanted.
 - **29 Nov (developer decision): no commission on orders for now** (may
   be added later). Cash orders record fee 0 (`createOrder`); the seller's
   order screen shows no commission line. Online orders (phase 2) keep

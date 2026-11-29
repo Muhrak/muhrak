@@ -84,6 +84,11 @@ export async function updateUserEmail(userId: string, email: string): Promise<vo
   await db.update(users).set({ email, updatedAt: new Date() }).where(eq(users.id, userId));
 }
 
+export async function updateUserFullName(userId: string, fullName: string): Promise<UserRow | undefined> {
+  const rows = await db.update(users).set({ fullName, updatedAt: new Date() }).where(eq(users.id, userId)).returning();
+  return rows[0];
+}
+
 export async function updateUserPassword(userId: string, passwordHash: string): Promise<void> {
   await db.update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, userId));
 }

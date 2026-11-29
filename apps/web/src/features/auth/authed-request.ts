@@ -134,3 +134,15 @@ export function authedRequestNoContent(
 export function authedFile(side: AuthSide, path: string): Promise<{ blob: Blob; filename: string | null }> {
   return withAuth(side, (accessToken) => apiRequestFile(path, { accessToken }));
 }
+
+/**
+ * A request that replaces this side's session cookie (change password) or
+ * ends it (sign out everywhere). It holds the side's refresh lock, so no
+ * other tab refreshes with the old cookie at the same moment (which the API
+ * would treat as a stolen token and sign everyone out). The access token is
+ * taken before the lock, because refreshing needs the same lock.
+ */
+export async function authedSessionChange<T>(side: AuthSide, run: (accessToken: string) => Promise<T>): Promise<T> {
+  const token = await currentAccessToken(side);
+  return withRefreshLock(side, () => run(token));
+}

@@ -43,6 +43,14 @@ export async function sendPasswordResetEmail(input: {
   );
 }
 
+/** "Your password was changed" (account settings). `dedupeKey`: unique per change. */
+export async function sendPasswordChangedEmail(input: { to: string; fullName: string; resetUrl: string; dedupeKey: string }): Promise<void> {
+  await enqueueEmail(
+    { template: "password-changed", to: input.to, data: { fullName: input.fullName, resetUrl: input.resetUrl } },
+    `password-changed-${input.dedupeKey}`,
+  );
+}
+
 /** The 6-digit code that activates a new account. `dedupeKey`: unique per code. */
 export async function sendVerifyEmail(input: {
   to: string;

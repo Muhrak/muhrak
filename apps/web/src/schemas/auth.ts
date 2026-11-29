@@ -117,6 +117,44 @@ export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
 /** Error code of a login refused because the email is not verified yet (403). */
 export const EMAIL_NOT_VERIFIED = "email_not_verified";
 
+// ---------------------------------------------------------------- account settings (buyer and seller)
+
+/** A person's name: no control characters (it goes into emails and other people's screens). */
+const fullNameSchema = z
+  .string()
+  .trim()
+  .min(2, "Enter your full name")
+  .max(120, "At most 120 characters")
+  .regex(/^[^\p{Cc}]*$/u, "Use letters, spaces and normal punctuation only");
+
+/** PATCH /v1/auth/account/profile: answers { user }. The email cannot be changed here. */
+export const updateProfileSchema = z.object({ fullName: fullNameSchema });
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+/**
+ * POST /v1/auth/account/password: answers like login (a new session for
+ * this device; every other session is signed out). `role` is the side of
+ * the session and must match the access token.
+ */
+export const changePasswordSchema = z
+  .object({
+    role: z.enum(["buyer", "seller"]),
+    currentPassword: z.string().min(1, "Enter your current password").max(200),
+    newPassword: passwordSchema,
+  })
+  .refine((value) => value.newPassword !== value.currentPassword, {
+    path: ["newPassword"],
+    message: "Choose a password different from the current one",
+  });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+/** POST /v1/auth/account/sign-out-everywhere: ends every session of the account, this one too (204). */
+export const signOutEverywhereSchema = z.object({ role: z.enum(["buyer", "seller"]) });
+export type SignOutEverywhereInput = z.infer<typeof signOutEverywhereSchema>;
+
+/** Error code of a wrong current password (403, so the client does not refresh and resend it). */
+export const PASSWORD_INCORRECT = "password_incorrect";
+
 /** GET /v1/auth/me */
 export const meResponseSchema = z.object({
   user: publicUserSchema,
