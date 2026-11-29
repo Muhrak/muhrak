@@ -523,8 +523,9 @@ export function MuhrakAiPage() {
    */
   const startScreen = (
     <div className="flex w-full flex-col items-center">
-      <h1 className="text-center font-ai-serif text-[38px] leading-[1.08] tracking-[-0.02em] text-[#8b8d96] sm:text-[56px]">Which part do you need?</h1>
-      <div className="mt-8 w-full sm:mt-10">{composer}</div>
+      {/* 36 px like the reference the developer gave (29 Nov 2026); 30 px on phones. */}
+      <h1 className="text-center font-ai-serif text-[30px] leading-[1.2] tracking-[-0.01em] text-[#8b8d96] sm:text-[36px]">Which part do you need?</h1>
+      <div className="mt-8 w-full sm:mt-11">{composer}</div>
       {/* Quick actions as a list under the search box, icon and text (developer request, 29 Nov 2026). */}
       <ul aria-label="Quick actions" className="mx-auto mt-6 flex w-full max-w-[660px] flex-col items-start gap-1 pl-[7px]">
         {photoOff ? (
