@@ -1,0 +1,167 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import type { PublicUser } from "@/schemas";
+import { setMessageSound, useBellState } from "@/features/chat/bell";
+import { initials } from "@/features/auth/user-display";
+import { cn } from "@/lib/utils";
+import { Icon } from "./icon";
+
+/**
+ * Buyer sidebar account card (developer request, 29 Nov 2026): hovering or
+ * clicking it opens a small menu above it with the full name and email,
+ * the message-sound switch and Log out (Settings is already in the menu). Click pins it open;
+ * Escape or a click outside closes it.
+ */
+export function AccountMenu({
+  user,
+  accountLabel,
+  cardClass,
+  avatarClass,
+  onSignOut,
+}: {
+  user: PublicUser | null;
+  accountLabel: string;
+  cardClass: string;
+  avatarClass: string;
+  onSignOut: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const menuId = useId();
+
+  const close = () => {
+    setOpen(false);
+    setPinned(false);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) close();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        close();
+        buttonRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  useEffect(() => () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+  }, []);
+
+  // Hover (mouse only; touch uses the click).
+  const onEnter = (event: React.PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setOpen(true);
+  };
+  const onLeave = (event: React.PointerEvent) => {
+    if (event.pointerType !== "mouse" || pinned) return;
+    closeTimer.current = setTimeout(() => setOpen(false), 180);
+  };
+
+  return (
+    <div ref={rootRef} className="relative" onPointerEnter={onEnter} onPointerLeave={onLeave}>
+      {open ? (
+        <div
+          id={menuId}
+          role="menu"
+          aria-label="Account"
+          // pb-2 bridges the gap to the card so the pointer can move up without closing it.
+          className="absolute right-0 bottom-full left-0 z-30 pb-2"
+        >
+          <div className="flex flex-col gap-1 rounded-[18px] border border-white/10 bg-[#161925] p-2 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.6)]">
+            <div className="flex flex-col gap-0.5 px-3 pt-2 pb-2.5 leading-[1.25]">
+              <span className="text-sm font-semibold break-words text-white">{user?.fullName}</span>
+              <span className="truncate text-[13px] text-sidebar-meta">{user?.email}</span>
+            </div>
+            <div aria-hidden className="mx-2 h-px bg-white/8" />
+            <SoundSwitch />
+            <div aria-hidden className="mx-2 h-px bg-white/8" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                onSignOut();
+              }}
+              className={cn(rowClass, "text-sidebar-danger")}
+            >
+              <Icon name="log-out" className="size-[18px]" />
+              Log out
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => {
+          if (open && pinned) close();
+          else {
+            setOpen(true);
+            setPinned(true);
+          }
+        }}
+        className={cn(
+          "flex w-full items-center gap-3 rounded-[20px] p-3.5 text-left outline-none transition-colors hover:bg-white/6 focus-visible:ring-3 focus-visible:ring-white/30",
+          cardClass,
+          open && "bg-white/6",
+        )}
+      >
+        <span aria-hidden className={cn("flex size-[38px] shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white", avatarClass)}>
+          {user ? initials(user.fullName) : ""}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-[1.2]">
+          <span className="truncate text-sm font-semibold text-white">{user?.fullName}</span>
+          <span className="truncate text-[13px] text-sidebar-meta">{accountLabel}</span>
+        </span>
+        <Icon name="chevron-down" className={cn("size-4 shrink-0 text-sidebar-meta transition-transform", open ? "" : "rotate-180")} />
+      </button>
+    </div>
+  );
+}
+
+const rowClass =
+  "flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-sm leading-[1.2] outline-none transition-colors hover:bg-white/6 focus-visible:ring-3 focus-visible:ring-white/30";
+
+/** Message notification sound on/off as a switch. "blocked": the browser needs one click in this tab first. */
+function SoundSwitch() {
+  const state = useBellState();
+  // The switch shows the choice; "blocked" means on but waiting for a click in this tab (the hint says so).
+  const on = state !== "off";
+  return (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={on}
+      onClick={() => setMessageSound(state !== "on")}
+      title={state === "blocked" ? "Your browser needs one click in this tab before it can play sounds" : undefined}
+      className={cn(rowClass, "text-sidebar-text hover:text-white")}
+    >
+      <Icon name="bell" className="size-[18px]" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span>Message notifications</span>
+        {state === "blocked" ? <span className="text-[12px] text-seller-orange">Click to allow sound in this tab</span> : null}
+      </span>
+      <span aria-hidden className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", on ? "bg-success" : "bg-white/18")}>
+        <span className={cn("absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform", on && "translate-x-4")} />
+      </span>
+    </button>
+  );
+}

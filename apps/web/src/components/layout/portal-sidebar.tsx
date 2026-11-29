@@ -11,6 +11,7 @@ import { initials } from "@/features/auth/user-display";
 import { useSellerUnseenRfqs } from "@/features/rfq/api";
 import { setMessageSound, useBellState } from "@/features/chat/bell";
 import { cn } from "@/lib/utils";
+import { AccountMenu } from "./account-menu";
 import { Icon } from "./icon";
 import { isGroup, PORTAL_NAV, type NavGroup, type NavLink } from "./portal-nav";
 
@@ -110,6 +111,25 @@ export function PortalSidebar({ side, onNavigate }: { side: PortalSide; onNaviga
 
       <div className="min-h-6 flex-1" />
 
+      {side === "buyer" ? (
+        <AccountMenu
+          user={user}
+          accountLabel={style.accountLabel}
+          cardClass={style.accountCard}
+          avatarClass={style.avatar}
+          onSignOut={() => void signOut()}
+        />
+      ) : (
+        <SellerAccountFooter user={user} style={look.seller} onSignOut={() => void signOut()} />
+      )}
+    </div>
+  );
+}
+
+/** Seller: message sound, account card and Log out as separate rows (unchanged). */
+function SellerAccountFooter({ user, style, onSignOut }: { user: ReturnType<typeof useCurrentUser>; style: (typeof look)["seller"]; onSignOut: () => void }) {
+  return (
+    <>
       <MessageSoundSwitch className={style.item} />
 
       <div className={cn("flex items-center gap-3 rounded-[20px] p-3.5", style.accountCard)}>
@@ -126,7 +146,7 @@ export function PortalSidebar({ side, onNavigate }: { side: PortalSide; onNaviga
       </div>
       <button
         type="button"
-        onClick={() => void signOut()}
+        onClick={onSignOut}
         className={cn(
           "flex w-full items-center gap-3 rounded-full px-3.5 text-left leading-[1.2] text-sidebar-danger outline-none hover:bg-white/5 focus-visible:ring-3 focus-visible:ring-white/30",
           style.item,
@@ -135,7 +155,7 @@ export function PortalSidebar({ side, onNavigate }: { side: PortalSide; onNaviga
         <Icon name="log-out" className="size-[18px]" />
         Log out
       </button>
-    </div>
+    </>
   );
 }
 
