@@ -3,13 +3,11 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { CONDITION_LABELS, formatMoney, UNIT_LABELS, type PublicProductCard, type PublicSeller } from "@/schemas";
+import { formatMoney, UNIT_LABELS, type PublicProductCard, type PublicSeller } from "@/schemas";
 import { Footer, SiteNav } from "@/components/landing/sections";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { Spinner } from "@/components/ui/spinner";
-import { LOGIN_PATH } from "@/features/auth/paths";
-import { useSession } from "@/features/auth/session";
-import { availability, QuoteRequestDialog, type QuoteTarget } from "@/features/rfq/quote-request-dialog";
+import { availability } from "@/features/rfq/quote-request-dialog";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { usePublicSeller, useSellerProducts } from "./api";
@@ -20,9 +18,10 @@ import { Chip, LogoTile, softCard, softFocus, SoftHero, VerifiedMark } from "./s
  * /sellers/[id]: a verified seller's page in the Muhrak AI style (developer
  * request, 18 Nov 2026): the landing nav, an identity card on the soft glow
  * (logo, serif name, verified mark, place, about, key facts), then Products
- * and About as chips. Product cards show the product's own photo and a
- * "Request quote" button (the same request form as search; buyer sign-in
- * needed). Only the facts Muhrak really has (no "Established" or "Replies within").
+ * and About as chips. Product cards are kept simple (developer request,
+ * 29 Nov 2026): photo, name, part number, price; the card opens the
+ * product's page, where "Request quote" is. Only the facts Muhrak really has
+ * (no "Established" or "Replies within").
  */
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" });
@@ -73,29 +72,18 @@ function Profile({ seller }: { seller: PublicSeller }) {
   const tab = params.get("tab") === "overview" ? "overview" : "products";
   const category = params.get("category") ?? "";
   const page = Math.max(1, Math.min(1000, Number(params.get("page")) || 1));
-  const quoteFor = params.get("quote");
-  const buyer = useSession("buyer");
 
-  function href(next: { tab?: string; category?: string; page?: number; quote?: string | null }) {
-    const merged = { tab, category, page: 1, quote: null as string | null, ...next };
+  function href(next: { tab?: string; category?: string; page?: number }) {
+    const merged = { tab, category, page: 1, ...next };
     const search = new URLSearchParams();
     if (merged.tab !== "products") search.set("tab", merged.tab);
     if (merged.category) search.set("category", merged.category);
     if (merged.page > 1) search.set("page", String(merged.page));
-    if (merged.quote) search.set("quote", merged.quote);
     return search.size ? `/sellers/${seller.id}?${search}` : `/sellers/${seller.id}`;
   }
 
   function go(next: { tab?: string; category?: string; page?: number }) {
     router.push(href(next), { scroll: false });
-  }
-
-  // "Request quote" needs a BUYER sign-in (a seller signed in counts as a visitor here): visitors go to
-  // the buyer login and come back with the form open (?quote= in the URL), like on /search.
-  function requestQuote(productId: string) {
-    const withForm = href({ category, page, quote: productId });
-    if (buyer?.user.role === "buyer") router.replace(withForm, { scroll: false });
-    else router.push(`${LOGIN_PATH.buyer}?next=${encodeURIComponent(withForm)}`);
   }
 
   const place = [seller.city, seller.countryName].filter(Boolean).join(", ");
@@ -161,9 +149,6 @@ function Profile({ seller }: { seller: PublicSeller }) {
               page={page}
               onCategory={(id) => go({ category: id })}
               onPage={(next) => go({ category, page: next })}
-              onRequest={requestQuote}
-              quoteFor={buyer?.user.role === "buyer" ? quoteFor : null}
-              onCloseQuote={() => router.replace(href({ category, page }), { scroll: false })}
             />
           )}
         </div>
@@ -180,38 +165,15 @@ function Products({
   page,
   onCategory,
   onPage,
-  onRequest,
-  quoteFor,
-  onCloseQuote,
 }: {
   seller: PublicSeller;
   category: string;
   page: number;
   onCategory: (id: string) => void;
   onPage: (page: number) => void;
-  onRequest: (productId: string) => void;
-  quoteFor: string | null;
-  onCloseQuote: () => void;
 }) {
   const products = useSellerProducts(seller.id, { category: category || undefined, page });
   const data = products.data;
-  // Only a product on this page of this seller can be asked about (a tampered ?quote= opens nothing).
-  const quoted = quoteFor ? data?.items.find((item) => item.id === quoteFor) : undefined;
-  const target: QuoteTarget | null = quoted
-    ? {
-        productId: quoted.id,
-        name: quoted.name,
-        partNumber: quoted.partNumber,
-        fitment: quoted.fitment,
-        photoUrl: quoted.photoUrl,
-        price: quoted.price,
-        availability: quoted.availability,
-        stockQuantity: quoted.stockQuantity,
-        leadTimeDays: quoted.leadTimeDays,
-        seller: { id: seller.id, companyName: seller.companyName, city: seller.city, countryName: seller.countryName },
-      }
-    : null;
-
   return (
     <div className="flex flex-col gap-8">
       {seller.categories.length > 1 ? (
@@ -237,7 +199,7 @@ function Products({
           <ul className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {data.items.map((product) => (
               <li key={product.id}>
-                <ProductCardView product={product} onRequest={() => onRequest(product.id)} />
+                <ProductCardView sellerId={seller.id} product={product} />
               </li>
             ))}
           </ul>
@@ -246,44 +208,35 @@ function Products({
       ) : (
         <p className="py-16 text-center text-base text-ink-tertiary">This seller has no live products here yet.</p>
       )}
-      {target ? <QuoteRequestDialog key={target.productId} result={target} onClose={onCloseQuote} /> : null}
     </div>
   );
 }
 
-/** A product: its own photo, name, price, part number, category and condition, and "Request quote". */
-function ProductCardView({ product, onRequest }: { product: PublicProductCard; onRequest: () => void }) {
+/** A product, kept simple: its photo, name, part number and price. The whole card opens the product's page. */
+function ProductCardView({ sellerId, product }: { sellerId: string; product: PublicProductCard }) {
   const unit = product.unit === "piece" ? "" : ` / ${UNIT_LABELS[product.unit].one}`;
   return (
-    <article className={cn("flex h-full flex-col p-2.5", softCard)}>
-      <div className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-linear-to-b from-white to-[#eef3f8]">
+    <Link
+      href={`/sellers/${sellerId}/products/${product.id}`}
+      className={cn("group flex h-full flex-col p-2.5 transition-shadow hover:shadow-[0_18px_44px_-22px_rgba(10,11,18,0.35),inset_0_0_0_1px_rgba(10,11,18,0.08)]", softCard, softFocus)}
+    >
+      <div className="relative aspect-square overflow-hidden rounded-[18px] bg-linear-to-b from-white to-[#eef3f8]">
         {product.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- public product photo from storage, sized by CSS
-          <img src={product.photoUrl} alt={product.name} loading="lazy" className="absolute inset-[6%] size-[88%] object-contain" />
+          <img src={product.photoUrl} alt="" loading="lazy" className="absolute inset-[8%] size-[84%] object-contain" />
         ) : (
           <span className="absolute inset-0 flex items-center justify-center text-[13px] text-ink-placeholder">No photo yet</span>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-1 px-1.5 pt-3 pb-1.5">
-        <h3 className="line-clamp-2 text-base leading-snug font-medium text-ink">{product.name}</h3>
-        <p className="text-base text-ink">
+      <div className="flex flex-col gap-1 px-1.5 pt-3 pb-1.5">
+        <h3 className="line-clamp-2 text-base leading-snug font-medium text-ink group-hover:underline">{product.name}</h3>
+        {product.partNumber ? <p className="truncate text-[13px] text-ink-tertiary">{product.partNumber}</p> : null}
+        <p className="text-[15px] text-ink">
           {product.price ? `${formatMoney(product.price)}${unit}` : "Price on request"}
           <span className="text-[13px] text-ink-tertiary"> · {availability(product)}</span>
         </p>
-        <p className="truncate text-[13px] text-ink-tertiary">{product.partNumber ? `Part no. ${product.partNumber}` : product.categoryName}</p>
-        <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
-          <span className="rounded-full bg-black/[0.055] px-2.5 py-1 text-[12px] text-ink-secondary">{CONDITION_LABELS[product.condition]}</span>
-          {product.partNumber ? <span className="rounded-full bg-black/[0.055] px-2.5 py-1 text-[12px] text-ink-secondary">{product.categoryName}</span> : null}
-        </div>
-        <button
-          type="button"
-          onClick={onRequest}
-          className={cn("mt-3 h-10 w-full rounded-full bg-ink text-[15px] font-medium text-white hover:opacity-90", softFocus)}
-        >
-          Request quote
-        </button>
       </div>
-    </article>
+    </Link>
   );
 }
 

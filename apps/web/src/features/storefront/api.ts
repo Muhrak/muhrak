@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
+  publicProductResponseSchema,
   publicSellerResponseSchema,
   sellerDirectoryResponseSchema,
   sellerProductsResponseSchema,
@@ -45,5 +46,15 @@ export function useSellerProducts(id: string, query: { category?: string; page: 
     },
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+  });
+}
+
+/** One live product of a verified seller, with the seller's public name, place and logo. */
+export function usePublicSellerProduct(sellerId: string, productId: string) {
+  return useQuery({
+    queryKey: ["storefront", "product", sellerId, productId],
+    queryFn: () => apiRequest(`/v1/sellers/${encodeURIComponent(sellerId)}/products/${encodeURIComponent(productId)}`, publicProductResponseSchema),
+    staleTime: 60_000,
+    retry: (count, error) => !(error instanceof Error && "status" in error && (error as { status: number }).status === 404) && count < 1,
   });
 }

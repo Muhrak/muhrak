@@ -560,6 +560,27 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   quote reads accepted; seller sees paid, share 19.575 and the address; no
   page scroll on desktop, phone and the zoomed Seller Centre.
 
+### Product page and simpler product cards (Sun 29 Nov, developer request)
+- New public page `/sellers/[id]/products/[productId]`: photos (arrows and
+  thumbnails when several), name, price and availability, facts (part
+  number, brand, category, condition, part type, machines it fits),
+  description, the seller (logo, name, verified mark, place, link), and
+  one action: "Request quote" (buyer login, then back with the form open,
+  `?quote=1`). API `GET /v1/sellers/:id/products/:productId`: only a
+  PUBLISHED product of a VERIFIED seller, read through its own seller (a
+  product id under another seller, a draft or a bad id: 404); public facts
+  only. Login now also returns buyers to a product page (strict UUID path).
+- Seller page product cards kept simple: photo, name, part number, price;
+  the whole card opens the product page (the card's "Request quote" button
+  and the seller page's ?quote= flow are gone).
+- Sellers directory heading in the landing heading style (dark, medium,
+  tight) with a short line under it.
+- Checked: API 496 tests (catalog and storefront guards); end to end in
+  Chrome 16 checks (card opens the page, one action, visitor to login and
+  back with the form open, a real quote request sent, another seller's
+  path and a bad address are 404, phone width, no page errors). Test data
+  removed.
+
 ### Day 13: cash on delivery orders (done 28 Nov, a day early)
 - Developer decision 28 Nov: launch with cash on delivery; online payment
   is phase 2. Orders now have `payment_method` (`cash_on_delivery` default;

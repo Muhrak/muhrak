@@ -4,6 +4,7 @@ import {
   STOREFRONT_PAGE_SIZE,
   type PartSearchQuery,
   type PartSearchResponse,
+  type PublicProductResponse,
   type PublicSeller,
   type SellerDirectoryQuery,
   type SellerDirectoryResponse,
@@ -13,6 +14,7 @@ import {
 import { notFound } from "../../shared/errors";
 import {
   countSellersPerCategory,
+  getPublishedProduct,
   getSellerCatalogStats,
   listPublishedProducts,
   searchLiveProducts,
@@ -34,6 +36,7 @@ import { getPublicLogoUrls } from "../upload";
 
 const NEW_SELLER_DAYS = 30;
 const NOT_FOUND = "Seller not found";
+const PRODUCT_NOT_FOUND = "Product not found";
 
 export async function getDirectory(query: SellerDirectoryQuery, now = new Date()): Promise<SellerDirectoryResponse> {
   const verifiedIds = await listVerifiedSellerIds();
@@ -114,6 +117,29 @@ export async function getSellerProducts(sellerId: string, query: SellerProductsQ
     pageSize: STOREFRONT_PAGE_SIZE,
   });
   return { ...result, page: query.page, pageSize: STOREFRONT_PAGE_SIZE };
+}
+
+/**
+ * One live product of a verified seller, with the seller's public name,
+ * place and logo (29 Nov 2026). Not verified, not published, or another
+ * seller's product: 404, the same answer for each.
+ */
+export async function getSellerProduct(sellerId: string, productId: string): Promise<PublicProductResponse> {
+  const profile = await getVerifiedSellerProfile(sellerId);
+  if (!profile) throw notFound(PRODUCT_NOT_FOUND);
+  const product = await getPublishedProduct(sellerId, productId);
+  if (!product) throw notFound(PRODUCT_NOT_FOUND);
+  const logos = await getPublicLogoUrls(profile.logoUploadId ? [profile.logoUploadId] : []);
+  return {
+    product,
+    seller: {
+      id: profile.userId,
+      companyName: profile.companyName,
+      city: profile.city,
+      countryName: GCC_COUNTRY_NAMES[profile.country],
+      logoUrl: profile.logoUploadId ? (logos.get(profile.logoUploadId) ?? null) : null,
+    },
+  };
 }
 
 /**

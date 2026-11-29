@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { productAvailabilitySchema, productConditionSchema, productUnitSchema } from "./catalog";
+import { productAvailabilitySchema, productConditionSchema, productPartSourceSchema, productUnitSchema } from "./catalog";
 import { moneySchema } from "./money-schema";
 
 /**
@@ -99,6 +99,44 @@ export const publicProductCardSchema = z.object({
   isNew: z.boolean(),
 });
 export type PublicProductCard = z.infer<typeof publicProductCardSchema>;
+
+/**
+ * GET /v1/sellers/:id/products/:productId: one live product of a verified
+ * seller, for its public page (29 Nov 2026). Only published products; only
+ * public facts (no stock history, no seller contact details).
+ */
+export const publicProductDetailSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  partNumbers: z.array(z.string()),
+  brand: z.string().nullable(),
+  partSource: productPartSourceSchema.nullable(),
+  categoryName: z.string(),
+  condition: productConditionSchema,
+  price: moneySchema.nullable(),
+  unit: productUnitSchema,
+  stockQuantity: z.number().int().nullable(),
+  availability: productAvailabilitySchema,
+  leadTimeDays: z.number().int().nullable(),
+  description: z.string().nullable(),
+  /** Machines it fits, e.g. "Kobelco SK380". */
+  fitments: z.array(z.string()),
+  photoUrls: z.array(z.string().url()),
+  isNew: z.boolean(),
+});
+export type PublicProductDetail = z.infer<typeof publicProductDetailSchema>;
+
+export const publicProductResponseSchema = z.object({
+  product: publicProductDetailSchema,
+  seller: z.object({
+    id: z.string().uuid(),
+    companyName: z.string(),
+    city: z.string(),
+    countryName: z.string(),
+    logoUrl: z.string().url().nullable(),
+  }),
+});
+export type PublicProductResponse = z.infer<typeof publicProductResponseSchema>;
 
 export const sellerProductsResponseSchema = z.object({
   items: z.array(publicProductCardSchema),

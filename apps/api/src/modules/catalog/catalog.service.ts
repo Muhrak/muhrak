@@ -14,6 +14,7 @@ import {
   type PartMatch,
   type PartSearchResult,
   type PublicProductCard,
+  type PublicProductDetail,
 } from "../../schemas";
 import type { CategoryRow, ProductRow } from "../../db/schema";
 import { badRequest, conflict, forbidden, notFound } from "../../shared/errors";
@@ -398,6 +399,36 @@ export async function listPublishedProducts(input: {
       photoUrl: product.photos[0]?.url ?? null,
       isNew: product.publishedAt !== null && now - new Date(product.publishedAt).getTime() < NEW_PRODUCT_DAYS * 86_400_000,
     })),
+  };
+}
+
+/**
+ * One PUBLISHED product of this seller, for its public page (29 Nov 2026).
+ * Undefined when it does not exist, is not published, or belongs to
+ * another seller (so a product id cannot be read through another seller).
+ */
+export async function getPublishedProduct(sellerUserId: string, productId: string, now = new Date()): Promise<PublicProductDetail | undefined> {
+  const row = await repo.findProduct(productId);
+  if (!row || row.status !== "published" || row.sellerUserId !== sellerUserId) return undefined;
+  const [product] = await toProducts([row]);
+  if (!product) return undefined;
+  return {
+    id: product.id,
+    name: product.name,
+    partNumbers: product.partNumbers,
+    brand: product.brand,
+    partSource: product.partSource,
+    categoryName: product.category.name,
+    condition: product.condition,
+    price: product.price,
+    unit: product.unit,
+    stockQuantity: product.stockQuantity,
+    availability: product.availability,
+    leadTimeDays: product.leadTimeDays,
+    description: product.description,
+    fitments: product.fitments.map((fitment) => `${fitment.make} ${fitment.model}`),
+    photoUrls: product.photos.map((photo) => photo.url),
+    isNew: product.publishedAt !== null && now.getTime() - new Date(product.publishedAt).getTime() < NEW_PRODUCT_DAYS * 86_400_000,
   };
 }
 

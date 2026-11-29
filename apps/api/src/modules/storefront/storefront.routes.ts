@@ -42,6 +42,14 @@ storefrontRouter.get("/:id/products", limit, validateParams(idParams), validateQ
   res.json(await storefront.getSellerProducts((req.params as { id: string }).id, res.locals.query as SellerProductsQuery));
 });
 
+const productParams = z.object({ id: z.string().uuid(), productId: z.string().uuid() });
+
+storefrontRouter.get("/:id/products/:productId", limit, validateParams(productParams), async (req, res) => {
+  const { id, productId } = req.params as { id: string; productId: string };
+  res.setHeader("Cache-Control", cache);
+  res.json(await storefront.getSellerProduct(id, productId));
+});
+
 partSearchRouter.get("/", limitByIp({ name: "part-search:ip", max: 120, windowMs: 5 * MINUTE }), validateQuery(partSearchQuerySchema), async (_req, res) => {
   res.setHeader("Cache-Control", cache);
   res.json(await storefront.searchParts(res.locals.query as PartSearchQuery));

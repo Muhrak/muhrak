@@ -45,9 +45,12 @@ export function SellersDirectory() {
       <SoftHero>
         <SiteNav side="buyer" current="Sellers" />
         <div className="mx-auto flex w-full max-w-[760px] flex-col items-center px-4 pt-14 pb-16 text-center font-ai lg:pt-24 lg:pb-24">
-          {/* The Muhrak AI heading: 36 px (30 px on phones), grey, then the same search box 44 px below. */}
-          <h1 className="font-ai-serif text-[30px] leading-[1.2] tracking-[-0.01em] text-[#8b8d96] sm:text-[36px]">Find a trusted seller</h1>
-          <div className="mt-8 w-full sm:mt-11">
+          {/* The landing pages' heading style (developer request, 29 Nov 2026): dark, medium weight, tight spacing; 36 px (30 on phones). */}
+          <h1 className="text-[30px] leading-[1.15] font-medium tracking-[-0.03em] text-ink sm:text-[36px]">Find a trusted seller</h1>
+          <p className="mt-3 max-w-[480px] text-base leading-normal text-ink-tertiary">
+            Every seller is checked by Muhrak before they can sell. Search by name, brand or part number.
+          </p>
+          <div className="mt-8 w-full sm:mt-10">
             <SearchPill
               key={q}
               id="seller-search"

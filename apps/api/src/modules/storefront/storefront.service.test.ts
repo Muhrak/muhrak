@@ -15,6 +15,7 @@ vi.mock("../seller", () => ({
 }));
 vi.mock("../catalog", () => ({
   countSellersPerCategory: vi.fn(),
+  getPublishedProduct: vi.fn(),
   getSellerCatalogStats: vi.fn(),
   listPublishedProducts: vi.fn(),
   searchLiveProducts: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock("../upload", () => ({ getPublicLogoUrls: vi.fn() }));
 const seller = await import("../seller");
 const catalog = await import("../catalog");
 const { getPublicLogoUrls } = await import("../upload");
-const { getDirectory, getSeller, getSellerProducts, searchParts } = await import("./storefront.service");
+const { getDirectory, getSeller, getSellerProduct, getSellerProducts, searchParts } = await import("./storefront.service");
 
 const now = new Date("2026-11-14T12:00:00Z");
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -150,5 +151,49 @@ describe("searchParts", () => {
     vi.mocked(seller.getVerifiedSellerProfiles).mockResolvedValue(new Map([[A, profile(A, 3)]]));
     const result = await searchParts({ q: "bushing", page: 1 });
     expect(result.items.map((item) => item.seller.id)).toEqual([A]);
+  });
+});
+
+describe("getSellerProduct (public product page)", () => {
+  const PRODUCT = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const detail = {
+    id: PRODUCT,
+    name: "Breather Filter",
+    partNumbers: ["15-FB-13"],
+    brand: null,
+    partSource: null,
+    categoryName: "Filters",
+    condition: "new" as const,
+    price: { amountMinor: 3750, currency: "OMR" as const },
+    unit: "piece" as const,
+    stockQuantity: 12,
+    availability: "in_stock" as const,
+    leadTimeDays: null,
+    description: "Fits Volvo",
+    fitments: ["Volvo EC210"],
+    photoUrls: ["https://b/public/products/p.webp"],
+    isNew: true,
+  };
+
+  it("returns the live product with the seller's public name, place and logo only", async () => {
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue(profile(A, 3) as never);
+    vi.mocked(catalog.getPublishedProduct).mockResolvedValue(detail);
+    const result = await getSellerProduct(A, PRODUCT);
+    expect(catalog.getPublishedProduct).toHaveBeenCalledWith(A, PRODUCT);
+    expect(result.product.name).toBe("Breather Filter");
+    expect(result.seller).toEqual({ id: A, companyName: "Gulf Breaker Parts", city: "Muscat", countryName: "Oman", logoUrl: "https://b/public/logos/a.webp" });
+    expect(JSON.stringify(result)).not.toMatch(/phone|email|vat|website/i);
+  });
+
+  it("a seller that is not verified: 404, the product is not even looked up", async () => {
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue(undefined as never);
+    await expect(getSellerProduct(A, PRODUCT)).rejects.toMatchObject({ status: 404 });
+    expect(catalog.getPublishedProduct).not.toHaveBeenCalled();
+  });
+
+  it("not published, or another seller's product (id read through the wrong seller): 404", async () => {
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue(profile(B, 3) as never);
+    vi.mocked(catalog.getPublishedProduct).mockResolvedValue(undefined);
+    await expect(getSellerProduct(B, PRODUCT)).rejects.toMatchObject({ status: 404, message: "Product not found" });
   });
 });

@@ -33,7 +33,7 @@ vi.mock("../upload", () => ({ attachUpload: vi.fn(), getProductPhotoUrls: vi.fn(
 const repo = await import("./catalog.repository");
 const { isSellerVerified } = await import("../seller");
 const { attachUpload, getProductPhotoUrls } = await import("../upload");
-const { createProduct, updateProduct, changeProductStatus, getProduct, listProducts, listPublishedProducts, searchLiveProducts, searchWords, minWordsFor, STATUS_TRANSITIONS } = await import("./catalog.service");
+const { createProduct, updateProduct, changeProductStatus, getProduct, listProducts, getPublishedProduct, listPublishedProducts, searchLiveProducts, searchWords, minWordsFor, STATUS_TRANSITIONS } = await import("./catalog.service");
 
 const SELLER = "11111111-1111-4111-8111-111111111111";
 const OTHER_SELLER = "22222222-2222-4222-8222-222222222222";
@@ -321,6 +321,36 @@ describe("search words", () => {
   });
   it("needs all of 1-2 words, half of 3 or more", () => {
     expect([1, 2, 3, 4, 5, 6].map(minWordsFor)).toEqual([1, 2, 2, 2, 3, 3]);
+  });
+});
+
+describe("getPublishedProduct (public product page)", () => {
+  it("returns a published product of this seller with all its photos and machines", async () => {
+    vi.mocked(repo.findProduct).mockResolvedValue(product({ status: "published", publishedAt: now }));
+    vi.mocked(repo.findChildren).mockResolvedValue({
+      ...children(),
+      fitments: [{ id: "f-0", productId: PRODUCT, make: "Kobelco", model: "SK380", normalized: "kobelcosk380", position: 0 }],
+    } as never);
+    const result = await getPublishedProduct(SELLER, PRODUCT, now);
+    expect(result).toMatchObject({ id: PRODUCT, fitments: ["Kobelco SK380"], photoUrls: ["https://b/public/products/p.webp"], isNew: true });
+  });
+
+  it.each([
+    ["a draft", { status: "draft" as const, publishedAt: null }],
+    ["an archived product", { status: "archived" as const, publishedAt: now }],
+  ])("%s is not shown", async (_label, overrides) => {
+    vi.mocked(repo.findProduct).mockResolvedValue(product(overrides));
+    expect(await getPublishedProduct(SELLER, PRODUCT, now)).toBeUndefined();
+  });
+
+  it("another seller's product is not shown through this seller's page", async () => {
+    vi.mocked(repo.findProduct).mockResolvedValue(product({ status: "published", publishedAt: now }));
+    expect(await getPublishedProduct("99999999-9999-4999-8999-999999999999", PRODUCT, now)).toBeUndefined();
+  });
+
+  it("an unknown product is not shown", async () => {
+    vi.mocked(repo.findProduct).mockResolvedValue(undefined);
+    expect(await getPublishedProduct(SELLER, PRODUCT, now)).toBeUndefined();
   });
 });
 
