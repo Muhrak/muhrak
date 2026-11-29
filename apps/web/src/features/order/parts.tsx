@@ -41,9 +41,10 @@ export function orderStatus(status: OrderStatus, side: PortalSide): { label: str
 }
 
 /**
- * Items, shipping, VAT, total; on the seller's side also Muhrak's fee and
- * the seller's share. Cash orders: the buyer pays the seller the total in
- * cash, and the seller owes Muhrak the commission.
+ * Items, shipping, VAT, total. Cash orders: the buyer pays the seller the
+ * total in cash; no commission for now (29 Nov 2026). Only when an order
+ * carries a fee (online, phase 2) does the seller also see Muhrak's fee
+ * and their share.
  */
 export function OrderAmounts({ order }: { order: Order }) {
   const cash = order.paymentMethod === "cash_on_delivery";
@@ -64,14 +65,14 @@ export function OrderAmounts({ order }: { order: Order }) {
         <dt className="font-medium text-text-strong">{order.sellerAmount ? (cash ? "Buyer pays you in cash" : "Buyer pays") : cash ? "Total, in cash on delivery" : "Total"}</dt>
         <dd className="shrink-0 whitespace-nowrap font-semibold text-text-strong tabular-nums">{formatMoney(order.total)}</dd>
       </div>
-      {order.platformFee && order.sellerAmount ? (
+      {!cash && order.platformFee && order.platformFee.amountMinor > 0 && order.sellerAmount ? (
         <>
           <div className="flex justify-between gap-4">
-            <dt className="text-text-muted">{cash ? "Muhrak commission (you owe)" : "Muhrak fee"}</dt>
+            <dt className="text-text-muted">Muhrak fee</dt>
             <dd className="shrink-0 whitespace-nowrap text-text-strong tabular-nums">− {formatMoney(order.platformFee)}</dd>
           </div>
           <div className="flex justify-between gap-4 text-base">
-            <dt className="font-medium text-text-strong">{cash ? "Your share" : "You receive"}</dt>
+            <dt className="font-medium text-text-strong">You receive</dt>
             <dd className="shrink-0 whitespace-nowrap font-semibold text-text-strong tabular-nums">{formatMoney(order.sellerAmount)}</dd>
           </div>
         </>

@@ -36,9 +36,11 @@ import * as repo from "./order.repository";
  *   still valid, and only one live order per quotation (unique index too).
  *   Confirming locks the request row, as sending a quotation does, so an
  *   order and a revised quotation happen one after the other.
- * - Amounts are copied from the quotation on the server; Muhrak's fee is
- *   PLATFORM_FEE_BP of the items subtotal (half up), taken from the seller's
- *   share. The client never sends an amount.
+ * - Amounts are copied from the quotation on the server. Cash orders carry
+ *   no commission (developer decision, 29 Nov 2026: none for now, maybe
+ *   later); online orders (phase 2) take PLATFORM_FEE_BP of the items
+ *   subtotal (half up) from the seller's share. The client never sends an
+ *   amount.
  * - The same form key returns the first order (double submit).
  * - Status changes follow ORDER_TRANSITIONS only, as conditional updates,
  *   each with a row in order_events (append-only).
@@ -302,7 +304,8 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
   const cash = input.paymentMethod === "cash_on_delivery";
   if (!cash && env.PAYMENT_PROVIDER === "none") throw conflict("Online payment is not available yet. Choose cash on delivery.");
 
-  const feeBp = env.PLATFORM_FEE_BP;
+  // No commission on cash orders for now (developer decision, 29 Nov 2026).
+  const feeBp = cash ? 0 : env.PLATFORM_FEE_BP;
   const platformFee = computePlatformFee(quote.subtotalAmount, feeBp);
   const firstStatus: OrderStatus = cash ? "placed" : "awaiting_payment";
 

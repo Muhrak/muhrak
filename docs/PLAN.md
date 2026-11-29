@@ -11,8 +11,9 @@ working properly.** Web only, no mobile app. One seller type
 **Launch with cash on delivery (developer decision, 28 Nov 2026; replaces
 "payment inside the platform" of 13 Nov for the launch).** The buyer
 confirms a quotation and pays the seller in cash when the parts arrive.
-Muhrak does not hold buyers' money at launch; it records each order and
-the commission the seller owes. **Online payment comes next** as a second
+Muhrak does not hold buyers' money at launch; it records each order.
+**No commission on orders for now** (developer decision, 29 Nov 2026;
+may be added later if needed). **Online payment comes next** as a second
 method, after launch (or inside these 20 days if the gateway is approved
 in time): the Day 12 payment foundation (orders, fake gateway, webhooks,
 ledger) stays in the code, switched off (`PAYMENT_PROVIDER=none`), and the
@@ -29,7 +30,7 @@ shipped half-done.
 > seller sends a quote → buyer confirms → **order is placed (cash on
 > delivery)** → seller confirms and ships → **buyer pays the seller in cash
 > on delivery** → seller marks it delivered and paid → buyer confirms →
-> **Muhrak records the seller's commission**
+> **order completed** (no commission for now)
 >
 > Later (phase 2): the buyer can pay online on Muhrak, and Muhrak pays the
 > seller out after delivery.
@@ -46,11 +47,11 @@ shipped half-done.
 7. Send quote; buyer confirms and places a **cash on delivery** order
 8. Orders: seller confirms, packed, shipped, delivered and cash received;
    buyer confirms receipt or reports a problem; cancellations
-9. Commission: what each seller owes Muhrak, recorded per order; admin
-   records the seller's settlement
+9. ~~Commission~~: not for now (developer decision, 29 Nov 2026); cash
+   orders record 0 commission. Can be added later.
 10. Emails for request, quote and order events
-11. Admin: seller approval (done), orders, problem reports, commission,
-    suspend user, AI switch
+11. Admin: seller approval (done), orders, problem reports, suspend user,
+    AI switch
 12. Landing pages (done); terms, privacy, cancellation policy, contact
 13. Production: domain, backups, monitoring, rate limits
 
@@ -80,13 +81,12 @@ These come on top of the security standard in `CLAUDE.md`.
 3. **"Delivered and cash received" is the seller's statement**, recorded
    with time and user. The buyer confirms receipt, or the order completes
    by itself N days after delivery unless the buyer reports a problem.
-4. **Commission** is computed on the server (`PLATFORM_FEE_BP` of the
-   items subtotal) when the order completes, and written as an
-   append-only ledger row "owed by seller". Settlements are admin actions
-   in the audit log with a reference. No edits, no deletes.
+4. **No commission for now** (developer decision, 29 Nov 2026): cash
+   orders record a fee of 0 and the seller sees no commission line. If it
+   comes back later: computed on the server, append-only ledger row "owed
+   by seller", admin-recorded settlements in the audit log.
 5. **Abuse tests:** wrong buyer or seller, wrong side, skipped steps,
-   delivered twice, cancelling after shipping, commission on a cancelled
-   or refused order, double submit, races.
+   delivered twice, cancelling after shipping, double submit, races.
 
 ## Payment rules (strict, for online payment in phase 2)
 
@@ -134,11 +134,11 @@ launch. Apply to the gateway anyway: approval can take 1-2 weeks.
 | 1 | **Payment gateway.** Must support the GCC countries we sell in, OMR (3 decimals), hosted checkout, webhooks, refunds; ideally marketplace payouts. Candidates: Tap Payments, Checkout.com, PayTabs, Thawani (Oman), Stripe (only with a UAE company). | Phase 2 (apply now) | Choose by country of the company and OMR support; ask each for marketplace terms |
 | 2 | **Legal: may Muhrak hold buyers' money until delivery?** Holding funds for others can need a licence; some gateways offer a marketplace/escrow product that covers it. | Phase 2 | Ask the gateway and a local lawyer |
 | 3 | **Payout method**: Muhrak pays sellers by bank transfer (admin records it), or the gateway splits the payment automatically. | Phase 2 | Bank transfer recorded by admin, if decision 2 allows it |
-| 4 | **Commission** (percent per order) and who pays the gateway fee. | Tue 1 Dec | 5% of the items subtotal (Day 12 default) |
+| 4 | **Commission** (percent per order) and who pays the gateway fee. | Phase 2 | 5% of the items subtotal (Day 12 default) |
 | 5 | **Hold period** after delivery before payout (phase 2). | Phase 2 | 3-day hold |
 | 6 | **Cancellation policy** (who can cancel, until when). | Sun 29 Nov | Buyer cancels free before "shipped"; seller may decline before confirming; after shipping only through a problem report |
-| 7 | **VAT on commission** and invoices. | Before launch | Ask an accountant |
-| 8 | **Commission during the market test** (cash on delivery): charge it from day one, or free for the first sellers? How does the seller pay it? | Tue 1 Dec | Record it from day one (data for later); seller pays by monthly bank transfer; waive per seller if wanted |
+| 7 | **VAT on commission** and invoices. | Phase 2 (if commission comes back) | Ask an accountant |
+| 8 | **Commission during the market test** (cash on delivery) | Decided 29 Nov | **None for now**; may be added later |
 | 9 | **Auto-complete**: days after "delivered" before the order completes if the buyer does nothing. | Mon 30 Nov | 3 days |
 | 10 | **Cash orders**: must the seller confirm each order? A maximum order value? | Sun 29 Nov | Seller confirms or declines (with a reason); no maximum at launch |
 
@@ -256,12 +256,11 @@ Day 16) moved to "Phase 2".
 - **Aim:** one order goes from photo to completed, paid in cash.
   **Checkpoint 2: the full loop works.**
 
-### Day 15, Tue 1 Dec: commission and admin
-- Ledger: commission "owed by seller" when an order completes; seller
-  Finance page "Commission" (owed, settled, history) in place of Payouts.
-- Admin: orders list and detail, problem reports, commission per seller,
-  record a settlement (reference, audit log), suspend user, AI on/off.
-- **Aim:** an admin can follow every order and what each seller owes.
+### Day 15, Tue 1 Dec: admin
+- No commission for now (developer decision, 29 Nov 2026).
+- Admin: orders list and detail, problem reports, suspend user, AI on/off
+  (each action in the audit log).
+- **Aim:** an admin can follow every order and act on problem reports.
 
 ### Day 16, Wed 2 Dec: legal and finish
 - Terms, privacy, cancellation and cash on delivery policy, contact pages;
@@ -272,7 +271,7 @@ Day 16) moved to "Phase 2".
 ## Week 4: launch
 
 ### Day 17, Thu 3 Dec: security pass
-- Security review of order, commission and admin code; try to break each
+- Security review of order and admin code; try to break each
   (wrong user, wrong side, tampered ids and amounts, replay, double
   submit, races).
 - Permission tests across all modules; rate limits on AI, messaging,
@@ -288,8 +287,8 @@ Day 16) moved to "Phase 2".
 
 ### Day 19, Sat 5 Dec: real run
 - Every flow on production with two buyers, two sellers and an admin: a
-  cash order completed, one cancelled, one refused, a problem report, the
-  commission recorded and settled. Emails reach the inbox, not spam.
+  cash order completed, one cancelled, one refused, a problem report.
+  Emails reach the inbox, not spam.
 - Fix what breaks. Load the first sellers' products.
 - **Aim:** no blocking bugs. **Launch gate.**
 

@@ -1498,6 +1498,11 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **29 Nov (developer decision): no commission on orders for now** (may
+  be added later). Cash orders record fee 0 (`createOrder`); the seller's
+  order screen shows no commission line. Online orders (phase 2) keep
+  `PLATFORM_FEE_BP`. Day 15 is now admin only (orders, problem reports,
+  suspend user, AI switch).
 - **28 Nov (developer decision): launch with cash on delivery**, online
   payment becomes phase 2 (after launch, or earlier if the gateway is
   approved). Launch moved to Sun 6 Dec. New days in PLAN.md: Day 13 (29

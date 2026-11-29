@@ -20,8 +20,8 @@ Web only. No mobile app.
 
 **Launch with cash on delivery (developer decision, 28 Nov 2026).** The
 buyer confirms a quotation and pays the seller in cash on delivery;
-Muhrak records the order and the commission the seller owes (append-only
-ledger, admin-recorded settlements). Follow the "Cash on delivery rules"
+Muhrak records the order. No commission on orders for now (developer
+decision, 29 Nov 2026; may come later). Follow the "Cash on delivery rules"
 in `docs/PLAN.md`. Launch moved to Sun 6 Dec 2026.
 
 **Online payment is phase 2** (after launch, or earlier if the gateway is

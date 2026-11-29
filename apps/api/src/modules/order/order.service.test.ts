@@ -202,7 +202,7 @@ describe("orderCreateSchema", () => {
 // ---------------------------------------------------------------- create
 
 describe("createOrder", () => {
-  it("copies the quotation's amounts, takes Muhrak's fee from the seller's share, locks the request, accepts the quote and logs the event in ONE transaction", async () => {
+  it("copies the quotation's amounts (no commission on a cash order), locks the request, accepts the quote and logs the event in ONE transaction", async () => {
     const { order, created } = await service.createOrder(BUYER, input(), now);
     expect(created).toBe(true);
     expect(lockRfqForOrder).toHaveBeenCalledWith(TX, { rfqId: RFQ, buyerUserId: BUYER });
@@ -213,9 +213,9 @@ describe("createOrder", () => {
       sellerUserId: SELLER,
       totalAmount: 20500,
       subtotalAmount: 18500,
-      platformFeeBp: 500,
-      platformFeeAmount: 925,
-      sellerAmount: 19575,
+      platformFeeBp: 0,
+      platformFeeAmount: 0,
+      sellerAmount: 20500,
       deliveryCity: "Muscat",
       deliveryCountry: "OM",
       status: "placed",
