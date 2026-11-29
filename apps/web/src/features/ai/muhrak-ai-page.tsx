@@ -510,10 +510,6 @@ export function MuhrakAiPage() {
   const startScreen = (
     <div className="flex w-full flex-col items-center">
       <h1 className="text-center font-ai-serif text-[38px] leading-[1.08] tracking-[-0.02em] text-[#8b8d96] sm:text-[56px]">Which part do you need?</h1>
-      <p className="mt-3 max-w-[560px] text-center text-base leading-normal text-ink-tertiary sm:text-[17px]">
-        Upload up to {AI_MAX_PHOTOS} photos of the part (another angle or its label helps), or type its number. Muhrak AI finds verified sellers who
-        can supply it.
-      </p>
       <div className="mt-8 w-full sm:mt-10">{composer}</div>
       <div className="mt-6 flex w-full flex-wrap justify-center gap-2.5">
         {photoOff ? (
