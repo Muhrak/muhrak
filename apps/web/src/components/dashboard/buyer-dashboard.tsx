@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { Icon } from "@/components/layout/icon";
 import { useCurrentUser } from "@/features/auth/hooks";
+import { useOrders } from "@/features/order/api";
+import { orderDate, orderStatus } from "@/features/order/parts";
 import { useBuyerRfqsPreview } from "@/features/rfq/api";
+import { formatMoney, type OrderStatus } from "@/schemas";
 import { buyerStatus, quantityLabel, RfqChip } from "@/features/rfq/parts";
 import { EmptyPanel, ListPanel, ListRow, OutlinePillLink, PanelRow, SolidPillLink, StatCards } from "./parts";
 
@@ -11,13 +14,25 @@ import { EmptyPanel, ListPanel, ListRow, OutlinePillLink, PanelRow, SolidPillLin
  * Figma "Buyer – Dashboard" converted to the light theme of
  * "Seller – Dashboard (Light)": white cards on grey, the Muhrak AI card as
  * the black highlight card. Open requests, quotes received and the newest
- * requests come from the buyer's own quote requests (19 Nov 2026); orders
- * start with payment (Day 12).
+ * requests come from the buyer's own quote requests (19 Nov 2026); "My
+ * orders" and "Orders in progress" from the buyer's orders, cancelled ones
+ * included as history (29 Nov 2026).
  */
+
+/** Orders that are still going somewhere (not finished, cancelled, refused or refunded). */
+const IN_PROGRESS: ReadonlySet<OrderStatus> = new Set(["placed", "confirmed", "awaiting_payment", "paid", "packed", "shipped", "delivered"]);
+const ORDERS_SHOWN = 5;
 export function BuyerDashboard() {
   const user = useCurrentUser("buyer");
   const rfqs = useBuyerRfqsPreview();
+  const orders = useOrders("buyer");
   if (!user) return null;
+
+  const firstPage = orders.data?.pages[0];
+  const recentOrders = firstPage?.items.slice(0, ORDERS_SHOWN) ?? [];
+  const inProgressCount = firstPage?.items.filter((order) => IN_PROGRESS.has(order.status)).length ?? 0;
+  // Counted on the newest 20; if all of them are in progress and there are more, say so.
+  const atLeast = Boolean(firstPage?.nextCursor) && inProgressCount === firstPage?.items.length;
 
   const open = rfqs.data?.counts.open ?? 0;
   const quoted = rfqs.data?.counts.quoted ?? 0;
@@ -44,8 +59,11 @@ export function BuyerDashboard() {
         fit
         stats={[
           { label: "Open requests", value: open, note: open > 0 ? "Waiting for a seller's reply" : "No requests waiting" },
-          // Orders start with payment (Day 12); nothing can be in progress before that.
-          { label: "Orders in progress", value: 0, note: "Nothing on the way" },
+          {
+            label: "Orders in progress",
+            value: inProgressCount,
+            note: atLeast ? `${inProgressCount} or more on the way` : inProgressCount > 0 ? "Placed, confirmed or on the way" : "Nothing on the way",
+          },
           { label: "Quotes received", value: quoted, note: quoted > 0 ? "Sellers replied with a price" : "Quotes from sellers show here" },
         ]}
       />
@@ -76,14 +94,32 @@ export function BuyerDashboard() {
             emptyText="Snap a photo of a part to get quotes from sellers."
           />
         )}
-        <EmptyPanel
-          fit
-          title="My orders"
-          link={{ href: "/buyer/orders", label: "View all" }}
-          icon="empty-box"
-          emptyTitle="No orders yet"
-          emptyText="Orders you confirm with a seller show up here."
-        />
+        {recentOrders.length > 0 ? (
+          <ListPanel fit title="My orders" link={{ href: "/buyer/orders", label: "View all" }}>
+            {recentOrders.map((order) => {
+              const status = orderStatus(order.status, "buyer");
+              return (
+                <ListRow
+                  key={order.id}
+                  href={`/buyer/orders?id=${encodeURIComponent(order.id)}`}
+                  photo={null}
+                  title={`${order.reference} · ${order.seller.companyName}`}
+                  meta={`${formatMoney(order.total)} · ${orderDate(order.createdAt)}`}
+                  side={<RfqChip tone={status.tone}>{status.label}</RfqChip>}
+                />
+              );
+            })}
+          </ListPanel>
+        ) : (
+          <EmptyPanel
+            fit
+            title="My orders"
+            link={{ href: "/buyer/orders", label: "View all" }}
+            icon="empty-box"
+            emptyTitle="No orders yet"
+            emptyText="Orders you confirm with a seller show up here."
+          />
+        )}
       </PanelRow>
     </div>
   );

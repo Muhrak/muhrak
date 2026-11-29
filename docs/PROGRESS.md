@@ -618,6 +618,12 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   5 simultaneous confirms -> exactly one email. Test data removed.
 - On staging, Resend still has no verified domain, so these emails reach
   only the Resend account owner until a domain is set up (Day 18).
+- **Fix (29 Nov, developer report):** the buyer dashboard's "My orders"
+  was still the empty placeholder from before orders existed, and "Orders
+  in progress" was fixed at 0. Both now read the buyer's orders: the 5
+  newest (cancelled ones included as history, with their status chip),
+  and the count of orders placed, confirmed or on the way. Checked in
+  Chrome (9 checks).
 
 ### Security fixes 8, 9, 10 (Sun 22 Nov, developer request)
 - **Admin on its own host.** Web: with `ADMIN_HOST` set (Vercel), `/admin`
