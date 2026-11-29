@@ -445,7 +445,7 @@ export function MuhrakAiPage() {
 
   /** Type a part number / name, or the round button for photos (with the photo tray above it). */
   const composer = (
-    <>
+    <div className="mx-auto w-full max-w-[660px]">
           {picked.length > 0 ? (
             <PhotoTray
               picked={picked}
@@ -456,41 +456,51 @@ export function MuhrakAiPage() {
               onSend={() => void startPhotos()}
             />
           ) : null}
-          <form role="search" onSubmit={onText} className="flex items-center gap-2.5 sm:gap-3.5">
-            <label htmlFor="ai-text" className="sr-only">
-              Part number, part name or machine
-            </label>
-            <div className="flex h-16 min-w-0 flex-1 items-center rounded-full bg-white pr-2 pl-6 shadow-[0_10px_30px_-12px_rgba(10,11,18,0.18),inset_0_0_0_1px_rgba(10,11,18,0.06)] focus-within:ring-3 focus-within:ring-ring/40 sm:h-[72px] sm:pl-8">
-              <input
-                ref={textRef}
-                id="ai-text"
-                type="text"
-                inputMode="search"
-                enterKeyHint="search"
-                autoComplete="off"
-                value={draft}
-                maxLength={80}
-                onChange={(event) => setDraft(event.target.value)}
-                placeholder="Part number or name…"
-                className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-[#8b8d96] sm:text-lg"
-              />
-              {/* One control only: the black send button, shown once something is typed (developer, 21 Nov 2026). */}
-              {draft.trim().length > 0 ? (
-                <button type="submit" aria-label="Search" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-white hover:opacity-90 sm:size-12">
-                  <ArrowUp aria-hidden className="size-5" />
-                </button>
-              ) : null}
-            </div>
+          {/*
+            One box (developer request, 29 Nov 2026), 660 x 64 px: "+" for photos on the left,
+            the part number or name, and the black send button once something is typed.
+          */}
+          <form
+            role="search"
+            onSubmit={onText}
+            className="flex h-16 w-full items-center gap-1 rounded-full bg-white px-3 shadow-[0_10px_30px_-12px_rgba(10,11,18,0.18),inset_0_0_0_1px_rgba(10,11,18,0.06)] focus-within:ring-3 focus-within:ring-ring/40"
+          >
             <button
               type="button"
               onClick={() => choosePhoto(false)}
               disabled={busy || photoOff || trayFull}
               aria-label={picked.length > 0 ? "Add another photo" : "Search with photos"}
               title={picked.length > 0 ? "Add another photo" : `Search with up to ${AI_MAX_PHOTOS} photos`}
-              className="flex size-16 shrink-0 items-center justify-center rounded-full bg-white text-sky-periwinkle shadow-[0_10px_30px_-12px_rgba(10,11,18,0.18),inset_0_0_0_1px_rgba(10,11,18,0.06)] transition-colors outline-none hover:text-sky-blue focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:size-[72px]"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors outline-none hover:bg-black/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-40"
             >
-              {busy ? <Loader2 aria-hidden className="size-6 animate-spin" /> : <Camera aria-hidden className="size-6 sm:size-7" />}
+              {busy ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Plus aria-hidden className="size-[22px]" strokeWidth={1.75} />}
             </button>
+            <label htmlFor="ai-text" className="sr-only">
+              Part number, part name or machine
+            </label>
+            <input
+              ref={textRef}
+              id="ai-text"
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              value={draft}
+              maxLength={80}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Part number or name…"
+              className="h-full min-w-0 flex-1 bg-transparent px-2 text-base text-ink outline-none placeholder:text-[#8b8d96]"
+            />
+            {/* One send control only: the black button, shown once something is typed (developer, 21 Nov 2026). */}
+            {draft.trim().length > 0 ? (
+              <button
+                type="submit"
+                aria-label="Search"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <ArrowUp aria-hidden className="size-[18px]" />
+              </button>
+            ) : null}
             <PhotoInput inputRef={pickerRef} multiple onFiles={addPhotos} />
             {/* Opens the rear camera on phones; each photo taken joins the tray. */}
             <PhotoInput inputRef={cameraRef} camera onFiles={addPhotos} />
@@ -503,7 +513,7 @@ export function MuhrakAiPage() {
               </button>
             </p>
           ) : null}
-    </>
+    </div>
   );
 
   /**
@@ -516,7 +526,7 @@ export function MuhrakAiPage() {
       <h1 className="text-center font-ai-serif text-[38px] leading-[1.08] tracking-[-0.02em] text-[#8b8d96] sm:text-[56px]">Which part do you need?</h1>
       <div className="mt-8 w-full sm:mt-10">{composer}</div>
       {/* Quick actions as a list under the search box, icon and text (developer request, 29 Nov 2026). */}
-      <ul aria-label="Quick actions" className="mt-6 flex w-full flex-col items-start gap-1 sm:pl-2">
+      <ul aria-label="Quick actions" className="mx-auto mt-6 flex w-full max-w-[660px] flex-col items-start gap-1 pl-[7px]">
         {photoOff ? (
           <li className="px-4 py-3 text-base leading-normal text-ink-tertiary">Photo search is not available right now. Type the part number or name above.</li>
         ) : (
