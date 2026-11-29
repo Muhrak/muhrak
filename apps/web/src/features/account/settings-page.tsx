@@ -31,7 +31,7 @@ type MarketSide = "buyer" | "seller";
 // Same pills as the dashboard ("Browse parts" / "Ask Muhrak AI").
 const pill = "flex h-[52px] w-fit items-center justify-center gap-2 rounded-full px-7 text-base leading-[normal] font-semibold whitespace-nowrap transition-opacity disabled:opacity-50";
 const primaryButton = cn(pill, "bg-side-accent text-white hover:opacity-90", focusRing);
-const outlineButton = cn(pill, "border-[1.5px] border-text-strong text-text-strong hover:bg-black/4", focusRing);
+const dangerButton = cn(pill, "border-[1.5px] border-destructive text-destructive hover:bg-destructive/8", focusRing);
 
 export function SettingsPage({ side }: { side: MarketSide }) {
   const user = useCurrentUser(side);
@@ -227,7 +227,7 @@ function SessionsSection({ side }: { side: MarketSide }) {
       className="sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="shrink-0">
-        <button type="button" disabled={signOutAll.isPending} onClick={() => setAsking(true)} className={outlineButton}>
+        <button type="button" disabled={signOutAll.isPending} onClick={() => setAsking(true)} className={dangerButton}>
           {signOutAll.isPending ? "Signing out…" : "Sign out of all devices"}
         </button>
       </div>
