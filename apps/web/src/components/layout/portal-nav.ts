@@ -40,7 +40,6 @@ export const BUYER_NAV: NavEntry[] = [
   },
   { label: "Orders", slug: "orders", icon: "box" },
   { label: "Payments", slug: "payments", icon: "credit-card" },
-  { label: "Saved & history", slug: "saved", icon: "clock" },
   { label: "Settings", slug: "settings", icon: "cog" },
 ];
 
