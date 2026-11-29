@@ -1,4 +1,12 @@
 import { EMAIL_QUEUE, emailJobSchema, type EmailJob } from "../../schemas";
+
+type OrderEmailData = Extract<EmailJob, { template: "order-update" }>["data"];
+
+/** Buyers and sellers open the order in their centre; admins open the console (its own host when set). */
+function orderUrlFor(side: OrderEmailData["side"], orderId: string): string {
+  if (side === "admin") return `${env.ADMIN_WEB_ORIGIN ?? env.WEB_APP_URL}/admin`;
+  return `${env.WEB_APP_URL}/${side}/orders?id=${encodeURIComponent(orderId)}`;
+}
 import { env } from "../../config/env";
 import { enqueueJob, type JobExecutor } from "../../shared/jobs";
 
@@ -196,8 +204,8 @@ export async function sendNewQuoteEmail(
 export async function sendOrderUpdateEmail(
   input: {
     to: string;
-    side: "buyer" | "seller";
-    kind: "placed" | "confirmed" | "declined" | "cancelled" | "lapsed";
+    side: OrderEmailData["side"];
+    kind: OrderEmailData["kind"];
     fullName: string;
     orderId: string;
     orderReference: string;
@@ -211,7 +219,7 @@ export async function sendOrderUpdateEmail(
 ): Promise<void> {
   const { to, orderId, ...data } = input;
   await enqueueEmail(
-    { template: "order-update", to, data: { ...data, orderUrl: `${env.WEB_APP_URL}/${input.side}/orders?id=${encodeURIComponent(orderId)}` } },
+    { template: "order-update", to, data: { ...data, orderUrl: orderUrlFor(input.side, orderId) } },
     `order-${input.kind}-${input.side}-${orderId}`,
     tx,
   );

@@ -50,3 +50,21 @@ describe("order-update email", () => {
     expect(emailJobSchema.safeParse({ template: "order-update", to: "x@example.test", data: { kind: "paid" } }).success).toBe(false);
   });
 });
+
+describe("order-update email: fulfilment (Day 14)", () => {
+  it("each step has its own subject", () => {
+    expect(renderEmail(job({ kind: "shipped", side: "buyer", counterpartName: "DQC", reason: "Aramex, tracking AX1" })).text).toContain("Shipping: Aramex, tracking AX1");
+    expect(renderEmail(job({ kind: "delivered", side: "buyer", counterpartName: "DQC" })).subject).toBe("Order OR-1001 delivered: please confirm");
+    expect(renderEmail(job({ kind: "refused", side: "buyer", counterpartName: "DQC", reason: "Not at home" })).subject).toBe("Order OR-1001 was marked as refused");
+    expect(renderEmail(job({ kind: "completed" })).subject).toBe("Order OR-1001 is complete");
+    expect(renderEmail(job({ kind: "problem", reason: "Wrong part" })).subject).toBe("Misfar reported a problem with order OR-1001");
+  });
+
+  it("the admin's problem alert names both sides and links to the console", () => {
+    const mail = renderEmail(job({ kind: "problem", side: "admin", counterpartName: "Misfar (buyer) and DQC (seller)", reason: "Wrong part", orderUrl: "https://admin.muhrak.test/admin" }));
+    expect(mail.subject).toBe("Problem reported on order OR-1001");
+    expect(mail.text).toContain("Order between: Misfar (buyer) and DQC (seller)");
+    expect(mail.text).toContain("Problem: Wrong part");
+    expect(mail.html).toContain('href="https://admin.muhrak.test/admin"');
+  });
+});

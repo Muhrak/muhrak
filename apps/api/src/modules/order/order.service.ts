@@ -16,7 +16,7 @@ import type { OrderRow } from "../../db/schema";
 import { env } from "../../config/env";
 import { badRequest, conflict, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
-import { getUsersByIds } from "../auth";
+import { getAdminContacts, getUsersByIds } from "../auth";
 import { sendOrderUpdateEmail } from "../notification";
 import { acceptQuoteForOrder, getQuoteForOrder, getQuoteReferences, releaseQuoteForOrder, withdrawQuoteForOrder } from "../quotation";
 import { lockRfqForOrder } from "../rfq";
@@ -71,11 +71,15 @@ export const ORDER_TRANSITIONS = {
   expire: { by: "system", from: ["awaiting_payment"], to: "cancelled" },
   // Fulfilment (Day 14).
   pack: { by: "seller", from: ["paid", "confirmed"], to: "packed" },
-  ship: { by: "seller", from: ["packed"], to: "shipped" },
-  /** Cash: the seller delivered and received the cash. Online: the buyer confirms delivery. */
+  /** The seller may ship straight after confirming (packing is optional). */
+  ship: { by: "seller", from: ["paid", "confirmed", "packed"], to: "shipped" },
+  /** Cash: the seller delivered and received the cash. */
   deliver: { by: "seller", from: ["shipped"], to: "delivered" },
   /** Cash: the buyer refused the parts at the door. */
   refuse: { by: "seller", from: ["shipped"], to: "refused" },
+  /** The buyer confirms they received the parts. */
+  receive: { by: "buyer", from: ["delivered"], to: "completed" },
+  /** No problem reported within the auto-complete time (the sweep). */
   complete: { by: "system", from: ["delivered"], to: "completed" },
   /** Online refunds (phase 2). */
   refund: { by: "admin", from: ["paid", "packed", "shipped", "delivered"], to: "refunded" },
@@ -166,6 +170,17 @@ async function toOrders(rows: OrderRow[], side: OrderSide): Promise<Order[]> {
       paymentDueAt: row.status === "awaiting_payment" ? iso(row.paymentDueAt) : null,
       sellerRespondBy: row.status === "placed" ? iso(row.sellerRespondBy) : null,
       confirmedAt: iso(row.confirmedAt),
+      packedAt: iso(row.packedAt),
+      shippedAt: iso(row.shippedAt),
+      courier: row.courier,
+      trackingNumber: row.trackingNumber,
+      deliveredAt: iso(row.deliveredAt),
+      completeAfter: row.status === "delivered" ? iso(row.completeAfter) : null,
+      completedAt: iso(row.completedAt),
+      refusedAt: iso(row.refusedAt),
+      refuseReason: row.refuseReason,
+      problemReportedAt: iso(row.problemReportedAt),
+      problemNote: row.problemNote,
       payment: payment ? { status: payment.status, updatedAt: payment.updatedAt.toISOString() } : null,
       paidAt: iso(row.paidAt),
       cancelledAt: iso(row.cancelledAt),
@@ -184,11 +199,31 @@ async function one(row: OrderRow, side: OrderSide): Promise<Order> {
 
 // ---------------------------------------------------------------- emails (cash orders, Day 13)
 
-type OrderNews = "placed" | "confirmed" | "declined" | "cancelled" | "lapsed";
+type OrderNews = "placed" | "confirmed" | "declined" | "cancelled" | "lapsed" | "shipped" | "delivered" | "refused" | "completed" | "problem";
 type NewsOrder = Pick<OrderRow, "id" | "number" | "buyerUserId" | "sellerUserId" | "buyerName" | "sellerCompanyName" | "totalAmount" | "deliveryDays"> & {
   sellerRespondBy?: Date | null;
   cancelReason?: string | null;
+  courier?: string | null;
+  trackingNumber?: string | null;
+  refuseReason?: string | null;
+  problemNote?: string | null;
 };
+
+/** The extra line an email carries: the decline reason, the courier and tracking, the refusal or the problem. */
+function newsDetail(order: NewsOrder, kind: OrderNews): string | null {
+  switch (kind) {
+    case "declined":
+      return order.cancelReason ?? null;
+    case "shipped":
+      return [order.courier, order.trackingNumber ? `tracking ${order.trackingNumber}` : null].filter(Boolean).join(", ") || null;
+    case "refused":
+      return order.refuseReason ?? null;
+    case "problem":
+      return order.problemNote ?? null;
+    default:
+      return null;
+  }
+}
 
 const respondByFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Muscat" });
 
@@ -216,10 +251,34 @@ async function notifyOrder(tx: repo.Tx, order: NewsOrder, kind: OrderNews, side:
       total: formatMoney(money(order.totalAmount)),
       deliveryDays: order.deliveryDays,
       respondBy: order.sellerRespondBy ? `${respondByFormat.format(order.sellerRespondBy)} (Oman time)` : null,
-      reason: kind === "declined" ? (order.cancelReason ?? null) : null,
+      reason: newsDetail(order, kind),
     },
     tx,
   );
+}
+
+/** A reported problem: every admin is told too (Muhrak follows up; Day 15 admin pages). */
+async function notifyAdmins(tx: repo.Tx, order: NewsOrder): Promise<void> {
+  const admins = await getAdminContacts();
+  for (const admin of admins) {
+    await sendOrderUpdateEmail(
+      {
+        to: admin.email,
+        side: "admin",
+        kind: "problem",
+        fullName: admin.fullName,
+        orderId: order.id,
+        orderReference: reference(order.number),
+        counterpartName: `${order.buyerName} (buyer) and ${order.sellerCompanyName} (seller)`,
+        total: formatMoney(money(order.totalAmount)),
+        deliveryDays: order.deliveryDays,
+        respondBy: null,
+        reason: order.problemNote ?? null,
+      },
+      tx,
+    );
+  }
+  if (admins.length === 0) logger.warn({ orderId: order.id }, "Problem reported but there is no admin account to alert");
 }
 
 // ---------------------------------------------------------------- buyer: confirm an order
@@ -442,6 +501,148 @@ function sellerCannotAnswerMessage(row: OrderRow): string {
   }
   if (row.paymentMethod !== "cash_on_delivery") return "This order is paid online; there is nothing to confirm.";
   return "This order was already answered. Reload to see its current state.";
+}
+
+// ---------------------------------------------------------------- fulfilment (Day 14)
+
+const DAY_MS = 86_400_000;
+
+/**
+ * One seller step: lock the order, check the transition, apply it with its
+ * fields, log the event and queue the email, all in one transaction. A
+ * repeated click on a step already done answers with the order unchanged.
+ */
+async function sellerStep(
+  sellerUserId: string,
+  id: string,
+  t: { from: readonly OrderStatus[]; to: OrderStatus },
+  fields: (current: OrderRow) => repo.StepFields,
+  news: { kind: OrderNews; note?: string | null } | null,
+  now: Date,
+): Promise<Order> {
+  const { row, changed } = await changeStatus("seller", sellerUserId, id, t, async (tx, current) => {
+    if (current.paymentMethod !== "cash_on_delivery" && t.to === "delivered") return undefined;
+    const updated = await repo.advance(tx, { id, from: current.status, to: t.to, fields: fields(current), at: now });
+    if (!updated) return undefined;
+    await repo.insertEvent(tx, { orderId: id, from: current.status, to: t.to, actor: "seller", actorUserId: sellerUserId, note: news?.note ?? null, at: now });
+    if (news) await notifyOrder(tx, updated, news.kind, "buyer");
+    return updated;
+  });
+  if (!changed) {
+    if (row.status === t.to) return one(row, "seller"); // double click
+    throw conflict(stepRefusedMessage(row, t.to));
+  }
+  logger.info({ orderId: id, to: t.to }, "Order step by the seller");
+  return one(row, "seller");
+}
+
+function stepRefusedMessage(row: OrderRow, to: OrderStatus): string {
+  if (row.status === "cancelled") return row.cancelledBy === "buyer" ? "The buyer cancelled this order." : "This order is cancelled.";
+  if (row.status === "placed") return "Confirm the order first.";
+  if (to === "packed" || to === "shipped") return row.status === "shipped" ? "This order has already shipped." : "This order is past that step.";
+  if (to === "delivered" || to === "refused") return row.status === "shipped" ? "This order was just changed. Reload to see it." : "Mark the order as shipped first.";
+  return "This step is not possible now. Reload to see the order.";
+}
+
+/** Seller: the parts are packed. */
+export function packOrder(sellerUserId: string, id: string, now = new Date()): Promise<Order> {
+  return sellerStep(sellerUserId, id, ORDER_TRANSITIONS.pack, () => ({ packedAt: now }), null, now);
+}
+
+/** Seller: the parts are on their way (courier and tracking number optional). The buyer is emailed. */
+export function shipOrder(sellerUserId: string, id: string, input: { courier: string | null; trackingNumber: string | null }, now = new Date()): Promise<Order> {
+  return sellerStep(
+    sellerUserId,
+    id,
+    ORDER_TRANSITIONS.ship,
+    () => ({ shippedAt: now, courier: input.courier, trackingNumber: input.trackingNumber }),
+    { kind: "shipped" },
+    now,
+  );
+}
+
+/**
+ * Seller (cash orders): delivered and the cash received. The order completes
+ * by itself after ORDER_LIMITS.autoCompleteDays unless the buyer reports a
+ * problem first; the buyer is emailed to confirm or report.
+ */
+export function deliverOrder(sellerUserId: string, id: string, now = new Date()): Promise<Order> {
+  return sellerStep(
+    sellerUserId,
+    id,
+    ORDER_TRANSITIONS.deliver,
+    (current) => ({ deliveredAt: now, completeAfter: current.problemReportedAt ? null : new Date(now.getTime() + ORDER_LIMITS.autoCompleteDays * DAY_MS) }),
+    { kind: "delivered", note: "Delivered and cash received" },
+    now,
+  );
+}
+
+/** Seller (cash orders): the buyer refused the parts at the door. The buyer is emailed. */
+export function refuseOrder(sellerUserId: string, id: string, reason: string, now = new Date()): Promise<Order> {
+  return sellerStep(sellerUserId, id, ORDER_TRANSITIONS.refuse, () => ({ refusedAt: now, refuseReason: reason }), { kind: "refused", note: reason }, now);
+}
+
+/** Buyer: received the parts. The order is complete; the seller is emailed. */
+export async function receiveOrder(buyerUserId: string, id: string, now = new Date()): Promise<Order> {
+  const t = ORDER_TRANSITIONS.receive;
+  const { row, changed } = await changeStatus("buyer", buyerUserId, id, t, async (tx, current) => {
+    const updated = await repo.advance(tx, { id, from: current.status, to: t.to, fields: { completedAt: now, completeAfter: null }, at: now });
+    if (!updated) return undefined;
+    await repo.insertEvent(tx, { orderId: id, from: current.status, to: t.to, actor: "buyer", actorUserId: buyerUserId, note: "Received", at: now });
+    await notifyOrder(tx, updated, "completed", "seller");
+    return updated;
+  });
+  if (!changed) {
+    if (row.status === "completed") return one(row, "buyer"); // double click, or it completed by itself
+    throw conflict(row.status === "shipped" ? "The seller has not marked this order delivered yet." : "This order cannot be confirmed now.");
+  }
+  logger.info({ orderId: id }, "Order received by the buyer");
+  return one(row, "buyer");
+}
+
+/**
+ * Buyer: something is wrong (not arrived, wrong or damaged part). Allowed
+ * once, while shipped or delivered. Stops auto-complete; the seller and
+ * every admin are emailed (Muhrak follows up).
+ */
+export async function reportProblem(buyerUserId: string, id: string, note: string, now = new Date()): Promise<Order> {
+  const result = await repo.inTransaction(async (tx) => {
+    const current = await repo.lockOrder(tx, id);
+    if (!current || current.buyerUserId !== buyerUserId) return undefined;
+    if (current.problemReportedAt) return { row: current, changed: false };
+    if (current.status !== "shipped" && current.status !== "delivered") return { row: current, changed: false };
+    const updated = await repo.markProblem(tx, { id, note, at: now });
+    if (!updated) throw new Error("Order changed while locked");
+    await repo.insertEvent(tx, { orderId: id, from: current.status, to: current.status, actor: "buyer", actorUserId: buyerUserId, note: `Problem reported: ${note}`, at: now });
+    await notifyOrder(tx, updated, "problem", "seller");
+    await notifyAdmins(tx, updated);
+    return { row: updated, changed: true };
+  });
+  if (!result) throw notFound(NOT_FOUND);
+  if (!result.changed) {
+    if (result.row.problemReportedAt) return one(result.row, "buyer"); // already reported: same answer
+    throw conflict(result.row.status === "completed" ? "This order is complete. Contact Muhrak if something is wrong." : "A problem can be reported once the order has shipped.");
+  }
+  logger.warn({ orderId: id }, "Problem reported on an order");
+  return one(result.row, "buyer");
+}
+
+/** Delivered orders with no problem reported after the auto-complete time: completed, the seller emailed. Safe with several API copies. */
+export async function completeDueOrders(now = new Date()): Promise<number> {
+  const t = ORDER_TRANSITIONS.complete;
+  let total = 0;
+  for (;;) {
+    const count = await repo.inTransaction(async (tx) => {
+      const done = await repo.completeDue(tx, { now, limit: 100 });
+      for (const order of done) {
+        await repo.insertEvent(tx, { orderId: order.id, from: t.from[0], to: t.to, actor: "system", actorUserId: null, note: "Completed automatically", at: now });
+        await notifyOrder(tx, order, "completed", "seller");
+      }
+      return done.length;
+    });
+    total += count;
+    if (count < 100) return total;
+  }
 }
 
 // ---------------------------------------------------------------- reading (buyer and seller)

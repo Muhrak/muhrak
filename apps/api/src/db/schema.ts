@@ -830,6 +830,23 @@ export const orders = pgTable(
     sellerRespondBy: timestamp("seller_respond_by", { withTimezone: true, precision: 3 }),
     /** Cash orders: when the seller confirmed it. */
     confirmedAt: timestamp("confirmed_at", { withTimezone: true, precision: 3 }),
+    // Fulfilment (Day 14, 30 Nov 2026): when each step happened (the order timeline).
+    packedAt: timestamp("packed_at", { withTimezone: true, precision: 3 }),
+    shippedAt: timestamp("shipped_at", { withTimezone: true, precision: 3 }),
+    /** Optional, typed by the seller when shipping. */
+    courier: text("courier"),
+    trackingNumber: text("tracking_number"),
+    /** Cash orders: the seller delivered and received the cash. */
+    deliveredAt: timestamp("delivered_at", { withTimezone: true, precision: 3 }),
+    /** While delivered with no problem reported: when the order completes by itself. Cleared otherwise. */
+    completeAfter: timestamp("complete_after", { withTimezone: true, precision: 3 }),
+    completedAt: timestamp("completed_at", { withTimezone: true, precision: 3 }),
+    /** The buyer refused the parts at the door (seller's note). */
+    refusedAt: timestamp("refused_at", { withTimezone: true, precision: 3 }),
+    refuseReason: text("refuse_reason"),
+    /** The buyer reported a problem (stops auto-complete; the admin follows up). */
+    problemReportedAt: timestamp("problem_reported_at", { withTimezone: true, precision: 3 }),
+    problemNote: text("problem_note"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, precision: 3 }),
     /** buyer, seller (declined) or system (time ran out). */
     cancelledBy: text("cancelled_by"),
@@ -865,6 +882,10 @@ export const orders = pgTable(
     check("orders_country", sql`${table.deliveryCountry} IN ('OM','AE','SA','QA','KW','BH')`),
     check("orders_buyer_not_seller", sql`${table.buyerUserId} <> ${table.sellerUserId}`),
     // The seller-answer sweep (cash orders still placed; the time is cleared once answered).
+    // The auto-complete sweep (delivered orders; the time is cleared once completed or a problem is reported).
+    index("orders_complete_after_idx")
+      .on(table.completeAfter)
+      .where(sql`${table.completeAfter} IS NOT NULL`),
     index("orders_respond_by_idx")
       .on(table.sellerRespondBy)
       .where(sql`${table.sellerRespondBy} IS NOT NULL`),

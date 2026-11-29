@@ -344,6 +344,11 @@ export async function logout(refreshToken: string): Promise<void> {
   }
 }
 
+/** For other modules: where to send admin alerts (every admin account). */
+export function getAdminContacts(): Promise<{ email: string; fullName: string }[]> {
+  return repo.findAdmins();
+}
+
 /** For other modules: public details of several users (e.g. sellers in the admin queue). */
 export async function getUsersByIds(ids: string[]): Promise<PublicUser[]> {
   return (await repo.findUsersByIds([...new Set(ids)])).map(toPublicUser);

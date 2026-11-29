@@ -210,3 +210,8 @@ export async function useTotpStep(userId: string, step: number): Promise<boolean
     .returning({ id: users.id });
   return rows.length === 1;
 }
+
+/** Every admin account's email and name (for alerts such as a reported problem). */
+export async function findAdmins(): Promise<{ email: string; fullName: string }[]> {
+  return db.select({ email: users.email, fullName: users.fullName }).from(users).where(eq(users.role, "admin"));
+}

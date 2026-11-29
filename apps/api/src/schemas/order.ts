@@ -35,6 +35,8 @@ export const ORDER_LIMITS = {
   paymentHours: 24,
   /** Cash orders: hours the seller has to confirm or decline before the order is cancelled (default, 29 Nov 2026). */
   sellerConfirmHours: 48,
+  /** Days after "delivered" before the order completes by itself, unless the buyer reports a problem (decision 9, default). */
+  autoCompleteDays: 3,
 } as const;
 
 export const orderStatusSchema = z.enum(["placed", "confirmed", "awaiting_payment", "paid", "packed", "shipped", "delivered", "completed", "cancelled", "refused", "refunded"]);
@@ -107,6 +109,21 @@ export const orderCreateSchema = z.object({
 });
 export type OrderCreateInput = z.infer<typeof orderCreateSchema>;
 
+/** POST /v1/seller/orders/:id/ship: courier and tracking number, both optional. */
+export const orderShipSchema = z.object({
+  courier: optionalLine(60).default(null),
+  trackingNumber: optionalLine(60).default(null),
+});
+export type OrderShipInput = z.infer<typeof orderShipSchema>;
+
+/** POST /v1/seller/orders/:id/refuse: the buyer refused the parts at the door; the seller says what happened. */
+export const orderRefuseSchema = z.object({ reason: line(3, 300) });
+export type OrderRefuseInput = z.infer<typeof orderRefuseSchema>;
+
+/** POST /v1/buyer/orders/:id/problem: what is wrong (the seller and Muhrak see it). */
+export const orderProblemSchema = z.object({ note: line(10, 1000) });
+export type OrderProblemInput = z.infer<typeof orderProblemSchema>;
+
 /** POST /v1/seller/orders/:id/decline: the seller says why (the buyer sees it). */
 export const orderDeclineSchema = z.object({ reason: line(3, 300) });
 export type OrderDeclineInput = z.infer<typeof orderDeclineSchema>;
@@ -159,6 +176,19 @@ export const orderSchema = z.object({
   /** While placed (cash): when the order is cancelled if the seller has not answered. */
   sellerRespondBy: z.string().nullable(),
   confirmedAt: z.string().nullable(),
+  // Fulfilment (Day 14): when each step happened, for the timeline.
+  packedAt: z.string().nullable(),
+  shippedAt: z.string().nullable(),
+  courier: z.string().nullable(),
+  trackingNumber: z.string().nullable(),
+  deliveredAt: z.string().nullable(),
+  /** While delivered with no problem reported: when the order completes by itself. */
+  completeAfter: z.string().nullable(),
+  completedAt: z.string().nullable(),
+  refusedAt: z.string().nullable(),
+  refuseReason: z.string().nullable(),
+  problemReportedAt: z.string().nullable(),
+  problemNote: z.string().nullable(),
   /** The latest payment attempt, if any. */
   payment: z.object({ status: paymentStatusSchema, updatedAt: z.string() }).nullable(),
   paidAt: z.string().nullable(),

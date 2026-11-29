@@ -239,9 +239,9 @@ export function renderEmail(job: EmailJob): RenderedEmail {
       const copy = orderUpdateCopy(d);
       const rows: [string, string][] = [
         ["Order", d.orderReference],
-        [d.side === "buyer" ? "Seller" : "Buyer", d.counterpartName],
+        [d.side === "buyer" ? "Seller" : d.side === "seller" ? "Buyer" : "Order between", d.counterpartName],
         ["Total", `${d.total}, cash on delivery`],
-        ...(d.reason ? ([["Reason", d.reason]] as [string, string][]) : []),
+        ...(d.reason ? ([[d.kind === "shipped" ? "Shipping" : d.kind === "problem" ? "Problem" : "Reason", d.reason]] as [string, string][]) : []),
       ];
       const rowHtml = rows
         .map(
@@ -394,6 +394,42 @@ function orderUpdateCopy(d: OrderUpdateData): { subject: string; title: string; 
             subject: `Order ${d.orderReference} was cancelled: not confirmed in time`,
             title: "Order cancelled",
             intro: `Order ${d.orderReference} from ${d.counterpartName} was cancelled because it was not confirmed in time.`,
+          };
+    case "shipped":
+      return {
+        subject: `Your order ${d.orderReference} is on its way`,
+        title: "Your order is on its way",
+        intro: `${d.counterpartName} has shipped order ${d.orderReference}. Please have ${d.total} ready in cash when it arrives.`,
+      };
+    case "delivered":
+      return {
+        subject: `Order ${d.orderReference} delivered: please confirm`,
+        title: "Did you receive your order?",
+        intro: `${d.counterpartName} marked order ${d.orderReference} as delivered and the cash received. Please confirm you received the parts, or report a problem. If you do nothing, the order completes by itself in a few days.`,
+      };
+    case "refused":
+      return {
+        subject: `Order ${d.orderReference} was marked as refused`,
+        title: "Order marked as refused",
+        intro: `${d.counterpartName} says the parts for order ${d.orderReference} were refused at delivery. If that is not right, report it to Muhrak from the order page.`,
+      };
+    case "completed":
+      return {
+        subject: `Order ${d.orderReference} is complete`,
+        title: "Order complete",
+        intro: `Order ${d.orderReference} from ${d.counterpartName} is complete. Thank you for selling on Muhrak.`,
+      };
+    case "problem":
+      return d.side === "admin"
+        ? {
+            subject: `Problem reported on order ${d.orderReference}`,
+            title: "A buyer reported a problem",
+            intro: `A problem was reported on order ${d.orderReference} between ${d.counterpartName}. The order will not complete by itself until it is resolved.`,
+          }
+        : {
+            subject: `${d.counterpartName} reported a problem with order ${d.orderReference}`,
+            title: "The buyer reported a problem",
+            intro: `${d.counterpartName} reported a problem with order ${d.orderReference}. Muhrak will follow up; you can also reply to the buyer in chat.`,
           };
   }
 }

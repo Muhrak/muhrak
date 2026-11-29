@@ -11,6 +11,7 @@ export {
   changeAdminEmail,
   confirmAdminTwoFactorSetup,
   confirmPassword,
+  getAdminContacts,
   getCurrentUser,
   getUsersByIds,
   startAdminTwoFactorSetup,

@@ -93,6 +93,49 @@ export async function confirm(tx: Tx, input: { id: string; at: Date }): Promise<
   return rows[0];
 }
 
+/** Fields a fulfilment step may set (Day 14). */
+export type StepFields = Partial<
+  Pick<OrderRow, "packedAt" | "shippedAt" | "courier" | "trackingNumber" | "deliveredAt" | "completeAfter" | "completedAt" | "refusedAt" | "refuseReason">
+>;
+
+/** One fulfilment step: `from` -> `to`, setting its fields. Conditional on the status the caller checked (row locked). */
+export async function advance(tx: Tx, input: { id: string; from: OrderStatus; to: OrderStatus; fields: StepFields; at: Date }): Promise<OrderRow | undefined> {
+  const rows = await tx
+    .update(orders)
+    .set({ ...input.fields, status: input.to, updatedAt: input.at })
+    .where(and(eq(orders.id, input.id), eq(orders.status, input.from)))
+    .returning();
+  return rows[0];
+}
+
+/** The buyer reports a problem: noted once, and auto-complete stops. The status does not change. */
+export async function markProblem(tx: Tx, input: { id: string; note: string; at: Date }): Promise<OrderRow | undefined> {
+  const rows = await tx
+    .update(orders)
+    .set({ problemReportedAt: input.at, problemNote: input.note, completeAfter: null, updatedAt: input.at })
+    .where(and(eq(orders.id, input.id), sql`${orders.problemReportedAt} is null`))
+    .returning();
+  return rows[0];
+}
+
+/** Delivered orders past their auto-complete time with no problem -> completed, a batch at a time (SKIP LOCKED). */
+export async function completeDue(tx: Tx, input: { now: Date; limit: number }): Promise<OrderRow[]> {
+  const result = await tx.execute(sql`
+    update ${orders} set status = 'completed', completed_at = ${input.now}, complete_after = null, updated_at = ${input.now}
+    where id in (
+      select id from ${orders}
+      where complete_after is not null and complete_after <= ${input.now} and status = 'delivered' and problem_reported_at is null
+      order by complete_after
+      limit ${input.limit}
+      for update skip locked
+    )
+    returning id
+  `);
+  const ids = (result.rows as { id: string }[]).map((row) => row.id);
+  if (ids.length === 0) return [];
+  return tx.select().from(orders).where(inArray(orders.id, ids));
+}
+
 /** Any allowed status -> cancelled, recording who and why. Conditional on the status the caller checked. */
 export async function cancel(tx: Tx, input: { id: string; from: OrderStatus; by: "buyer" | "seller" | "system"; reason: string; at: Date }): Promise<OrderRow | undefined> {
   const rows = await tx

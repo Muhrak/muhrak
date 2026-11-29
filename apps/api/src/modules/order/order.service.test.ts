@@ -24,11 +24,14 @@ vi.mock("./order.repository", () => ({
   cancel: vi.fn(),
   cancelDue: vi.fn(),
   cancelUnanswered: vi.fn(),
+  advance: vi.fn(),
+  markProblem: vi.fn(),
+  completeDue: vi.fn(),
   listFor: vi.fn(),
   latestForBuyer: vi.fn(),
   findMany: vi.fn(),
 }));
-vi.mock("../auth", () => ({ getUsersByIds: vi.fn() }));
+vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), getAdminContacts: vi.fn(async () => [{ email: "admin@example.test", fullName: "Muhrak Admin" }]) }));
 vi.mock("../quotation", () => ({
   getQuoteForOrder: vi.fn(),
   getQuoteReferences: vi.fn(async () => new Map([["55555555-5555-4555-8555-555555555555", "QT-1001"]])),
@@ -128,6 +131,17 @@ function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     paidAt: null,
     sellerRespondBy: null,
     confirmedAt: null,
+    packedAt: null,
+    shippedAt: null,
+    courier: null,
+    trackingNumber: null,
+    deliveredAt: null,
+    completeAfter: null,
+    completedAt: null,
+    refusedAt: null,
+    refuseReason: null,
+    problemReportedAt: null,
+    problemNote: null,
     cancelledAt: null,
     cancelledBy: null,
     cancelReason: null,
@@ -578,5 +592,149 @@ describe("order emails (queued in the same transaction as the change)", () => {
       ["buyer", "lapsed", "b@example.test"],
       ["seller", "lapsed", "s@example.test"],
     ]);
+  });
+});
+
+// ---------------------------------------------------------------- fulfilment (Day 14)
+
+describe("fulfilment: seller steps", () => {
+  const confirmed = () => cashRow({ status: "confirmed", confirmedAt: now, sellerRespondBy: null });
+  beforeEach(() => {
+    vi.mocked(repo.advance).mockImplementation(async (_tx, input) => cashRow({ status: input.to, confirmedAt: now, sellerRespondBy: null, ...input.fields }));
+  });
+  const sent = () => vi.mocked(sendOrderUpdateEmail).mock.calls.map(([data]) => ({ kind: data.kind, side: data.side, reason: data.reason }));
+
+  it("pack: confirmed -> packed, event, no email", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(confirmed());
+    const order = await service.packOrder(SELLER, ORDER, now);
+    expect(order.status).toBe("packed");
+    expect(repo.advance).toHaveBeenCalledWith(TX, { id: ORDER, from: "confirmed", to: "packed", fields: { packedAt: now }, at: now });
+    expect(repo.insertEvent).toHaveBeenCalledWith(TX, expect.objectContaining({ from: "confirmed", to: "packed", actor: "seller" }));
+    expect(sendOrderUpdateEmail).not.toHaveBeenCalled();
+  });
+
+  it("ship (straight after confirming is fine): courier and tracking saved, buyer emailed with them", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(confirmed());
+    const order = await service.shipOrder(SELLER, ORDER, { courier: "Aramex", trackingNumber: "AX123" }, now);
+    expect(order).toMatchObject({ status: "shipped", courier: "Aramex", trackingNumber: "AX123" });
+    expect(sent()).toEqual([{ kind: "shipped", side: "buyer", reason: "Aramex, tracking AX123" }]);
+  });
+
+  it("deliver: shipped -> delivered with cash received; completes by itself 3 days later; buyer emailed", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "shipped", shippedAt: now }));
+    const order = await service.deliverOrder(SELLER, ORDER, now);
+    expect(order.status).toBe("delivered");
+    expect(order.completeAfter).toBe(new Date(now.getTime() + 3 * 86_400_000).toISOString());
+    expect(sent()).toEqual([{ kind: "delivered", side: "buyer", reason: null }]);
+  });
+
+  it("refused at the door: shipped -> refused with the seller's note, buyer emailed", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "shipped", shippedAt: now }));
+    const order = await service.refuseOrder(SELLER, ORDER, "Buyer not at the address", now);
+    expect(order).toMatchObject({ status: "refused", refuseReason: "Buyer not at the address" });
+    expect(sent()).toEqual([{ kind: "refused", side: "buyer", reason: "Buyer not at the address" }]);
+  });
+
+  it.each([
+    ["deliver before shipping", () => service.deliverOrder(SELLER, ORDER, now), "confirmed"],
+    ["pack a placed order (not confirmed)", () => service.packOrder(SELLER, ORDER, now), "placed"],
+    ["ship a cancelled order", () => service.shipOrder(SELLER, ORDER, { courier: null, trackingNumber: null }, now), "cancelled"],
+    ["refuse a delivered order", () => service.refuseOrder(SELLER, ORDER, "x x x", now), "delivered"],
+  ] as const)("refused: %s", async (_label, call, status) => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status, confirmedAt: status === "placed" ? null : now }));
+    await expect(call()).rejects.toMatchObject({ status: 409 });
+    expect(repo.advance).not.toHaveBeenCalled();
+    expect(sendOrderUpdateEmail).not.toHaveBeenCalled();
+  });
+
+  it("another seller, or a buyer, cannot make a step: not found", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(confirmed());
+    await expect(service.shipOrder(OTHER_SELLER, ORDER, { courier: null, trackingNumber: null }, now)).rejects.toMatchObject({ status: 404 });
+    await expect(service.packOrder(BUYER, ORDER, now)).rejects.toMatchObject({ status: 404 });
+    expect(repo.advance).not.toHaveBeenCalled();
+  });
+
+  it("a repeated click on a step already done: same answer, no second event or email", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "shipped", shippedAt: now }));
+    expect((await service.shipOrder(SELLER, ORDER, { courier: null, trackingNumber: null }, now)).status).toBe("shipped");
+    expect(repo.insertEvent).not.toHaveBeenCalled();
+    expect(sendOrderUpdateEmail).not.toHaveBeenCalled();
+  });
+
+  it("an online order cannot be marked 'delivered and cash received'", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(orderRow({ status: "shipped", paidAt: now }));
+    await expect(service.deliverOrder(SELLER, ORDER, now)).rejects.toThrow();
+    expect(repo.advance).not.toHaveBeenCalled();
+  });
+
+  it("the buyer cannot cancel once shipped", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "shipped" }));
+    await expect(service.cancelOrder(BUYER, ORDER, now)).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe("fulfilment: buyer receives or reports a problem", () => {
+  beforeEach(() => {
+    vi.mocked(repo.advance).mockImplementation(async (_tx, input) => cashRow({ status: input.to, ...input.fields }));
+  });
+
+  it("confirm receipt: delivered -> completed, the seller emailed", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "delivered", deliveredAt: now, completeAfter: now }));
+    const order = await service.receiveOrder(BUYER, ORDER, now);
+    expect(order.status).toBe("completed");
+    expect(repo.advance).toHaveBeenCalledWith(TX, expect.objectContaining({ from: "delivered", to: "completed", fields: { completedAt: now, completeAfter: null } }));
+    expect(vi.mocked(sendOrderUpdateEmail).mock.calls[0]![0]).toMatchObject({ kind: "completed", side: "seller" });
+  });
+
+  it("confirm receipt before delivery is refused; another buyer gets not found", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "shipped" }));
+    await expect(service.receiveOrder(BUYER, ORDER, now)).rejects.toMatchObject({ status: 409 });
+    await expect(service.receiveOrder(OTHER_BUYER, ORDER, now)).rejects.toMatchObject({ status: 404 });
+    expect(repo.advance).not.toHaveBeenCalled();
+  });
+
+  it("report a problem once shipped or delivered: noted, auto-complete stopped, seller AND admins emailed", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "delivered", deliveredAt: now, completeAfter: now }));
+    vi.mocked(repo.markProblem).mockResolvedValue(cashRow({ status: "delivered", problemReportedAt: now, problemNote: "Wrong part delivered", completeAfter: null }));
+    const order = await service.reportProblem(BUYER, ORDER, "Wrong part delivered", now);
+    expect(order).toMatchObject({ problemNote: "Wrong part delivered", completeAfter: null });
+    const mails = vi.mocked(sendOrderUpdateEmail).mock.calls.map(([data, tx]) => ({ to: data.to, side: data.side, kind: data.kind, reason: data.reason, tx }));
+    expect(mails).toEqual([
+      { to: "s@example.test", side: "seller", kind: "problem", reason: "Wrong part delivered", tx: TX },
+      { to: "admin@example.test", side: "admin", kind: "problem", reason: "Wrong part delivered", tx: TX },
+    ]);
+  });
+
+  it("a problem can be reported only once (second time: same answer, nothing sent)", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "delivered", problemReportedAt: now, problemNote: "x" }));
+    await service.reportProblem(BUYER, ORDER, "Another complaint here", now);
+    expect(repo.markProblem).not.toHaveBeenCalled();
+    expect(sendOrderUpdateEmail).not.toHaveBeenCalled();
+  });
+
+  it.each(["placed", "confirmed", "completed", "cancelled"] as const)("no problem report on a %s order", async (status) => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status }));
+    await expect(service.reportProblem(BUYER, ORDER, "Something is wrong", now)).rejects.toMatchObject({ status: 409 });
+    expect(repo.markProblem).not.toHaveBeenCalled();
+  });
+
+  it("the seller cannot report a problem as the buyer", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "delivered" }));
+    await expect(service.reportProblem(SELLER, ORDER, "Something is wrong", now)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("the auto-complete sweep completes due orders and emails each seller", async () => {
+    vi.mocked(repo.completeDue).mockResolvedValueOnce([cashRow({ status: "completed", completedAt: now })]);
+    expect(await service.completeDueOrders(now)).toBe(1);
+    expect(repo.insertEvent).toHaveBeenCalledWith(TX, expect.objectContaining({ from: "delivered", to: "completed", actor: "system" }));
+    expect(vi.mocked(sendOrderUpdateEmail).mock.calls[0]![0]).toMatchObject({ kind: "completed", side: "seller" });
+  });
+
+  it("input limits: problem note 10-1000 plain characters; ship fields optional", async () => {
+    const { orderProblemSchema, orderShipSchema } = await import("../../schemas");
+    expect(orderProblemSchema.safeParse({ note: "too short" }).success).toBe(false);
+    expect(orderProblemSchema.safeParse({ note: "x".repeat(1001) }).success).toBe(false);
+    expect(orderShipSchema.parse({})).toEqual({ courier: null, trackingNumber: null });
+    expect(orderShipSchema.parse({ courier: " Aramex ", trackingNumber: "" })).toEqual({ courier: "Aramex", trackingNumber: null });
   });
 });
