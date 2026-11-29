@@ -8,9 +8,9 @@ import { initials } from "./parts";
 
 /**
  * Building blocks of the buyer-side Sellers pages in the Muhrak AI style
- * (developer request, 18 Nov 2026): white page, the soft blue glow, Manrope
- * text, a serif heading (Gloock), grey chips, white rounded cards and the
- * AI page's search pill. Buyer blues only.
+ * (developer requests, 18 and 29 Nov 2026): white page, the soft blue glow,
+ * the site font (Geist) at the AI page's sizes, grey chips, white rounded
+ * cards and the AI page's search box. Buyer blues only.
  */
 
 export const softFocus = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -44,13 +44,13 @@ export function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-[15px] leading-none whitespace-nowrap transition-colors",
+        "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-base leading-none font-medium whitespace-nowrap transition-colors",
         active ? "bg-ink text-white" : "bg-black/[0.055] text-ink-secondary hover:bg-black/[0.09]",
         softFocus,
       )}
     >
       {children}
-      {count !== undefined ? <span className={cn("text-[12px]", active ? "text-white/70" : "text-ink-tertiary")}>{count.toLocaleString("en-US")}</span> : null}
+      {count !== undefined ? <span className={cn("text-[13px] font-normal", active ? "text-white/70" : "text-ink-tertiary")}>{count.toLocaleString("en-US")}</span> : null}
     </button>
   );
 }
@@ -77,11 +77,16 @@ export function SearchPill({
     onSearch(draft.trim());
   }
   return (
+    // The Muhrak AI search box exactly (29 Nov 2026): 660 x 64, the icon where the AI page has "+",
+    // 16 px text, the black send button once something is typed.
     <form
       role="search"
       onSubmit={submit}
-      className="flex h-16 w-full items-center rounded-full bg-white pr-2 pl-6 shadow-[0_10px_30px_-12px_rgba(10,11,18,0.18),inset_0_0_0_1px_rgba(10,11,18,0.06)] focus-within:ring-3 focus-within:ring-ring/40 sm:h-[68px] sm:pl-7"
+      className="mx-auto flex h-16 w-full max-w-[660px] items-center gap-1 rounded-full bg-white px-3 shadow-[0_10px_30px_-12px_rgba(10,11,18,0.18),inset_0_0_0_1px_rgba(10,11,18,0.06)] focus-within:ring-3 focus-within:ring-ring/40"
     >
+      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center text-ink-secondary">
+        <Search className="size-5" strokeWidth={1.75} />
+      </span>
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
@@ -92,17 +97,13 @@ export function SearchPill({
         maxLength={maxLength}
         onChange={(event) => setDraft(event.target.value)}
         placeholder={placeholder}
-        className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-[#8b8d96] sm:text-[17px]"
+        className="h-full min-w-0 flex-1 bg-transparent px-2 text-base text-ink outline-none placeholder:text-[#8b8d96]"
       />
       {draft.trim() ? (
-        <button type="submit" aria-label="Search" className={cn("flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-white hover:opacity-90 sm:size-12", softFocus)}>
-          <ArrowUp aria-hidden className="size-5" />
+        <button type="submit" aria-label="Search" className={cn("flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-white hover:opacity-90", softFocus)}>
+          <ArrowUp aria-hidden className="size-[18px]" />
         </button>
-      ) : (
-        <button type="submit" aria-label="Search" className={cn("mr-2 flex size-9 shrink-0 items-center justify-center rounded-full text-ink-placeholder hover:text-ink", softFocus)}>
-          <Search aria-hidden className="size-5" />
-        </button>
-      )}
+      ) : null}
     </form>
   );
 }

@@ -42,9 +42,9 @@ export function SellerProfile({ id }: { id: string }) {
     return (
       <Shell>
         <div className="flex flex-col items-center gap-4 px-4 py-32 text-center font-ai">
-          <p className="font-ai-serif text-[28px] text-[#8b8d96]">{missing ? "Seller not found" : "Something went wrong"}</p>
-          <p className="text-[15px] text-ink-tertiary">{missing ? "This seller is not on Muhrak, or is not verified yet." : "Could not load this seller. Please try again."}</p>
-          <Link href="/sellers" className={cn("rounded-full bg-black/[0.055] px-4 py-2.5 text-[15px] text-ink-secondary hover:bg-black/[0.09]", softFocus)}>
+          <p className="font-ai-serif text-[24px] leading-[1.2] text-[#8b8d96]">{missing ? "Seller not found" : "Something went wrong"}</p>
+          <p className="text-base text-ink-tertiary">{missing ? "This seller is not on Muhrak, or is not verified yet." : "Could not load this seller. Please try again."}</p>
+          <Link href="/sellers" className={cn("rounded-full bg-black/[0.055] px-4 py-2.5 text-base text-ink-secondary hover:bg-black/[0.09]", softFocus)}>
             See all sellers
           </Link>
         </div>
@@ -118,16 +118,16 @@ function Profile({ seller }: { seller: PublicSeller }) {
             <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
               <LogoTile name={seller.companyName} logoUrl={seller.logoUrl} className="size-[104px] rounded-[26px] shadow-sm sm:size-[120px]" initialsClass="text-[40px]" />
               <div className="flex min-w-0 flex-col gap-2">
-                <h1 className="font-ai-serif text-[34px] leading-[1.08] tracking-[-0.01em] break-words text-ink sm:text-[46px]">
+                <h1 className="font-ai-serif text-[30px] leading-[1.2] tracking-[-0.01em] break-words text-ink sm:text-[36px]">
                   {seller.companyName}
                   {/* Inline, so it stays next to the last word when the name wraps. */}
                   <VerifiedMark className="ml-2 inline size-6 align-[-0.08em] sm:size-7" />
                 </h1>
-                <p className="text-[15px] text-ink-tertiary">
+                <p className="text-base text-ink-tertiary">
                   {place}
                   {seller.verifiedSince ? <span> · Verified by Muhrak</span> : null}
                 </p>
-                {seller.about ? <p className="mt-1 line-clamp-3 max-w-[680px] text-[15px] leading-relaxed text-ink-secondary">{seller.about}</p> : null}
+                {seller.about ? <p className="mt-1 line-clamp-3 max-w-[680px] text-base leading-relaxed text-ink-secondary">{seller.about}</p> : null}
               </div>
             </div>
             <dl className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -244,7 +244,7 @@ function Products({
           <Pagination page={data.page} pageSize={data.pageSize} total={data.total} noun="products" onPage={onPage} />
         </>
       ) : (
-        <p className="py-16 text-center text-[15px] text-ink-tertiary">This seller has no live products here yet.</p>
+        <p className="py-16 text-center text-base text-ink-tertiary">This seller has no live products here yet.</p>
       )}
       {target ? <QuoteRequestDialog key={target.productId} result={target} onClose={onCloseQuote} /> : null}
     </div>
@@ -266,7 +266,7 @@ function ProductCardView({ product, onRequest }: { product: PublicProductCard; o
       </div>
       <div className="flex flex-1 flex-col gap-1.5 px-2 pt-4 pb-2">
         <h3 className="line-clamp-2 text-base leading-snug font-medium text-ink">{product.name}</h3>
-        <p className="text-[15px] text-ink">
+        <p className="text-base text-ink">
           {product.price ? `${formatMoney(product.price)}${unit}` : "Price on request"}
           <span className="text-[13px] text-ink-tertiary"> · {availability(product)}</span>
         </p>
@@ -278,7 +278,7 @@ function ProductCardView({ product, onRequest }: { product: PublicProductCard; o
         <button
           type="button"
           onClick={onRequest}
-          className={cn("mt-4 h-11 w-full rounded-full bg-ink text-[15px] font-medium text-white hover:opacity-90", softFocus)}
+          className={cn("mt-4 h-11 w-full rounded-full bg-ink text-base font-medium text-white hover:opacity-90", softFocus)}
         >
           Request quote
         </button>
@@ -292,8 +292,8 @@ function Overview({ seller, onCategory }: { seller: PublicSeller; onCategory: (i
     <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
       <div className={cn("flex flex-col gap-8 p-6 sm:p-8", softCard)}>
         <div className="flex flex-col gap-3">
-          <h2 className="font-ai-serif text-[28px] leading-tight text-ink">About {seller.companyName}</h2>
-          <p className="max-w-[680px] text-[15px] leading-relaxed whitespace-pre-line text-ink-secondary">{seller.about || "This seller has not written an introduction yet."}</p>
+          <h2 className="font-ai-serif text-[24px] leading-tight text-ink">About {seller.companyName}</h2>
+          <p className="max-w-[680px] text-base leading-relaxed whitespace-pre-line text-ink-secondary">{seller.about || "This seller has not written an introduction yet."}</p>
         </div>
         {seller.brands.length > 0 ? (
           <div className="flex flex-col gap-3">

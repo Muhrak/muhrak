@@ -13,10 +13,10 @@ import { Chip, LogoTile, SearchPill, softCard, softFocus, SoftHero, VerifiedMark
 
 /**
  * /sellers: the directory of verified sellers, in the Muhrak AI style
- * (developer request, 18 Nov 2026; replaces the Figma "Buyer – Manufacturers
- * v2" layout): the landing nav exactly, a serif heading with the AI page's
- * search pill on the soft glow, category chips, and seller cards that lead
- * with the company logo (not a product photo). Only verified sellers.
+ * (developer requests, 18 and 29 Nov 2026): the site nav, the AI page's
+ * heading (36 px, grey) and search box on the soft glow, category chips in
+ * the AI quick actions' type, and seller cards that lead with the company
+ * logo (not a product photo). Only verified sellers.
  * Search, category, sort and page live in the URL, so Back and shared links work.
  */
 export function SellersDirectory() {
@@ -44,13 +44,10 @@ export function SellersDirectory() {
     <main className="flex flex-1 flex-col bg-white text-ink">
       <SoftHero>
         <SiteNav side="buyer" current="Sellers" />
-        <div className="mx-auto flex w-full max-w-[760px] flex-col items-center px-4 pt-10 pb-16 text-center font-ai lg:pt-16 lg:pb-24">
-          <p className="text-[13px] font-medium tracking-[0.08em] text-ink-tertiary">VERIFIED SELLERS · GCC</p>
-          <h1 className="mt-4 font-ai-serif text-[44px] leading-[1.05] tracking-[-0.02em] text-[#8b8d96] sm:text-[64px]">Find a trusted seller</h1>
-          <p className="mt-4 max-w-[520px] text-base leading-normal text-ink-tertiary sm:text-[17px]">
-            Every seller here is checked by Muhrak before they can sell. Search by name, brand or part number.
-          </p>
-          <div className="mt-8 w-full max-w-[640px]">
+        <div className="mx-auto flex w-full max-w-[760px] flex-col items-center px-4 pt-14 pb-16 text-center font-ai lg:pt-24 lg:pb-24">
+          {/* The Muhrak AI heading: 36 px (30 px on phones), grey, then the same search box 44 px below. */}
+          <h1 className="font-ai-serif text-[30px] leading-[1.2] tracking-[-0.01em] text-[#8b8d96] sm:text-[36px]">Find a trusted seller</h1>
+          <div className="mt-8 w-full sm:mt-11">
             <SearchPill
               key={q}
               id="seller-search"
@@ -81,7 +78,7 @@ export function SellersDirectory() {
             onClick={() => go({ sort: sort === "name" ? "newest" : "name" })}
             aria-label={sort === "name" ? "Sorted A to Z. Show newest first" : "Newest first. Sort A to Z"}
             className={cn(
-              "inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-black/[0.055] px-4 text-[15px] leading-none text-ink-secondary hover:bg-black/[0.09]",
+              "inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-black/[0.055] px-4 text-base leading-none font-medium text-ink-secondary hover:bg-black/[0.09]",
               softFocus,
             )}
           >
@@ -90,7 +87,7 @@ export function SellersDirectory() {
           </button>
         </div>
         {q ? (
-          <p className="mt-5 text-[15px] text-ink-tertiary">
+          <p className="mt-5 text-base text-ink-tertiary">
             Results for “<span className="text-ink">{q}</span>”.{" "}
             <button type="button" onClick={() => go({ q: "" })} className={cn("rounded-sm text-ink underline underline-offset-2", softFocus)}>
               Clear
@@ -120,8 +117,8 @@ export function SellersDirectory() {
             </>
           ) : (
             <div className="flex flex-col items-center gap-4 py-20 text-center">
-              <p className="font-ai-serif text-[28px] text-[#8b8d96]">{q ? "No seller matches that" : "No sellers here yet"}</p>
-              <p className="text-[15px] text-ink-tertiary">{q ? `Nothing found for “${q}”. Try a brand or a part number.` : "Verified sellers will appear here."}</p>
+              <p className="font-ai-serif text-[24px] leading-[1.2] text-[#8b8d96]">{q ? "No seller matches that" : "No sellers here yet"}</p>
+              <p className="text-base text-ink-tertiary">{q ? `Nothing found for “${q}”. Try a brand or a part number.` : "Verified sellers will appear here."}</p>
               {q || category ? (
                 <Chip onClick={() => router.push("/sellers")}>Show all sellers</Chip>
               ) : null}
