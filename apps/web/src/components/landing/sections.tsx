@@ -53,13 +53,28 @@ export const solidPill = cn(
 
 /** `current`: the nav label of the page being shown (bold, as in Figma). */
 /** `search` (desktop only) sits left of the account button; only the Sellers page passes one. */
-export function SiteNav({ side, current, search }: { side: LandingSide; current?: string; search?: ReactNode }) {
+/** `brand` replaces the logo (the Muhrak AI page keeps its own logo side); `className` adds to the header (e.g. sticky). */
+export function SiteNav({
+  side,
+  current,
+  search,
+  brand,
+  className,
+}: {
+  side: LandingSide;
+  current?: string;
+  search?: ReactNode;
+  brand?: ReactNode;
+  className?: string;
+}) {
   const links = side === "seller" ? SELLER_NAV_LINKS : NAV_LINKS;
   return (
-    <header className="relative z-20 flex items-center px-4 py-5 sm:px-12">
-      <Link href={side === "seller" ? "/sell" : "/"} aria-label="Muhrak home" className={cn("flex rounded-sm", focus)}>
-        <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={156.357} height={29.8588} priority />
-      </Link>
+    <header className={cn("relative z-20 flex items-center px-4 py-5 sm:px-12", className)}>
+      {brand ?? (
+        <Link href={side === "seller" ? "/sell" : "/"} aria-label="Muhrak home" className={cn("flex rounded-sm", focus)}>
+          <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={156.357} height={29.8588} priority />
+        </Link>
+      )}
       <div className="flex-1" />
       {/* Links centred on the page, not between logo and account button (their widths differ, which pushed
           the links ~70 px right; developer report, 18 Nov 2026). With a search box (Sellers page) they stay in the flow. */}

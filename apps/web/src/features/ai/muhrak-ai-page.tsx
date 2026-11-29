@@ -1,16 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowUp, Camera, ChevronLeft, ChevronRight, ClipboardList, House, ImageIcon, Loader2, Pencil, Plus, RotateCcw, Store, X } from "lucide-react";
+import { ArrowUp, Camera, ChevronLeft, ChevronRight, ImageIcon, Loader2, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, use, useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
+import { use, useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { browser } from "react-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AI_MAX_PHOTOS, PART_MATCH_LABELS, type AiConfidence, type AiSuggestion, type PartSearchResponse, type PartSearchResult } from "@/schemas";
-import { NavActions, SignedOutActions } from "@/components/landing/nav-actions";
+import { SiteNav } from "@/components/landing/sections";
 import { LOGIN_PATH } from "@/features/auth/paths";
 import { useSession } from "@/features/auth/session";
 import { useCategories } from "@/features/catalog/api";
@@ -581,42 +581,28 @@ export function MuhrakAiPage() {
 }
 
 /**
- * The page's own slim bar (no site nav or footer: Muhrak AI is a standalone
- * screen). Logo back to the home page; the other buyer pages as icons with
- * labels on desktop; account button (and the full menu on phones).
+ * The site's own navbar (same links, style and account button as every
+ * public page; developer request, 29 Nov 2026), with the Muhrak AI logo
+ * side kept: the Muhrak logo, a divider and "Muhrak AI" in the Muhrak blue
+ * (developer, 22 Nov 2026: our own style, no borrowed AI logos). Sticky, on
+ * a light blur, so it stays while the results scroll.
  */
-const AI_NAV = [
-  { href: "/", label: "Home", icon: House },
-  { href: "/sellers", label: "Sellers", icon: Store },
-  { href: "/buyer/requests", label: "My requests", icon: ClipboardList },
-] as const;
-
 function AiHeader() {
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 bg-white/75 px-4 backdrop-blur-md sm:h-[72px] sm:px-8">
-      {/* Muhrak logo + "Muhrak AI" in the Muhrak blue (developer, 22 Nov 2026: our own style, no borrowed AI logos). */}
-      <Link href="/" aria-label="Muhrak home" className="flex shrink-0 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={128} height={24.44} priority />
-      </Link>
-      <span aria-hidden className="h-5 w-px bg-black/12" />
-      <span className="text-[15px] font-semibold whitespace-nowrap text-sky-blue">Muhrak AI</span>
-      <div className="flex-1" />
-      <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-        {AI_NAV.map(({ href, label, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className="flex h-10 items-center gap-2 rounded-full px-3.5 text-sm text-ink-secondary transition-colors outline-none hover:bg-black/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <Icon aria-hidden className="size-[18px]" />
-            {label}
+    <SiteNav
+      side="buyer"
+      current="Muhrak AI"
+      className="sticky top-0 bg-white/75 py-4 font-sans backdrop-blur-md sm:py-5"
+      brand={
+        <div className="flex shrink-0 items-center gap-3">
+          <Link href="/" aria-label="Muhrak home" className="flex shrink-0 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={128} height={24.44} priority />
           </Link>
-        ))}
-      </nav>
-      <Suspense fallback={<SignedOutActions side="buyer" />}>
-        <NavActions side="buyer" />
-      </Suspense>
-    </header>
+          <span aria-hidden className="h-5 w-px bg-black/12" />
+          <span className="font-ai text-[15px] font-semibold whitespace-nowrap text-sky-blue">Muhrak AI</span>
+        </div>
+      }
+    />
   );
 }
 
