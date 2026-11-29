@@ -431,69 +431,17 @@ export function MuhrakAiPage() {
       </div>
     );
   } else {
-    body = (
-      <div>
-        <h1 className="font-ai-serif text-[38px] leading-[1.08] tracking-[-0.02em] text-[#8b8d96] sm:text-[56px]">Which part do you need?</h1>
-        <p className="mt-3 max-w-[520px] text-base leading-normal text-ink-tertiary sm:text-[17px]">
-          Upload up to {AI_MAX_PHOTOS} photos of the part (another angle or its label helps), or type its number. Muhrak AI finds verified
-          sellers who can supply it.
-        </p>
-        <div className="mt-7 flex flex-wrap gap-2.5">
-          {photoOff ? (
-            <p className="w-full text-[15px] leading-normal text-ink-tertiary">Photo search is not available right now. Type the part number or name below.</p>
-          ) : (
-            <>
-              <button type="button" onClick={() => choosePhoto(true)} className={cn(chip, "hidden pointer-coarse:inline-flex")}>
-                Take a photo
-              </button>
-              <button type="button" onClick={() => choosePhoto(false)} className={chip}>
-                Upload photos
-              </button>
-            </>
-          )}
-          <button type="button" onClick={() => textRef.current?.focus()} className={chip}>
-            Type a part number
-          </button>
-          <Link href="/sellers" className={chip}>
-            Browse sellers
-          </Link>
-        </div>
-      </div>
-    );
+    // Start screen: built below, with the search box in the middle (see `startScreen`).
+    body = null;
   }
 
   const busy = Boolean(localStage);
   const trayFull = picked.length >= AI_MAX_PHOTOS;
   const idle = !id && q.length < 2 && !local;
 
-  return (
-    <div
-      onDragOver={(event) => {
-        event.preventDefault();
-        if (!busy && !photoOff) setDragging(true);
-      }}
-      onDragLeave={(event) => {
-        if (event.currentTarget === event.target) setDragging(false);
-      }}
-      onDrop={onDrop}
-      className="relative isolate flex min-h-svh flex-col bg-white font-ai text-ink"
-    >
-      <Glow />
-      <AiHeader />
-
-      <main className="mx-auto flex w-full max-w-[840px] flex-1 flex-col px-4 sm:px-8">
-        {idle ? null : <h1 className="sr-only">Muhrak AI</h1>}
-        <div className={cn("flex flex-1 flex-col pb-6", idle ? "justify-center pt-10" : "pt-8 sm:pt-14")} aria-live="polite">
-          {body}
-          {error ? (
-            <p role="alert" className="mt-4 text-sm leading-normal text-destructive">
-              {error}
-            </p>
-          ) : null}
-        </div>
-
-        {/* The composer stays at the bottom of the screen: type a part number / name, or the round button for a photo. */}
-        <div className="sticky bottom-0 z-10 pt-3 pb-5 sm:pb-8">
+  /** Type a part number / name, or the round button for photos (with the photo tray above it). */
+  const composer = (
+    <>
           {picked.length > 0 ? (
             <PhotoTray
               picked={picked}
@@ -551,7 +499,73 @@ export function MuhrakAiPage() {
               </button>
             </p>
           ) : null}
+    </>
+  );
+
+  /**
+   * Start screen (developer request, 29 Nov 2026): the question centred, the
+   * search box right under it in the middle of the screen, the quick
+   * actions under the box.
+   */
+  const startScreen = (
+    <div className="flex w-full flex-col items-center">
+      <h1 className="text-center font-ai-serif text-[38px] leading-[1.08] tracking-[-0.02em] text-[#8b8d96] sm:text-[56px]">Which part do you need?</h1>
+      <p className="mt-3 max-w-[560px] text-center text-base leading-normal text-ink-tertiary sm:text-[17px]">
+        Upload up to {AI_MAX_PHOTOS} photos of the part (another angle or its label helps), or type its number. Muhrak AI finds verified sellers who
+        can supply it.
+      </p>
+      <div className="mt-8 w-full sm:mt-10">{composer}</div>
+      <div className="mt-6 flex w-full flex-wrap justify-center gap-2.5">
+        {photoOff ? (
+          <p className="w-full text-center text-[15px] leading-normal text-ink-tertiary">Photo search is not available right now. Type the part number or name above.</p>
+        ) : (
+          <>
+            <button type="button" onClick={() => choosePhoto(true)} className={cn(chip, "hidden pointer-coarse:inline-flex")}>
+              Take a photo
+            </button>
+            <button type="button" onClick={() => choosePhoto(false)} className={chip}>
+              Upload photos
+            </button>
+          </>
+        )}
+        <button type="button" onClick={() => textRef.current?.focus()} className={chip}>
+          Type a part number
+        </button>
+        <Link href="/sellers" className={chip}>
+          Browse sellers
+        </Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <div
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (!busy && !photoOff) setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) setDragging(false);
+      }}
+      onDrop={onDrop}
+      className="relative isolate flex min-h-svh flex-col bg-white font-ai text-ink"
+    >
+      <Glow />
+      <AiHeader />
+
+      <main className="mx-auto flex w-full max-w-[840px] flex-1 flex-col px-4 sm:px-8">
+        {idle ? null : <h1 className="sr-only">Muhrak AI</h1>}
+        <div className={cn("flex flex-1 flex-col pb-6", idle ? "justify-center pt-6 pb-16 sm:pb-24" : "pt-8 sm:pt-14")} aria-live="polite">
+          {idle ? startScreen : body}
+          {error ? (
+            <p role="alert" className="mt-4 text-sm leading-normal text-destructive">
+              {error}
+            </p>
+          ) : null}
         </div>
+
+        {/* After a search the composer stays at the bottom of the screen; on the start screen it sits in the middle. */}
+        {idle ? null : <div className="sticky bottom-0 z-10 pt-3 pb-5 sm:pb-8">{composer}</div>}
       </main>
 
       {dragging ? <div aria-hidden className="pointer-events-none fixed inset-3 z-30 rounded-[32px] border-2 border-dashed border-sky-azure/70 bg-sky-light/10" /> : null}
