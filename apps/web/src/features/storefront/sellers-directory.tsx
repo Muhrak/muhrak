@@ -115,7 +115,7 @@ export function SellersDirectory() {
                 ))}
               </ul>
               <div className="mt-14">
-                <Pagination page={data.page} pageSize={data.pageSize} total={data.total} noun="sellers" onPage={(next) => go({ page: next })} />
+                <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(next) => go({ page: next })} />
               </div>
             </>
           ) : (

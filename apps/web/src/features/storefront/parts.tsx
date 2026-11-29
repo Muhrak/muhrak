@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ArrowUpDown } from "lucide-react";
+import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { heroUnit, onCanvas } from "@/components/landing/sections";
@@ -98,77 +98,34 @@ export function CardImage({ src, children }: { src: string | null; children?: Re
   );
 }
 
-/** Figma "Pagination": "Showing x–y of n", page pills, "Page p of q" (the progress hairline removed, developer request 29 Nov 2026). */
-export function Pagination({
-  page,
-  pageSize,
-  total,
-  noun,
-  onPage,
-}: {
-  page: number;
-  pageSize: number;
-  total: number;
-  noun: string;
-  onPage: (page: number) => void;
-}) {
+/** Minimal pagination (developer request, 29 Nov 2026): ‹ 1 2 3 … 9 ›, centred, no frame or counts; hidden when there is one page. */
+export function Pagination({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (page: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (total === 0) return null;
-  const from = (page - 1) * pageSize + 1;
-  const to = Math.min(total, page * pageSize);
-  const numbers = pageNumbers(page, pages);
+  if (pages <= 1) return null;
   return (
-    <div className="flex flex-col items-center">
-      <div className="flex w-full flex-col items-center gap-4 sm:flex-row">
-        <p className="flex-1 text-[13px] leading-[normal] text-ink-tertiary">
-          Showing {from.toLocaleString("en-US")}–{to.toLocaleString("en-US")} of {total.toLocaleString("en-US")} {total === 1 ? noun.replace(/s$/, "") : noun}
-        </p>
-        {pages > 1 ? (
-          <nav aria-label="Pages" className="flex items-center gap-1 rounded-full border border-black/9 bg-white/60 p-[5px] backdrop-blur-[10px]">
-            <PageButton label="Previous page" disabled={page === 1} onClick={() => onPage(page - 1)} outline>
-              <ArrowLeft aria-hidden className="size-4" />
-            </PageButton>
-            <span className="w-1.5" />
-            {numbers.map((value, index) =>
-              value === null ? (
-                <span key={`gap-${index}`} className="flex size-[38px] items-center justify-center text-sm text-ink-tertiary">
-                  …
-                </span>
-              ) : (
-                <PageButton key={value} label={`Page ${value}`} current={value === page} onClick={() => onPage(value)}>
-                  {value}
-                </PageButton>
-              ),
-            )}
-            <span className="w-1.5" />
-            <PageButton label="Next page" disabled={page === pages} onClick={() => onPage(page + 1)} outline>
-              <ArrowRight aria-hidden className="size-4" />
-            </PageButton>
-          </nav>
-        ) : null}
-        <p className="flex-1 text-right text-[13px] leading-[normal] text-ink-tertiary">
-          Page {page} of {pages}
-        </p>
-      </div>
-    </div>
+    <nav aria-label="Pages" className="flex items-center justify-center gap-1">
+      <PageButton label="Previous page" disabled={page === 1} onClick={() => onPage(page - 1)}>
+        <ChevronLeft aria-hidden className="size-4" strokeWidth={1.8} />
+      </PageButton>
+      {pageNumbers(page, pages).map((value, index) =>
+        value === null ? (
+          <span key={`gap-${index}`} aria-hidden className="flex size-9 items-center justify-center text-sm text-ink-tertiary">
+            …
+          </span>
+        ) : (
+          <PageButton key={value} label={`Page ${value}`} current={value === page} onClick={() => onPage(value)}>
+            {value}
+          </PageButton>
+        ),
+      )}
+      <PageButton label="Next page" disabled={page === pages} onClick={() => onPage(page + 1)}>
+        <ChevronRight aria-hidden className="size-4" strokeWidth={1.8} />
+      </PageButton>
+    </nav>
   );
 }
 
-function PageButton({
-  children,
-  label,
-  current,
-  disabled,
-  outline,
-  onClick,
-}: {
-  children: ReactNode;
-  label: string;
-  current?: boolean;
-  disabled?: boolean;
-  outline?: boolean;
-  onClick: () => void;
-}) {
+function PageButton({ children, label, current, disabled, onClick }: { children: ReactNode; label: string; current?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -177,9 +134,8 @@ function PageButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex size-[38px] items-center justify-center rounded-full text-sm leading-[normal]",
-        current ? "bg-ink font-medium text-white" : "text-ink-secondary hover:bg-black/5",
-        outline && "border border-black/20 disabled:opacity-35 disabled:hover:bg-transparent",
+        "flex size-9 items-center justify-center rounded-full text-sm tabular-nums transition-colors",
+        current ? "bg-black/[0.06] font-medium text-ink" : "text-ink-tertiary hover:text-ink disabled:opacity-30 disabled:hover:text-ink-tertiary",
         focus,
       )}
     >

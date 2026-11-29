@@ -126,7 +126,7 @@ export function SearchPage() {
               ))}
             </ul>
             <div className="mt-[60px] w-full max-w-[1320px]">
-              <Pagination page={data.page} pageSize={data.pageSize} total={data.total} noun="parts" onPage={(next) => router.push(href({ page: next }))} />
+              <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(next) => router.push(href({ page: next }))} />
             </div>
           </>
         ) : (

@@ -203,7 +203,7 @@ function Products({
               </li>
             ))}
           </ul>
-          <Pagination page={data.page} pageSize={data.pageSize} total={data.total} noun="products" onPage={onPage} />
+          <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={onPage} />
         </>
       ) : (
         <p className="py-16 text-center text-base text-ink-tertiary">This seller has no live products here yet.</p>
