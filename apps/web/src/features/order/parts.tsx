@@ -26,11 +26,11 @@ export function orderStatus(status: OrderStatus, side: PortalSide): { label: str
     case "paid":
       return { label: side === "seller" ? "Paid · to pack" : "Paid", tone: "done" };
     case "packed":
-      return { label: "Packed", tone: "done" };
+      return { label: side === "seller" ? "Packed · to ship" : "Packed", tone: "done" };
     case "shipped":
-      return { label: "Shipped", tone: "done" };
+      return { label: side === "seller" ? "Shipped · to deliver" : "On its way", tone: side === "seller" ? "new" : "done" };
     case "delivered":
-      return { label: "Delivered", tone: "done" };
+      return { label: side === "buyer" ? "Delivered · confirm" : "Delivered", tone: side === "buyer" ? "new" : "done" };
     case "completed":
       return { label: "Completed", tone: "closed" };
     case "cancelled":

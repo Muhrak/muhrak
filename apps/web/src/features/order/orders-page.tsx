@@ -4,7 +4,7 @@ import { ArrowLeft, CheckCircle2, CircleAlert, Clock, Loader2 } from "lucide-rea
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { formatMoney, ORDER_LIMITS, orderDeclineSchema, type Order } from "@/schemas";
+import { formatMoney, ORDER_LIMITS, orderDeclineSchema, orderProblemSchema, orderRefuseSchema, type Order } from "@/schemas";
 import type { PortalSide } from "@/features/auth/paths";
 import { RfqChip } from "@/features/rfq/parts";
 import { focusRing } from "@/features/seller/parts";
@@ -13,7 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { startPayment, useCancelOrder, useConfirmOrder, useDeclineOrder, useOrder, useOrders } from "./api";
+import { startPayment, useBuyerStep, useCancelOrder, useConfirmOrder, useDeclineOrder, useOrder, useOrders, useSellerStep } from "./api";
 import { OrderAmounts, orderDate, orderDateTime, orderStatus } from "./parts";
 
 /**
@@ -150,6 +150,8 @@ function OrderDetail({ side, id, checking, onBack }: { side: PortalSide; id: str
       </header>
 
       {side === "buyer" ? <BuyerState order={order} checking={checking} /> : <SellerState order={order} />}
+
+      {order.paymentMethod === "cash_on_delivery" ? <Timeline order={order} /> : null}
 
       <section aria-label="Amounts" className="flex flex-col gap-3 rounded-[20px] border border-line p-4 sm:p-5">
         <OrderAmounts order={order} />
@@ -323,6 +325,11 @@ function PayBox({ order }: { order: Order }) {
 
 function BuyerCashState({ order }: { order: Order }) {
   const cash = formatMoney(order.total);
+  const problem = order.problemReportedAt ? (
+    <Notice tone="error" title="You reported a problem. Muhrak will follow up.">
+      <p className="text-sm break-words text-text-body">{order.problemNote}</p>
+    </Notice>
+  ) : null;
   switch (order.status) {
     case "placed":
       return (
@@ -339,7 +346,7 @@ function BuyerCashState({ order }: { order: Order }) {
     case "packed":
       return (
         <div className="flex flex-col gap-3">
-          <Notice tone="success" title={`${order.seller.companyName} confirmed your order.`}>
+          <Notice tone="success" title={order.status === "packed" ? `${order.seller.companyName} packed your order.` : `${order.seller.companyName} confirmed your order.`}>
             <p className="text-sm text-text-body">
               Delivery within {days(order.deliveryDays)}. Have {cash} ready in cash for the delivery.
             </p>
@@ -347,6 +354,21 @@ function BuyerCashState({ order }: { order: Order }) {
           <CancelControl order={order} />
         </div>
       );
+    case "shipped":
+      return (
+        <div className="flex flex-col gap-3">
+          {problem ?? (
+            <Notice tone="success" title={`On its way. Pay ${cash} in cash when it arrives.`}>
+              {order.courier || order.trackingNumber ? <p className="text-sm text-text-body">{shippingLine(order)}</p> : null}
+            </Notice>
+          )}
+          {order.problemReportedAt ? null : <ProblemControl order={order} />}
+        </div>
+      );
+    case "delivered":
+      return problem ?? <ReceiveBox order={order} />;
+    case "completed":
+      return <Notice tone="success" title="Order complete. Thank you for ordering on Muhrak." />;
     case "cancelled": {
       const text = cancelledText(order, "buyer");
       return (
@@ -356,12 +378,122 @@ function BuyerCashState({ order }: { order: Order }) {
       );
     }
     case "refused":
-      return <Notice tone="error" title="The order was refused at delivery." />;
-    case "shipped":
-      return <Notice tone="success" title={`On its way. Pay ${cash} in cash when it arrives.`} />;
+      return (
+        <Notice tone="error" title="The seller marked this order as refused at delivery.">
+          <p className="text-sm break-words text-text-body">
+            {order.refuseReason ? `Their note: ${order.refuseReason}. ` : ""}If that is not right, contact Muhrak.
+          </p>
+        </Notice>
+      );
     default:
-      return <Notice tone="success" title="Delivered. Thank you for ordering on Muhrak." />;
+      return null;
   }
+}
+
+const shippingLine = (order: Order) => [order.courier, order.trackingNumber ? `tracking ${order.trackingNumber}` : null].filter(Boolean).join(" · ");
+
+/** Buyer, delivered: confirm receipt (completes the order) or report a problem. */
+function ReceiveBox({ order }: { order: Order }) {
+  const toast = useToast();
+  const step = useBuyerStep();
+  return (
+    <div className="flex flex-col gap-3 rounded-[20px] bg-surface p-4 sm:p-5">
+      <div className="flex flex-col gap-1 leading-[normal]">
+        <p className="text-[15px] font-medium text-text-strong">Did you receive the parts?</p>
+        <p className="text-[13px] text-text-muted">
+          {order.seller.companyName} marked the order delivered and the cash received.{" "}
+          {order.completeAfter ? `It completes by itself on ${orderDateTime(order.completeAfter)} unless you report a problem.` : ""}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={step.isPending}
+          onClick={() =>
+            step.mutate(
+              { id: order.id, step: "receive" },
+              {
+                onSuccess: () => toast.success("Thank you. The order is complete."),
+                onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not confirm. Please try again."),
+              },
+            )
+          }
+          className={cn("flex h-11 items-center gap-2 rounded-full bg-side-accent px-6 text-[15px] font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
+        >
+          {step.isPending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
+          Confirm receipt
+        </button>
+      </div>
+      <ProblemControl order={order} embedded />
+    </div>
+  );
+}
+
+/** Buyer: report a problem (once), with a note the seller and Muhrak read. */
+function ProblemControl({ order, embedded = false }: { order: Order; embedded?: boolean }) {
+  const toast = useToast();
+  const step = useBuyerStep();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={cn("w-fit rounded-sm text-sm font-medium text-text-muted hover:text-text-strong", focusRing)}>
+        Report a problem
+      </button>
+    );
+  }
+  function send() {
+    const parsed = orderProblemSchema.safeParse({ note });
+    if (!parsed.success) {
+      setError("Tell us what is wrong in a few words (10 to 1000 characters).");
+      return;
+    }
+    setError(null);
+    step.mutate(
+      { id: order.id, step: "problem", note: parsed.data.note },
+      {
+        onSuccess: () => toast.success("Problem reported. Muhrak and the seller have been told."),
+        onError: (failure) => toast.error(failure instanceof ApiError ? failure.message : "Could not send. Please try again."),
+      },
+    );
+  }
+  return (
+    <div className={cn("flex flex-col gap-2", embedded ? "border-t border-line pt-3" : "rounded-[16px] border border-line p-3")}>
+      <label htmlFor="problem-note" className="text-sm font-medium text-text-strong">
+        What is wrong?
+      </label>
+      <textarea
+        id="problem-note"
+        rows={3}
+        maxLength={1000}
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        placeholder="E.g. not arrived, wrong part, damaged"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "problem-note-error" : undefined}
+        className={cn("w-full resize-none rounded-[12px] border border-line bg-panel px-3 py-2 text-[15px] text-text-strong outline-none placeholder:text-text-subtle aria-invalid:border-destructive", focusRing)}
+      />
+      {error ? (
+        <p id="problem-note-error" className="text-[13px] text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={step.isPending}
+          onClick={send}
+          className={cn("h-9 rounded-full bg-[#0c0c0d] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
+        >
+          {step.isPending ? "Sending…" : "Send report"}
+        </button>
+        <button type="button" disabled={step.isPending} onClick={() => setOpen(false)} className={cn("h-9 rounded-full border border-line px-4 text-sm font-medium text-text-strong hover:bg-black/4", focusRing)}>
+          Back
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /** Buyer: cancel with a second click to confirm. Cash orders until they ship; online orders before paying. */
@@ -425,17 +557,36 @@ function SellerState({ order }: { order: Order }) {
 }
 
 function SellerCashState({ order }: { order: Order }) {
+  const problem = order.problemReportedAt ? (
+    <Notice tone="error" title="The buyer reported a problem. Muhrak will follow up.">
+      <p className="text-sm break-words text-text-body">{order.problemNote}</p>
+    </Notice>
+  ) : null;
   switch (order.status) {
     case "placed":
       return <SellerAnswer order={order} />;
     case "confirmed":
+    case "packed":
+      return <ShipBox order={order} />;
+    case "shipped":
       return (
-        <Notice tone="success" title="Confirmed. Please prepare the parts.">
-          <p className="text-sm text-text-body">
-            Deliver within {days(order.deliveryDays)} to the address below and collect {formatMoney(order.total)} in cash from the buyer.
-          </p>
-        </Notice>
+        <div className="flex flex-col gap-3">
+          {problem}
+          <DeliverBox order={order} />
+        </div>
       );
+    case "delivered":
+      return (
+        problem ?? (
+          <Notice tone="success" title="Delivered and cash received.">
+            <p className="text-sm text-text-body">
+              {order.completeAfter ? `The order completes on ${orderDateTime(order.completeAfter)} unless the buyer reports a problem.` : "Waiting for the buyer to confirm."}
+            </p>
+          </Notice>
+        )
+      );
+    case "completed":
+      return <Notice tone="success" title="Order complete." />;
     case "cancelled": {
       const text = cancelledText(order, "seller");
       return (
@@ -445,10 +596,208 @@ function SellerCashState({ order }: { order: Order }) {
       );
     }
     case "refused":
-      return <Notice tone="error" title="The buyer refused the parts at delivery." />;
+      return (
+        <Notice tone="error" title="Marked as refused at delivery.">
+          {order.refuseReason ? <p className="text-sm break-words text-text-body">{order.refuseReason}</p> : null}
+        </Notice>
+      );
     default:
       return null;
   }
+}
+
+/** Seller, confirmed or packed: mark packed (optional), then shipped with an optional courier and tracking number. */
+function ShipBox({ order }: { order: Order }) {
+  const toast = useToast();
+  const step = useSellerStep();
+  const [shipping, setShipping] = useState(false);
+  const [courier, setCourier] = useState("");
+  const [tracking, setTracking] = useState("");
+  const fail = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not save. Please try again.");
+  return (
+    <div className="flex flex-col gap-3 rounded-[20px] bg-surface p-4 sm:p-5">
+      <div className="flex flex-col gap-1 leading-[normal]">
+        <p className="text-[15px] font-medium text-text-strong">{order.status === "packed" ? "Packed. Ship it when it leaves." : "Prepare the parts, then ship."}</p>
+        <p className="text-[13px] text-text-muted">
+          Deliver within {days(order.deliveryDays)} and collect {formatMoney(order.total)} in cash. The buyer can cancel until you mark it shipped.
+        </p>
+      </div>
+      {shipping ? (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium text-text-strong">
+              Courier <span className="text-[12px] font-normal text-text-muted">Optional</span>
+              <input value={courier} maxLength={60} onChange={(event) => setCourier(event.target.value)} placeholder="E.g. Aramex, own driver" className={cn("h-10 rounded-[12px] border border-line bg-panel px-3 text-[15px] font-normal outline-none", focusRing)} />
+            </label>
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium text-text-strong">
+              Tracking number <span className="text-[12px] font-normal text-text-muted">Optional</span>
+              <input value={tracking} maxLength={60} onChange={(event) => setTracking(event.target.value)} className={cn("h-10 rounded-[12px] border border-line bg-panel px-3 text-[15px] font-normal outline-none", focusRing)} />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={step.isPending}
+              onClick={() =>
+                step.mutate(
+                  { id: order.id, step: "ship", body: { courier: courier.trim() || null, trackingNumber: tracking.trim() || null } },
+                  { onSuccess: () => toast.success("Marked shipped. The buyer has been told."), onError: fail },
+                )
+              }
+              className={cn("h-9 rounded-full bg-[#0c0c0d] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
+            >
+              {step.isPending ? "Saving…" : "Mark shipped"}
+            </button>
+            <button type="button" disabled={step.isPending} onClick={() => setShipping(false)} className={cn("h-9 rounded-full border border-line px-4 text-sm font-medium text-text-strong hover:bg-black/4", focusRing)}>
+              Back
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={step.isPending}
+            onClick={() => setShipping(true)}
+            className={cn("flex h-11 items-center gap-2 rounded-full bg-side-accent px-6 text-[15px] font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
+          >
+            Mark shipped
+          </button>
+          {order.status === "confirmed" ? (
+            <button
+              type="button"
+              disabled={step.isPending}
+              onClick={() => step.mutate({ id: order.id, step: "pack" }, { onSuccess: () => toast.success("Marked packed."), onError: fail })}
+              className={cn("h-11 rounded-full border border-line px-5 text-sm font-medium text-text-strong hover:bg-black/4 disabled:opacity-60", focusRing)}
+            >
+              {step.isPending ? "Saving…" : "Mark packed"}
+            </button>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Seller, shipped: delivered and the cash received (asked twice), or the buyer refused (with a note). */
+function DeliverBox({ order }: { order: Order }) {
+  const toast = useToast();
+  const step = useSellerStep();
+  const [mode, setMode] = useState<"idle" | "deliver" | "refuse">("idle");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const fail = (failure: unknown) => toast.error(failure instanceof ApiError ? failure.message : "Could not save. Please try again.");
+  return (
+    <div className="flex flex-col gap-3 rounded-[20px] bg-surface p-4 sm:p-5">
+      <div className="flex flex-col gap-1 leading-[normal]">
+        <p className="text-[15px] font-medium text-text-strong">On its way{order.courier || order.trackingNumber ? ` · ${shippingLine(order)}` : ""}</p>
+        <p className="text-[13px] text-text-muted">When it is delivered, collect {formatMoney(order.total)} in cash, then mark it here.</p>
+      </div>
+      {mode === "deliver" ? (
+        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+          <p className="min-w-0 flex-1 text-sm text-text-body">Did you deliver the parts and receive {formatMoney(order.total)} in cash?</p>
+          <button
+            type="button"
+            disabled={step.isPending}
+            onClick={() => step.mutate({ id: order.id, step: "deliver" }, { onSuccess: () => toast.success("Marked delivered. The buyer has been told."), onError: fail })}
+            className={cn("h-9 rounded-full bg-[#0c0c0d] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
+          >
+            {step.isPending ? "Saving…" : "Yes, delivered and paid"}
+          </button>
+          <button type="button" disabled={step.isPending} onClick={() => setMode("idle")} className={cn("h-9 rounded-full border border-line px-4 text-sm font-medium text-text-strong hover:bg-black/4", focusRing)}>
+            Back
+          </button>
+        </div>
+      ) : mode === "refuse" ? (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <label htmlFor="refuse-reason" className="text-sm font-medium text-text-strong">
+            What happened at the door?
+          </label>
+          <textarea
+            id="refuse-reason"
+            rows={2}
+            maxLength={300}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder="E.g. buyer refused the parts, not at the address"
+            aria-invalid={error ? true : undefined}
+            className={cn("w-full resize-none rounded-[12px] border border-line bg-panel px-3 py-2 text-[15px] text-text-strong outline-none placeholder:text-text-subtle aria-invalid:border-destructive", focusRing)}
+          />
+          {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={step.isPending}
+              onClick={() => {
+                const parsed = orderRefuseSchema.safeParse({ reason });
+                if (!parsed.success) {
+                  setError("Write a short note the buyer will see (3 to 300 characters).");
+                  return;
+                }
+                setError(null);
+                step.mutate({ id: order.id, step: "refuse", body: { reason: parsed.data.reason } }, { onSuccess: () => toast.success("Marked as refused."), onError: fail });
+              }}
+              className={cn("h-9 rounded-full bg-[#0c0c0d] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
+            >
+              {step.isPending ? "Saving…" : "Mark refused"}
+            </button>
+            <button type="button" disabled={step.isPending} onClick={() => setMode("idle")} className={cn("h-9 rounded-full border border-line px-4 text-sm font-medium text-text-strong hover:bg-black/4", focusRing)}>
+              Back
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMode("deliver")}
+            className={cn("flex h-11 items-center gap-2 rounded-full bg-side-accent px-6 text-[15px] font-semibold text-white hover:opacity-90", focusRing)}
+          >
+            Delivered and cash received
+          </button>
+          <button type="button" onClick={() => setMode("refuse")} className={cn("h-11 rounded-full border border-line px-5 text-sm font-medium text-text-strong hover:bg-black/4", focusRing)}>
+            Buyer refused
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The order's steps so far, with their times (cash orders). */
+function Timeline({ order }: { order: Order }) {
+  type Step = { label: string; at: string | null; note?: string };
+  const steps: Step[] = [
+    { label: "Placed", at: order.createdAt },
+    { label: "Confirmed by the seller", at: order.confirmedAt },
+    ...(order.packedAt ? [{ label: "Packed", at: order.packedAt }] : []),
+    { label: "Shipped", at: order.shippedAt, note: order.courier || order.trackingNumber ? shippingLine(order) : undefined },
+    { label: "Delivered and paid in cash", at: order.deliveredAt },
+    { label: "Completed", at: order.completedAt },
+  ];
+  const ended: Step | null =
+    order.status === "cancelled" ? { label: "Cancelled", at: order.cancelledAt } : order.status === "refused" ? { label: "Refused at delivery", at: order.refusedAt } : null;
+  const shown: Step[] = ended ? [...steps.filter((item) => item.at), ended] : steps;
+  return (
+    <section aria-label="Order timeline" className="flex flex-col gap-2">
+      <p className="text-sm font-medium text-text-strong">Timeline</p>
+      <ol className="flex flex-col">
+        {shown.map((item, index) => {
+          const done = Boolean(item.at);
+          return (
+            <li key={item.label} className="relative flex gap-3 pb-3 last:pb-0">
+              {index < shown.length - 1 ? <span aria-hidden className="absolute top-4 left-[5px] h-full w-px bg-line" /> : null}
+              <span aria-hidden className={cn("relative mt-1 size-[11px] shrink-0 rounded-full", done ? "bg-text-strong" : "border border-line bg-panel")} />
+              <span className="flex min-w-0 flex-col leading-[1.35]">
+                <span className={cn("text-sm", done ? "text-text-strong" : "text-text-muted")}>{item.label}</span>
+                {item.at ? <span className="text-[12px] text-text-muted">{orderDateTime(item.at)}{item.note ? ` · ${item.note}` : ""}</span> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
 }
 
 /** Seller: a new cash order. Confirm it, or decline it with a reason the buyer will read. */

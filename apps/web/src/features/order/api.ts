@@ -135,3 +135,35 @@ export function useDeclineOrder() {
     onSettled: invalidate,
   });
 }
+
+// ---------------------------------------------------------------- fulfilment (Day 14)
+
+/** Seller: one fulfilment step (pack, ship, deliver, refuse). */
+export function useSellerStep() {
+  const invalidate = useInvalidateSeller();
+  return useMutation({
+    mutationFn: async (input: { id: string; step: "pack" | "ship" | "deliver" | "refuse"; body?: Record<string, unknown> }) =>
+      (
+        await authedRequest("seller", `/v1/seller/orders/${encodeURIComponent(input.id)}/${input.step}`, orderResponseSchema, {
+          method: "POST",
+          body: input.body ?? (input.step === "ship" ? {} : undefined),
+        })
+      ).order,
+    onSettled: invalidate,
+  });
+}
+
+/** Buyer: confirm receipt, or report a problem. */
+export function useBuyerStep() {
+  const invalidate = useInvalidateBuyer();
+  return useMutation({
+    mutationFn: async (input: { id: string; step: "receive" | "problem"; note?: string }) =>
+      (
+        await authedRequest("buyer", `/v1/buyer/orders/${encodeURIComponent(input.id)}/${input.step}`, orderResponseSchema, {
+          method: "POST",
+          body: input.step === "problem" ? { note: input.note } : undefined,
+        })
+      ).order,
+    onSettled: invalidate,
+  });
+}

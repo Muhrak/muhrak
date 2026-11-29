@@ -560,6 +560,34 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   quote reads accepted; seller sees paid, share 19.575 and the address; no
   page scroll on desktop, phone and the zoomed Seller Centre.
 
+### Day 14: fulfilment (Sun 29 Nov, a day early) · Checkpoint 2
+- Seller (cash orders): Mark packed (optional) -> Mark shipped (courier and
+  tracking optional) -> "Delivered and cash received" (asked twice:
+  "Did you receive <total> in cash?"), or "Buyer refused" with a note.
+  The buyer can cancel until it ships.
+- Buyer: "Did you receive the parts?" -> Confirm receipt (completes), or
+  Report a problem (note 10-1000 chars, once, while shipped or delivered):
+  stops auto-complete, emails the seller AND every admin (alert links to
+  the admin console). Admin pages to resolve problems are Day 15.
+- Auto-complete: `ORDER_LIMITS.autoCompleteDays` = 3 (decision 9 default)
+  after delivered, unless a problem was reported (worker sweep, SKIP
+  LOCKED). Order timeline on both sides (placed, confirmed, packed,
+  shipped with courier/tracking, delivered, completed; or cancelled/refused).
+- API: `ORDER_TRANSITIONS` pack/ship/deliver/refuse/receive/complete;
+  routes `/v1/seller/orders/:id/{pack,ship,deliver,refuse}`,
+  `/v1/buyer/orders/:id/{receive,problem}`; migration `0022` (additive):
+  step times, courier, tracking, refuse reason, problem note,
+  `complete_after` with a partial index. Emails: shipped, delivered,
+  refused (buyer), completed (seller), problem (seller and admins).
+- Checked: API 521 tests (each step, wrong user/side, skipped steps,
+  double clicks, problem once, sweep, email text). End to end in Chrome on
+  the local database (29 checks): the full loop packed -> shipped ->
+  delivered -> confirmed; a problem report; a refusal; auto-complete; phone
+  width; no page errors. Every email job was queued once and sent (some
+  were sent by the developer's own `pnpm dev` worker on port 4000, which
+  shares the local job queue; to test emails locally, stop it first).
+  Test data removed.
+
 ### Product page and simpler product cards (Sun 29 Nov, developer request)
 - New public page `/sellers/[id]/products/[productId]`: photos (arrows and
   thumbnails when several), name, price and availability, facts (part
