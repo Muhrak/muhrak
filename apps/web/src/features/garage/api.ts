@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  sellerRfqResponseSchema,
   buyerGarageListResponseSchema,
   garageListResponseSchema,
   garagePostResponseSchema,
@@ -102,5 +103,20 @@ export function useCloseGaragePost() {
       void queryClient.invalidateQueries({ queryKey: buyerKey(session?.user.id) });
       void queryClient.invalidateQueries({ queryKey: ["garage"] });
     },
+  });
+}
+
+/**
+ * A SELLER's "I have this part" (seller session and seller endpoint only).
+ * Answers with the seller's quote request for this post (the first one if
+ * they already replied); its chat opens in the seller's Messages.
+ */
+export function useReplyToGaragePost() {
+  const session = useSession("seller");
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (postId: string) =>
+      (await authedRequest("seller", `/v1/seller/rfqs/garage/${encodeURIComponent(postId)}/reply`, sellerRfqResponseSchema, { method: "POST" })).rfq,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["seller", "rfqs", session?.user.id] }),
   });
 }

@@ -262,6 +262,32 @@ export function renderEmail(job: EmailJob): RenderedEmail {
       };
     }
 
+    case "garage-reply": {
+      const { fullName, postReference, partName, sellerName, sellerPlace, chatUrl } = job.data;
+      const url = escapeHtml(chatUrl);
+      return {
+        subject: `${sellerName} has the part you posted: ${partName}`,
+        text: [
+          `Hi ${fullName},`,
+          "",
+          `${sellerName} (${sellerPlace}) says they have the part you posted in the Garage (${postReference}): ${partName}.`,
+          "",
+          `Chat with them and get their quote: ${chatUrl}`,
+          "",
+          "Never pay before delivery: on Muhrak you pay the seller in cash when the part arrives.",
+        ].join("\n"),
+        html: layout(
+          "A seller has your part",
+          `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
+            Hi ${escapeHtml(fullName)}, <strong>${escapeHtml(sellerName)}</strong> (${escapeHtml(sellerPlace)}) says they have the part you posted in the Garage (${escapeHtml(postReference)}): <strong>${escapeHtml(partName)}</strong>.
+          </td></tr>
+          <tr><td style="padding-bottom:16px;">
+            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Open the chat</a>
+          </td></tr>
+          <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;">Never pay before delivery: on Muhrak you pay the seller in cash when the part arrives.</td></tr>`,
+        ),
+      };
+    }
     case "rfq-new": {
       const { fullName, reference, buyerName, partName, partNumber, quantity, neededBy, deliverTo, inboxUrl } = job.data;
       const url = escapeHtml(inboxUrl);

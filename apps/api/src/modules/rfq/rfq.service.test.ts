@@ -24,10 +24,14 @@ vi.mock("./rfq.repository", () => ({
   transition: vi.fn(),
   markSeen: vi.fn(),
   expireDue: vi.fn(),
+  findGarageReply: vi.fn(),
+  lockGaragePost: vi.fn(),
+  countGarageReplies: vi.fn(async () => 0),
 }));
+vi.mock("../garage", () => ({ getPostForReply: vi.fn(), getPostReferences: vi.fn(async () => new Map()) }));
 vi.mock("../auth", () => ({ getUsersByIds: vi.fn() }));
 vi.mock("../catalog", () => ({ getLiveProductForRfq: vi.fn(), getProductSnapshots: vi.fn() }));
-vi.mock("../notification", () => ({ sendNewRfqEmail: vi.fn() }));
+vi.mock("../notification", () => ({ sendNewRfqEmail: vi.fn(), sendGarageReplyEmail: vi.fn() }));
 vi.mock("../seller", () => ({ getSellerCompanies: vi.fn(), isSellerVerified: vi.fn() }));
 vi.mock("../../shared/jobs", () => ({ wakeWorker: vi.fn(), enqueueJob: vi.fn(async () => true) }));
 vi.mock("../ai", () => ({ getIdentificationPhotoUploads: vi.fn() }));
@@ -36,7 +40,9 @@ vi.mock("../upload", () => ({ getDownloadLink: vi.fn() }));
 const repo = await import("./rfq.repository");
 const { getUsersByIds } = await import("../auth");
 const { getLiveProductForRfq, getProductSnapshots } = await import("../catalog");
-const { sendNewRfqEmail } = await import("../notification");
+const { sendGarageReplyEmail, sendNewRfqEmail } = await import("../notification");
+const { getPostForReply, getPostReferences } = await import("../garage");
+const { enqueueJob } = await import("../../shared/jobs");
 const { getSellerCompanies, isSellerVerified } = await import("../seller");
 const { getIdentificationPhotoUploads } = await import("../ai");
 const { getDownloadLink } = await import("../upload");
@@ -76,6 +82,7 @@ function row(overrides: Partial<RfqRow> = {}): RfqRow {
     buyerUserId: BUYER,
     sellerUserId: SELLER,
     productId: PRODUCT,
+    garagePostId: null,
     requestKey: KEY,
     partName: "Breaker front head bushing",
     partNumber: "15-FB-02",
@@ -133,7 +140,6 @@ describe("createRfq", () => {
     );
     expect(rfq).toMatchObject({ reference: "RQ-1001", status: "open", seller: { companyName: "Najd Equipment", countryName: "Saudi Arabia" } });
     // Day 10: the chat is opened by a job queued in the same transaction, once per request.
-    const { enqueueJob } = await import("../../shared/jobs");
     expect(enqueueJob).toHaveBeenCalledWith("chat", "open-rfq-chat", { rfqId: RFQ }, expect.objectContaining({ dedupeKey: `chat-open-${RFQ}`, tx: TX }));
   });
 
@@ -354,5 +360,111 @@ describe("lists", () => {
     expect(repo.listRfqs).toHaveBeenCalledWith(expect.objectContaining({ side: "seller", userId: SELLER, filter: "open" }));
     expect(page.unseen).toBe(1);
     expect(page.counts).toEqual({ all: 1, open: 1, quoted: 0, closed: 0 });
+  });
+});
+
+describe("Garage replies (30 Nov 2026)", () => {
+  const POST = "99999999-9999-4999-8999-999999999999";
+  const PHOTO_1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
+  const PHOTO_2 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+  const post = {
+    id: POST,
+    reference: "GP-1001",
+    buyerUserId: BUYER,
+    partName: "Swing motor seal kit",
+    partNumber: "XKAH-00123",
+    fitment: "Hyundai R210-9",
+    quantity: 2,
+    neededBy: "one_week" as const,
+    deliveryCountry: "OM" as const,
+    deliveryCity: "Sohar",
+    note: "Original only",
+    photoUploadIds: [PHOTO_1, PHOTO_2],
+  };
+  const reply = (overrides: Partial<RfqRow> = {}) =>
+    row({ productId: null, garagePostId: POST, partName: post.partName, unit: "piece", buyerPhotoUploadId: PHOTO_1, sellerSeenAt: now, ...overrides });
+
+  beforeEach(() => {
+    vi.mocked(isSellerVerified).mockResolvedValue(true);
+    vi.mocked(repo.findGarageReply).mockResolvedValue(undefined);
+    vi.mocked(repo.countGarageReplies).mockResolvedValue(0);
+    vi.mocked(getPostForReply).mockResolvedValue(post);
+    vi.mocked(getPostReferences).mockResolvedValue(new Map([[POST, "GP-1001"]]));
+    vi.mocked(getUsersByIds).mockResolvedValue([
+      { id: BUYER, role: "buyer", email: "buyer@example.test", fullName: "Basil Al Harthy" },
+      { id: SELLER, role: "seller", email: "seller@example.test", fullName: "Sami" },
+    ] as never);
+    vi.mocked(getSellerCompanies).mockResolvedValue(new Map([[SELLER, { companyName: "Najd Parts", city: "Muscat", country: "OM" }]]) as never);
+    vi.mocked(getDownloadLink).mockImplementation(async (uploadId) => ({ url: `https://files.example/${uploadId}`, expiresAt: now.toISOString() }));
+  });
+
+  it("makes a request from the post, for the post's buyer, with its photos, chat and the buyer's email", async () => {
+    vi.mocked(repo.insertRfq).mockResolvedValue(reply());
+    vi.mocked(repo.listMoreBuyerPhotos).mockResolvedValue([PHOTO_2]);
+    const { rfq, created } = await service.replyToGaragePost(SELLER, POST, now);
+    expect(created).toBe(true);
+    expect(rfq.product).toBeNull();
+    expect(rfq.garagePost).toEqual({ id: POST, reference: "GP-1001" });
+    expect(rfq.buyerPhotoUrls).toHaveLength(2);
+    const values = vi.mocked(repo.insertRfq).mock.calls[0]![1];
+    expect(values).toMatchObject({
+      buyerUserId: BUYER,
+      sellerUserId: SELLER,
+      productId: null,
+      garagePostId: POST,
+      partName: post.partName,
+      quantity: 2,
+      unit: "piece",
+      buyerPhotoUploadId: PHOTO_1,
+      sellerSeenAt: now,
+    });
+    expect(repo.lockGaragePost).toHaveBeenCalledWith(TX, POST);
+    expect(repo.insertMoreBuyerPhotos).toHaveBeenCalledWith(TX, RFQ, [PHOTO_2]);
+    expect(vi.mocked(sendGarageReplyEmail).mock.calls[0]![0]).toMatchObject({ to: "buyer@example.test", sellerName: "Najd Parts", postReference: "GP-1001", rfqId: RFQ });
+    expect(vi.mocked(enqueueJob).mock.calls.some((call) => call[1] === "open-rfq-chat")).toBe(true);
+  });
+
+  it("refuses a seller who is not verified", async () => {
+    vi.mocked(isSellerVerified).mockResolvedValue(false);
+    await expect(service.replyToGaragePost(SELLER, POST, now)).rejects.toMatchObject({ status: 403 });
+    expect(repo.insertRfq).not.toHaveBeenCalled();
+  });
+
+  it("refuses a post that is closed, expired, removed or from a suspended buyer", async () => {
+    vi.mocked(getPostForReply).mockResolvedValue(undefined);
+    await expect(service.replyToGaragePost(SELLER, POST, now)).rejects.toMatchObject({ status: 404 });
+    expect(repo.insertRfq).not.toHaveBeenCalled();
+  });
+
+  it("replying again returns the first reply (no second email)", async () => {
+    vi.mocked(repo.findGarageReply).mockResolvedValue(reply());
+    const { created } = await service.replyToGaragePost(SELLER, POST, now);
+    expect(created).toBe(false);
+    expect(repo.insertRfq).not.toHaveBeenCalled();
+    expect(sendGarageReplyEmail).not.toHaveBeenCalled();
+  });
+
+  it("refuses an 11th seller (counted under the post lock)", async () => {
+    vi.mocked(repo.countGarageReplies).mockResolvedValue(10);
+    await expect(service.replyToGaragePost(SELLER, POST, now)).rejects.toMatchObject({ status: 409 });
+    expect(repo.insertRfq).not.toHaveBeenCalled();
+    expect(sendGarageReplyEmail).not.toHaveBeenCalled();
+  });
+
+  it("two clicks at the same moment: the second gets the first reply", async () => {
+    vi.mocked(repo.insertRfq).mockResolvedValue(undefined);
+    vi.mocked(repo.findGarageReply).mockResolvedValueOnce(undefined).mockResolvedValueOnce(reply());
+    const { created } = await service.replyToGaragePost(SELLER, POST, now);
+    expect(created).toBe(false);
+  });
+
+  it("the buyer and seller see the post, not a product, on the request", async () => {
+    vi.mocked(repo.findRfq).mockResolvedValue(reply());
+    vi.mocked(getSellerCompanies).mockResolvedValue(new Map([[SELLER, { companyName: "Najd Parts", city: "Muscat", country: "OM" }]]) as never);
+    const asBuyer = await service.getBuyerRfq(BUYER, RFQ, now);
+    expect(asBuyer.product).toBeNull();
+    expect(asBuyer.garagePost?.reference).toBe("GP-1001");
+    await expect(service.getBuyerRfq(OTHER_BUYER, RFQ, now)).rejects.toMatchObject({ status: 404 });
+    await expect(service.getSellerRfq(OTHER_SELLER, RFQ, now)).rejects.toMatchObject({ status: 404 });
   });
 });

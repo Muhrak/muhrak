@@ -608,8 +608,8 @@ function BuyerRequestCard({ rfqId, at }: { rfqId: string; at: string }) {
   return rfq ? (
     <CardView
       href={`/buyer/requests?id=${encodeURIComponent(rfq.id)}`}
-      photo={rfq.product.photoUrl}
-      title={`Quote request · ${rfq.reference}`}
+      photo={rfq.product?.photoUrl ?? rfq.buyerPhotoUrl}
+      title={rfq.garagePost ? `Garage reply · ${rfq.reference}` : `Quote request · ${rfq.reference}`}
       lines={[`${rfq.partName} × ${quantityLabel(rfq.quantity, rfq.unit)}`, `${neededByLabel(rfq.neededBy)} · Deliver to ${rfq.deliveryCity}`]}
       status={buyerStatus(rfq.status)}
       at={at}
@@ -622,8 +622,8 @@ function SellerRequestCard({ rfqId, at }: { rfqId: string; at: string }) {
   return rfq ? (
     <CardView
       href={`/seller/rfq-inbox?id=${encodeURIComponent(rfq.id)}`}
-      photo={rfq.product.photoUrl}
-      title={`Quote request · ${rfq.reference}`}
+      photo={rfq.product?.photoUrl ?? rfq.buyerPhotoUrl}
+      title={rfq.garagePost ? `Garage reply · ${rfq.reference}` : `Quote request · ${rfq.reference}`}
       lines={[`${rfq.partName} × ${quantityLabel(rfq.quantity, rfq.unit)}`, `${neededByLabel(rfq.neededBy)} · Deliver to ${rfq.deliveryCity}`]}
       status={sellerStatus(rfq.status)}
       at={at}

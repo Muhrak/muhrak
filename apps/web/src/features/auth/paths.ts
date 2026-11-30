@@ -60,5 +60,7 @@ export function afterLoginPath(side: AuthSide, next: string | null | undefined):
   if (side === "buyer" && /^\/(search|ai|sellers\/[0-9a-f-]{36}(\/products\/[0-9a-f-]{36})?)(\?|$)/i.test(next)) return next;
   // Garage (30 Nov 2026): the board, a post, or the "Post a part" form.
   if (side === "buyer" && /^\/garage(\/new|\/[0-9a-f-]{36})?(\?|$)/i.test(next)) return next;
+  // A seller sent to login from the Garage goes back to the board or the post (to reply).
+  if (side === "seller" && /^\/garage(\/[0-9a-f-]{36})?(\?|$)/i.test(next)) return next;
   return home;
 }

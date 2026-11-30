@@ -34,6 +34,11 @@ export async function findPost(id: string): Promise<GaragePostRow | undefined> {
   return rows[0];
 }
 
+export async function findPosts(ids: string[]): Promise<GaragePostRow[]> {
+  if (ids.length === 0) return [];
+  return db.select().from(garagePosts).where(inArray(garagePosts.id, ids));
+}
+
 export async function findByPostKey(buyerUserId: string, postKey: string): Promise<GaragePostRow | undefined> {
   const rows = await db
     .select()

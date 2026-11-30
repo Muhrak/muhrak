@@ -18,7 +18,8 @@ import * as rfqService from "./rfq.service";
 /**
  * Routes layer: HTTP only. The user id always comes from the token.
  * - /v1/buyer/rfqs:  the signed-in BUYER's own requests.
- * - /v1/seller/rfqs: requests sent to the signed-in SELLER.
+ * - /v1/seller/rfqs: requests sent to the signed-in SELLER, and their
+ *   "I have this part" replies to Garage posts (POST /garage/:postId/reply).
  */
 export const buyerRfqRouter = Router();
 export const sellerRfqRouter = Router();
@@ -66,6 +67,17 @@ const sellerWrite = limitByUser({ name: "rfq-write:seller", max: 120, windowMs: 
 
 sellerRfqRouter.get("/", sellerRead, validateQuery(rfqListQuerySchema), async (req, res) => {
   res.json(await rfqService.listSellerRfqs(req.auth!.userId, res.locals.query as RfqListQuery));
+});
+
+// Garage (30 Nov 2026): "I have this part" on a buyer's post. 20 an hour, 60 a day per seller (each emails a buyer).
+const replyHourly = limitByUser({ name: "garage-reply:hour", max: 20, windowMs: 60 * MINUTE }, "You have replied to many Garage posts in the last hour. Please wait a little.");
+const replyDaily = limitByUser({ name: "garage-reply:day", max: 60, windowMs: 24 * 60 * MINUTE }, "You have reached today's limit of Garage replies.");
+const postParams = z.object({ postId: z.string().uuid() });
+
+sellerRfqRouter.post("/garage/:postId/reply", replyHourly, replyDaily, validateParams(postParams), async (req, res) => {
+  const { rfq, created } = await rfqService.replyToGaragePost(req.auth!.userId, (req.params as { postId: string }).postId);
+  const body: SellerRfqResponse = { rfq };
+  res.status(created ? 201 : 200).json(body);
 });
 
 sellerRfqRouter.get("/:id", sellerRead, validateParams(idParams), async (req, res) => {

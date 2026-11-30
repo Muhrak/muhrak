@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import {
   CHAT_QUEUE,
+  GARAGE_MAX_REPLIES,
   GCC_COUNTRY_NAMES,
   RFQ_EXPIRY_DAYS,
   RFQ_LIMITS,
@@ -21,7 +23,8 @@ import { logger } from "../../shared/logger";
 import { getIdentificationPhotoUploads } from "../ai";
 import { getUsersByIds } from "../auth";
 import { getLiveProductForRfq, getProductSnapshots } from "../catalog";
-import { sendNewRfqEmail } from "../notification";
+import { getPostForReply, getPostReferences } from "../garage";
+import { sendGarageReplyEmail, sendNewRfqEmail } from "../notification";
 import { getSellerCompanies, isSellerVerified } from "../seller";
 import { getDownloadLink } from "../upload";
 import * as repo from "./rfq.repository";
@@ -76,10 +79,15 @@ export function reference(number: number): string {
 }
 
 async function baseFields(rows: RfqRow[], now: Date) {
-  const products = await getProductSnapshots(rows.map((row) => row.productId));
+  const productIds = rows.flatMap((row) => (row.productId ? [row.productId] : []));
+  const postIds = rows.flatMap((row) => (row.garagePostId ? [row.garagePostId] : []));
+  const [products, posts] = await Promise.all([
+    productIds.length > 0 ? getProductSnapshots(productIds) : new Map<string, { name: string; photoUrl: string | null }>(),
+    postIds.length > 0 ? getPostReferences(postIds) : new Map<string, string>(),
+  ]);
   return (row: RfqRow) => {
     const state = effective(row, now);
-    const product = products.get(row.productId);
+    const product = row.productId ? products.get(row.productId) : undefined;
     return {
       id: row.id,
       reference: reference(row.number),
@@ -97,7 +105,8 @@ async function baseFields(rows: RfqRow[], now: Date) {
       hasBuyerPhoto: row.buyerPhotoUploadId !== null,
       buyerPhotoUrl: null as string | null,
       buyerPhotoUrls: [] as string[],
-      product: { id: row.productId, name: product?.name ?? row.partName, photoUrl: product?.photoUrl ?? null },
+      product: row.productId ? { id: row.productId, name: product?.name ?? row.partName, photoUrl: product?.photoUrl ?? null } : null,
+      garagePost: row.garagePostId ? { id: row.garagePostId, reference: posts.get(row.garagePostId) ?? "Garage post" } : null,
       createdAt: row.createdAt.toISOString(),
       expiresAt: row.expiresAt.toISOString(),
       closedAt: state.closedAt?.toISOString() ?? null,
@@ -297,6 +306,90 @@ export async function listSellerRfqs(sellerUserId: string, query: RfqListQuery, 
   const { unseen, ...tabs } = counts;
   const last = page.at(-1);
   return { items, nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null, counts: tabs, unseen };
+}
+
+/**
+ * Garage (30 Nov 2026): a seller replies "I have this part" to a buyer's open
+ * post. This makes a normal quote request between that buyer and seller (for
+ * the post instead of a product), so chat, quotation and order work as usual:
+ * the request card with the buyer's photos opens their chat (background job),
+ * and the buyer gets an email.
+ *
+ * - Verified sellers only; the post must be open and its buyer not suspended.
+ * - One reply per seller and post: replying again returns the first one.
+ * - At most GARAGE_MAX_REPLIES replies per post (counted under a per-post lock).
+ * - The details come from the post on the server, never from the seller.
+ */
+export async function replyToGaragePost(sellerUserId: string, postId: string, now = new Date()): Promise<{ rfq: SellerRfq; created: boolean }> {
+  if (!(await isSellerVerified(sellerUserId))) {
+    throw forbidden("Only verified sellers can reply to Garage posts. Finish your verification in the Seller Centre first.");
+  }
+  const repeat = await repo.findGarageReply(postId, sellerUserId);
+  if (repeat) return { rfq: await one(toSellerRfqs([repeat], now)), created: false };
+
+  const post = await getPostForReply(postId, now);
+  if (!post) throw notFound("This post is not available. It may be closed or expired.");
+
+  const [users, companies] = await Promise.all([getUsersByIds([post.buyerUserId, sellerUserId]), getSellerCompanies([sellerUserId])]);
+  const buyer = users.find((user) => user.id === post.buyerUserId && user.role === "buyer");
+  const seller = users.find((user) => user.id === sellerUserId && user.role === "seller");
+  if (!buyer || !seller) throw notFound("This post is not available. It may be closed or expired.");
+  const company = companies.get(sellerUserId);
+
+  const row = await repo.inTransaction(async (tx) => {
+    await repo.lockGaragePost(tx, post.id);
+    if ((await repo.countGarageReplies(tx, post.id)) >= GARAGE_MAX_REPLIES) {
+      throw conflict(`${GARAGE_MAX_REPLIES} sellers have already replied to this post, so it takes no more replies.`);
+    }
+    const created = await repo.insertRfq(tx, {
+      buyerUserId: post.buyerUserId,
+      sellerUserId,
+      productId: null,
+      garagePostId: post.id,
+      // Made here: the buyer did not send a form. Unique with the buyer, like every request key.
+      requestKey: randomUUID(),
+      partName: post.partName,
+      partNumber: post.partNumber,
+      fitment: post.fitment,
+      quantity: post.quantity,
+      unit: "piece",
+      neededBy: post.neededBy,
+      deliveryCountry: post.deliveryCountry,
+      deliveryCity: post.deliveryCity,
+      note: post.note,
+      buyerPhotoUploadId: post.photoUploadIds[0] ?? null,
+      // The seller started it, so it is not "new" in their inbox.
+      sellerSeenAt: now,
+      expiresAt: new Date(now.getTime() + EXPIRY_MS),
+      at: now,
+    });
+    if (!created) return undefined;
+    await repo.insertMoreBuyerPhotos(tx, created.id, post.photoUploadIds.slice(1));
+    await sendGarageReplyEmail(
+      {
+        to: buyer.email,
+        fullName: buyer.fullName,
+        postReference: post.reference,
+        partName: post.partName,
+        sellerName: company?.companyName ?? seller.fullName,
+        sellerPlace: company ? `${company.city}, ${GCC_COUNTRY_NAMES[company.country]}` : "GCC",
+        rfqId: created.id,
+      },
+      tx,
+    );
+    await enqueueJob(CHAT_QUEUE, "open-rfq-chat", { rfqId: created.id }, { dedupeKey: `chat-open-${created.id}`, maxAttempts: 8, tx });
+    return created;
+  });
+
+  if (!row) {
+    // The same seller clicked twice at the same moment: the first reply won.
+    const raced = await repo.findGarageReply(post.id, sellerUserId);
+    if (raced) return { rfq: await one(toSellerRfqs([raced], now)), created: false };
+    throw conflict("This reply was just sent. Open your messages to see it.");
+  }
+  wakeWorker();
+  logger.info({ rfqId: row.id, garagePostId: post.id }, "Garage reply created");
+  return { rfq: await withPhotoLink(row, await one(toSellerRfqs([row], now)), now), created: true };
 }
 
 // ---------------------------------------------------------------- expiry (background worker)

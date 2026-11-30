@@ -68,3 +68,31 @@ describe("order-update email: fulfilment (Day 14)", () => {
     expect(mail.html).toContain('href="https://admin.muhrak.test/admin"');
   });
 });
+
+describe("garage-reply email (30 Nov 2026)", () => {
+  const mail = renderEmail(
+    emailJobSchema.parse({
+      template: "garage-reply",
+      to: "b@example.test",
+      data: {
+        fullName: "Basil",
+        postReference: "GP-1001",
+        partName: "Swing <motor> seal kit",
+        sellerName: "Najd Parts",
+        sellerPlace: "Muscat, Oman",
+        chatUrl: "https://muhrak.test/buyer/messages?rfq=abc",
+      },
+    }),
+  );
+
+  it("names the seller and the part, and links the chat", () => {
+    expect(mail.subject).toBe("Najd Parts has the part you posted: Swing <motor> seal kit");
+    expect(mail.text).toContain("Najd Parts (Muscat, Oman) says they have the part you posted in the Garage (GP-1001)");
+    expect(mail.html).toContain('href="https://muhrak.test/buyer/messages?rfq=abc"');
+  });
+
+  it("escapes what the buyer typed", () => {
+    expect(mail.html).toContain("Swing &lt;motor&gt; seal kit");
+    expect(mail.html).not.toContain("<motor>");
+  });
+});

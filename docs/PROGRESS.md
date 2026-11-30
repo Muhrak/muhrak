@@ -1498,6 +1498,27 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **30 Nov: Garage, seller side** (developer request). On a post at
+  `/garage/[id]`, "Have this part?" → **I have this part** (seller session
+  only; a seller not signed in goes to the seller login and comes back).
+  It makes a normal quote request between that buyer and seller, for the
+  post instead of a product (`rfqs.product_id` now optional, new
+  `rfqs.garage_post_id`, exactly one is set), with the post's details and
+  photos, and opens **seller Messages** with the request card ("Garage
+  reply · RQ-…") in the chat; then the usual quotation → cash on delivery
+  order. The buyer gets an email ("<company> has the part you posted",
+  new template `garage-reply`) with a link to the chat. API:
+  `POST /v1/seller/rfqs/garage/:postId/reply`. Rules: verified sellers
+  only; open post of a buyer who is not suspended; one reply per seller and
+  post (again = the same request); at most 10 sellers per post (counted
+  under a per-post lock); details from the post on the server; 20 replies
+  an hour, 60 a day per seller; Garage replies do not count toward the
+  buyer's own open-request cap. Seller landing nav has "Garage". Request
+  pages, inbox, dashboards and chat cards handle a request without a
+  product ("You replied to Garage post GP-…", the buyer's photo).
+  Migration `0026` (additive: column, unique index, check). 7 + 2 tests;
+  local e2e 37/37 (abuse cases, reply → quote → order, browser flow).
+
 - **30 Nov: Garage, buyer side** (developer request; seller side next).
   Public page `/garage` (buyer nav "Garage" link and footer): open posts,
   newest first, "Show more" pages; signed-in buyers also get "My posts"

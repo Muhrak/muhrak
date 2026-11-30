@@ -180,6 +180,22 @@ export async function sendNewRfqEmail(
 }
 
 /**
+ * Garage (30 Nov 2026): tell a buyer a seller has the part they posted. Pass
+ * the transaction that saves the reply. `dedupeKey`: the request id.
+ */
+export async function sendGarageReplyEmail(
+  input: { to: string; fullName: string; postReference: string; partName: string; sellerName: string; sellerPlace: string; rfqId: string },
+  tx?: JobExecutor,
+): Promise<void> {
+  const { to, rfqId, ...data } = input;
+  await enqueueEmail(
+    { template: "garage-reply", to, data: { ...data, chatUrl: `${env.WEB_APP_URL}/buyer/messages?rfq=${encodeURIComponent(rfqId)}` } },
+    `garage-reply-${rfqId}`,
+    tx,
+  );
+}
+
+/**
  * Tell a buyer about a new quotation (Day 11). Pass the transaction that
  * saves the quotation, so the email exists only if the quotation does.
  * `dedupeKey`: the quotation id.

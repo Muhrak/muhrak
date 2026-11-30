@@ -211,13 +211,15 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
       {/* Who it went to (Figma: the photo + "Muhrak AI" block). */}
       <div className="flex items-center gap-4">
         <span className="flex size-[76px] shrink-0 items-center justify-center overflow-hidden rounded-[14px] bg-[#ededf0]">
-          {rfq.product.photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- public product photo thumbnail
-            <img src={rfq.product.photoUrl} alt="" className="size-full object-contain" />
+          {(rfq.product?.photoUrl ?? rfq.buyerPhotoUrl) ? (
+            // eslint-disable-next-line @next/next/no-img-element -- product photo, or the buyer's own Garage photo (short-lived link)
+            <img src={(rfq.product?.photoUrl ?? rfq.buyerPhotoUrl)!} alt="" className="size-full object-contain" referrerPolicy="no-referrer" />
           ) : null}
         </span>
         <div className="flex min-w-0 flex-col gap-1 leading-[normal]">
-          <p className="truncate text-[15px] font-medium text-text-strong">{rfq.product.name}</p>
+          <p className="truncate text-[15px] font-medium text-text-strong">
+            {rfq.product ? rfq.product.name : `Reply to your Garage post ${rfq.garagePost?.reference ?? ""}`}
+          </p>
           <p className="truncate text-[13px] text-text-subtle">
             Sent to{" "}
             <Link href={`/sellers/${rfq.seller.id}`} className={cn("rounded-sm text-text-body hover:underline", focusRing)}>

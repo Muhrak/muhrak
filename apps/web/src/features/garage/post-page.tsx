@@ -2,16 +2,18 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { GARAGE_CONDITION_LABELS, RFQ_NEEDED_BY_LABELS, type GaragePost } from "@/schemas";
 import { Footer, SiteNav } from "@/components/landing/sections";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
+import { LOGIN_PATH } from "@/features/auth/paths";
 import { useSession } from "@/features/auth/session";
 import { softCard, softFocus } from "@/features/storefront/soft";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useCloseGaragePost, useGaragePost, useMyGaragePost } from "./api";
+import { useCloseGaragePost, useGaragePost, useMyGaragePost, useReplyToGaragePost } from "./api";
 import { daysLeft, PostPhoto, postedAgo, StatusChip } from "./parts";
 
 /**
@@ -119,7 +121,7 @@ function PostView({ post, owner }: { post: GaragePost; owner: boolean }) {
           </div>
         ) : null}
 
-        {owner ? <OwnerPanel post={post} /> : null}
+        {owner ? <OwnerPanel post={post} /> : post.status === "open" ? <SellerPanel post={post} /> : null}
       </div>
     </div>
   );
@@ -184,6 +186,66 @@ function OwnerPanel({ post }: { post: GaragePost }) {
           Close post
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * For sellers (30 Nov 2026): "I have this part". Uses the SELLER session only:
+ * a seller who is not signed in goes to the seller login and comes back here.
+ * The reply opens the seller's Messages with the request card (the post's
+ * details and photos) in the chat, then it is the usual quote and order flow.
+ */
+function SellerPanel({ post }: { post: GaragePost }) {
+  const seller = useSession("seller");
+  const reply = useReplyToGaragePost();
+  const router = useRouter();
+  const [problem, setProblem] = useState<{ message: string; verify: boolean } | null>(null);
+  const here = `/garage/${post.id}`;
+
+  async function onReply() {
+    setProblem(null);
+    try {
+      const rfq = await reply.mutateAsync(post.id);
+      router.push(`/seller/messages?rfq=${encodeURIComponent(rfq.id)}`);
+    } catch (error) {
+      const api = error instanceof ApiError ? error : null;
+      setProblem({ message: api?.message ?? "Could not send your reply. Please try again.", verify: api?.status === 403 && /verif/i.test(api.message) });
+    }
+  }
+
+  const button = cn(
+    "inline-flex h-12 items-center justify-center rounded-full bg-ink px-6 text-[15px] font-medium text-white hover:opacity-90 disabled:opacity-60",
+    softFocus,
+  );
+
+  return (
+    <div className="flex flex-col gap-3 rounded-[16px] bg-black/[0.035] px-4 py-4">
+      <div className="flex flex-col gap-1">
+        <p className="text-[15px] font-medium">Have this part?</p>
+        <p className="text-sm text-ink-secondary">
+          Reply to {post.buyerFirstName} and send your quote in chat. Verified Muhrak sellers only.
+        </p>
+      </div>
+      {seller ? (
+        <button type="button" onClick={() => void onReply()} disabled={reply.isPending} className={cn(button, "self-start")}>
+          {reply.isPending ? "Opening chat…" : "I have this part"}
+        </button>
+      ) : (
+        <Link href={`${LOGIN_PATH.seller}?next=${encodeURIComponent(here)}`} className={cn(button, "self-start")}>
+          I have this part
+        </Link>
+      )}
+      {problem ? (
+        <p role="alert" className="text-sm text-destructive">
+          {problem.message}{" "}
+          {problem.verify ? (
+            <Link href="/seller/verification" className="font-medium underline">
+              Go to verification
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
     </div>
   );
 }

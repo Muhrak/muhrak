@@ -79,6 +79,19 @@ export const emailJobSchema = z.discriminatedUnion("template", [
     }),
   }),
   z.object({
+    /** Garage (30 Nov 2026): a seller replied "I have this part" to the buyer's post. */
+    template: z.literal("garage-reply"),
+    to: z.string().email(),
+    data: z.object({
+      fullName: z.string(),
+      postReference: z.string(),
+      partName: z.string(),
+      sellerName: z.string(),
+      sellerPlace: z.string(),
+      chatUrl: z.string().url(),
+    }),
+  }),
+  z.object({
     /** A buyer sent the seller a quote request. */
     template: z.literal("rfq-new"),
     to: z.string().email(),

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, bigint, boolean, check, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 /**
  * Database tables. Every module's tables are declared in this one file so
@@ -552,7 +552,8 @@ export const rfqNeededBy = pgEnum("rfq_needed_by", ["asap", "one_week", "two_wee
 
 /**
  * Quote requests: one buyer asks one seller about one of the seller's
- * products (developer decision, 15 Nov 2026). Never deleted (business
+ * products (developer decision, 15 Nov 2026), or (Garage, 30 Nov 2026) a
+ * seller replies to a buyer's Garage post with "I have this part". Never deleted (business
  * record); closed requests keep their final status. Status changes only
  * through RFQ_TRANSITIONS in rfq.service.ts, as conditional updates.
  *
@@ -572,9 +573,13 @@ export const rfqs = pgTable(
     sellerUserId: uuid("seller_user_id")
       .notNull()
       .references(() => users.id),
-    productId: uuid("product_id")
-      .notNull()
-      .references(() => products.id),
+    /** The seller's product asked about; null for a Garage reply. */
+    productId: uuid("product_id").references(() => products.id),
+    /**
+     * Garage (30 Nov 2026): the buyer's post a seller replied to ("I have this
+     * part"). Exactly one of product_id and garage_post_id is set.
+     */
+    garagePostId: uuid("garage_post_id").references((): AnyPgColumn => garagePosts.id),
     requestKey: uuid("request_key").notNull(),
     partName: text("part_name").notNull(),
     partNumber: text("part_number"),
@@ -617,6 +622,11 @@ export const rfqs = pgTable(
     index("rfqs_open_expires_idx")
       .on(table.expiresAt)
       .where(sql`${table.status} = 'open'`),
+    // Garage: one reply per seller and post (also counts a post's replies).
+    uniqueIndex("rfqs_garage_seller_idx")
+      .on(table.garagePostId, table.sellerUserId)
+      .where(sql`${table.garagePostId} IS NOT NULL`),
+    check("rfqs_source", sql`(${table.productId} IS NULL) <> (${table.garagePostId} IS NULL)`),
     check("rfqs_quantity", sql`${table.quantity} BETWEEN 1 AND 100000`),
     check("rfqs_country", sql`${table.deliveryCountry} IN ('OM','AE','SA','QA','KW','BH')`),
     check("rfqs_buyer_not_seller", sql`${table.buyerUserId} <> ${table.sellerUserId}`),

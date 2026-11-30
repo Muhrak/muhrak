@@ -209,11 +209,17 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <BuyerPhotos urls={rfq.buyerPhotoUrls} label={rfq.buyerPhotoUrls.length > 1 ? "Buyer's photos of the part" : "Buyer's photo of the part"} />
 
       <div className="flex flex-col gap-2.5">
-        <p className="text-sm font-medium text-text-strong">Asked about</p>
-        <Link href={`/seller/products/${rfq.product.id}`} className={cn("flex w-fit max-w-full items-center gap-4 rounded-[16px] hover:underline", focusRing)}>
-          <Thumb src={rfq.product.photoUrl} size="lg" />
-          <span className="min-w-0 truncate text-[15px] font-medium text-text-strong">{rfq.product.name}</span>
-        </Link>
+        <p className="text-sm font-medium text-text-strong">{rfq.product ? "Asked about" : "You replied to"}</p>
+        {rfq.product ? (
+          <Link href={`/seller/products/${rfq.product.id}`} className={cn("flex w-fit max-w-full items-center gap-4 rounded-[16px] hover:underline", focusRing)}>
+            <Thumb src={rfq.product.photoUrl} size="lg" />
+            <span className="min-w-0 truncate text-[15px] font-medium text-text-strong">{rfq.product.name}</span>
+          </Link>
+        ) : rfq.garagePost ? (
+          <Link href={`/garage/${rfq.garagePost.id}`} className={cn("w-fit max-w-full truncate rounded-sm text-[15px] font-medium text-text-strong hover:underline", focusRing)}>
+            Garage post {rfq.garagePost.reference}
+          </Link>
+        ) : null}
       </div>
 
       <Link

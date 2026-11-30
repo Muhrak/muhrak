@@ -19,4 +19,6 @@ export const SELLER_NAV_LINKS: { label: string; href?: string }[] = [
   { label: "Resources" },
   { label: "Pricing", href: "#faq" },
   { label: "Muhrak AI", href: "#muhrak-ai" },
+  // Buyers' posts of parts they could not find (30 Nov 2026).
+  { label: "Garage", href: "/garage" },
 ];

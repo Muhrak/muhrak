@@ -212,6 +212,54 @@ export async function closePost(buyerUserId: string, id: string, now = new Date(
   return toPost(row, now);
 }
 
+// ---------------------------------------------------------------- for the rfq module (seller replies)
+
+/**
+ * What a seller's "I have this part" reply needs: an OPEN, unexpired post
+ * whose buyer is not suspended. Undefined otherwise (looks like it does not exist).
+ */
+export async function getPostForReply(id: string, now = new Date()): Promise<
+  | {
+      id: string;
+      reference: string;
+      buyerUserId: string;
+      partName: string;
+      partNumber: string | null;
+      fitment: string | null;
+      quantity: number;
+      neededBy: GaragePostRow["neededBy"];
+      deliveryCountry: GccCountry;
+      deliveryCity: string;
+      note: string | null;
+      photoUploadIds: string[];
+    }
+  | undefined
+> {
+  const row = await repo.findPost(id);
+  if (!row || effective(row, now).status !== "open" || (await isUserSuspended(row.buyerUserId))) return undefined;
+  const photos = (await repo.listPhotos([row.id])).get(row.id) ?? [];
+  return {
+    id: row.id,
+    reference: reference(row.number),
+    buyerUserId: row.buyerUserId,
+    partName: row.partName,
+    partNumber: row.partNumber,
+    fitment: row.fitment,
+    quantity: row.quantity,
+    neededBy: row.neededBy,
+    deliveryCountry: row.deliveryCountry as GccCountry,
+    deliveryCity: row.deliveryCity,
+    note: row.note,
+    photoUploadIds: photos,
+  };
+}
+
+/** Post references ("GP-1001") by id, for requests that came from the Garage. */
+export async function getPostReferences(ids: string[]): Promise<Map<string, string>> {
+  const rows = await repo.findPosts([...new Set(ids)]);
+  return new Map(rows.map((row) => [row.id, reference(row.number)]));
+}
+
 // ---------------------------------------------------------------- helpers
 
 function encodeCursor(row: GaragePostRow): string {

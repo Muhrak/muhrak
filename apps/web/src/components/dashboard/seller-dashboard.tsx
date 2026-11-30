@@ -73,7 +73,7 @@ export function SellerDashboard() {
                 <ListRow
                   key={rfq.id}
                   href={`/seller/rfq-inbox?id=${encodeURIComponent(rfq.id)}`}
-                  photo={rfq.product.photoUrl}
+                  photo={rfq.product?.photoUrl ?? null}
                   title={rfq.partName}
                   meta={`${rfq.reference} · ${quantityLabel(rfq.quantity, rfq.unit)} · ${rfq.deliveryCity}`}
                   side={<RfqChip tone={status.tone}>{status.label}</RfqChip>}

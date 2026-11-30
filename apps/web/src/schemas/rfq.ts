@@ -6,7 +6,9 @@ import { gccCountrySchema } from "./seller";
  * Quote requests (RFQs), Day 9. A buyer asks ONE seller for a price on one
  * of that seller's live products (developer decision, 15 Nov 2026: one
  * seller per request, as in Figma "Request quote – Sent v2"). To ask three
- * sellers, the buyer sends three requests.
+ * sellers, the buyer sends three requests. Garage (30 Nov 2026): a seller
+ * replying "I have this part" to a buyer's post also makes a request, for
+ * that post instead of a product (POST /v1/seller/rfqs/garage/:postId).
  *
  * Lifecycle (transitions in rfq.service.ts, one place):
  *   open -> quoted    (seller sends a quotation; Day 11)
@@ -141,11 +143,16 @@ const rfqBaseSchema = z.object({
   buyerPhotoUrl: z.string().url().nullable(),
   /** Every photo the buyer shared (up to 4), short-lived links, first one first: only on a single request; empty in lists. */
   buyerPhotoUrls: z.array(z.string().url()),
-  product: z.object({
-    id: z.string().uuid(),
-    name: z.string(),
-    photoUrl: z.string().url().nullable(),
-  }),
+  /** The seller's product the request is about; null when it came from a Garage post. */
+  product: z
+    .object({
+      id: z.string().uuid(),
+      name: z.string(),
+      photoUrl: z.string().url().nullable(),
+    })
+    .nullable(),
+  /** Garage (30 Nov 2026): the buyer's post the seller replied to ("I have this part"). */
+  garagePost: z.object({ id: z.string().uuid(), reference: z.string() }).nullable(),
   createdAt: z.string(),
   expiresAt: z.string(),
   closedAt: z.string().nullable(),
@@ -193,3 +200,6 @@ export type BuyerRfqResponse = z.infer<typeof buyerRfqResponseSchema>;
 
 export const sellerRfqResponseSchema = z.object({ rfq: sellerRfqSchema });
 export type SellerRfqResponse = z.infer<typeof sellerRfqResponseSchema>;
+
+/** Garage replies a post can get (developer-approved default, 30 Nov 2026). */
+export const GARAGE_MAX_REPLIES = 10;

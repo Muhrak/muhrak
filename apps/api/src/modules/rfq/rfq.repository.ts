@@ -13,7 +13,7 @@ export function inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
 
 export type NewRfq = Omit<
   typeof rfqs.$inferInsert,
-  "id" | "number" | "status" | "sellerSeenAt" | "declineReason" | "closedAt" | "chatOpenedAt" | "createdAt" | "updatedAt"
+  "id" | "number" | "status" | "declineReason" | "closedAt" | "chatOpenedAt" | "createdAt" | "updatedAt"
 > & { at: Date };
 
 /**
@@ -74,17 +74,40 @@ export async function findByRequestKey(buyerUserId: string, requestKey: string):
   return rows[0];
 }
 
+// ---------------------------------------------------------------- Garage replies (30 Nov 2026)
+
+/** This seller's reply to a Garage post, if any (rfqs_garage_seller_idx). */
+export async function findGarageReply(garagePostId: string, sellerUserId: string): Promise<RfqRow | undefined> {
+  const rows = await db
+    .select()
+    .from(rfqs)
+    .where(and(eq(rfqs.garagePostId, garagePostId), eq(rfqs.sellerUserId, sellerUserId)))
+    .limit(1);
+  return rows[0];
+}
+
+/** Serialise replies to one post until the transaction ends (so the reply cap holds under parallel clicks). */
+export async function lockGaragePost(tx: Tx, garagePostId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`garage-reply:${garagePostId}`}))`);
+}
+
+/** Replies a post has (rfqs_garage_seller_idx). */
+export async function countGarageReplies(tx: Tx, garagePostId: string): Promise<number> {
+  const rows = await tx.select({ count: sql<number>`count(*)::int` }).from(rfqs).where(eq(rfqs.garagePostId, garagePostId));
+  return rows[0]?.count ?? 0;
+}
+
 export async function findRfq(id: string): Promise<RfqRow | undefined> {
   const rows = await db.select().from(rfqs).where(eq(rfqs.id, id)).limit(1);
   return rows[0];
 }
 
-/** Open (not yet expired) requests of a buyer: the abuse cap. */
+/** Open (not yet expired) requests a buyer SENT: the abuse cap. Garage replies are started by sellers, so they do not count. */
 export async function countOpenForBuyer(buyerUserId: string, now: Date): Promise<number> {
   const rows = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(rfqs)
-    .where(and(eq(rfqs.buyerUserId, buyerUserId), eq(rfqs.status, "open"), sql`${rfqs.expiresAt} > ${now}`));
+    .where(and(eq(rfqs.buyerUserId, buyerUserId), eq(rfqs.status, "open"), sql`${rfqs.expiresAt} > ${now}`, isNull(rfqs.garagePostId)));
   return rows[0]?.count ?? 0;
 }
 

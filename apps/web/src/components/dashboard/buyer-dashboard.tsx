@@ -76,7 +76,7 @@ export function BuyerDashboard() {
                 <ListRow
                   key={rfq.id}
                   href={`/buyer/requests?id=${encodeURIComponent(rfq.id)}`}
-                  photo={rfq.product.photoUrl}
+                  photo={rfq.product?.photoUrl ?? null}
                   title={rfq.partName}
                   meta={`${rfq.reference} · ${rfq.seller.companyName} · ${quantityLabel(rfq.quantity, rfq.unit)}`}
                   side={<RfqChip tone={status.tone}>{status.label}</RfqChip>}
