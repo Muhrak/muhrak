@@ -1509,7 +1509,10 @@ Still open (Day 4 admin):
   find a part posts it (photos + details); sellers browse posts and
   approach, then the usual chat, quote and order. **Not started: wait for
   the developer's go and full details**; open questions are listed in the
-  plan. (The footer "Garage" link removed on Day 16 can come back with it.)
+  plan. Correction (30 Nov): Garage is its own public page `/garage`
+  (buyer nav link; seller nav too), not in either dashboard; a seller's
+  "I have this part" opens seller Messages with the request card in the
+  chat. (The footer "Garage" link removed on Day 16 can come back with it.)
 
 - **30 Nov: Day 16 legal and finish.** New public pages `/terms`,
   `/privacy`, `/cancellation-policy` (cash on delivery steps, cancelling,

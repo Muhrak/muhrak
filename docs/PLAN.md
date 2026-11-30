@@ -276,26 +276,38 @@ Added by the developer on 30 Nov 2026. The concept so far:
 - **Why:** a buyer who cannot find a part on Muhrak (no product, no
   matched seller) posts a "Garage" request instead: "I'm looking for this
   part".
-- **Buyer side:** a Garage page in the buyer dashboard. The buyer creates a
-  post with photos and details (part name, part number, fitment, quantity,
-  needed by, delivery city, note), and sees and closes their own posts.
-- **Seller side:** sellers browse the open Garage posts and read them. A
-  seller who has the part approaches the buyer, and from there it is the
-  same flow as the main loop: chat → quotation → cash on delivery order.
-- **To build on what exists:** reuse the RFQ, chat, quote and order
-  modules rather than a second flow; a seller's approach creates that
-  seller's request and chat.
+- **Where it lives (developer correction, 30 Nov):** NOT in the buyer or
+  seller dashboard. Garage is its own section of the site, like Sellers:
+  the "Garage" link already in the buyer landing nav opens a new `/garage`
+  page (also added to the seller landing nav).
+- **Buyer:** on `/garage` the buyer posts a part with photos and details
+  (part name, part number, fitment, quantity, needed by, delivery city,
+  note), and sees and closes their own posts there. Also offered when
+  search or Muhrak AI finds nothing (prefilled).
+- **Seller:** browses the posts on `/garage` and opens one. "I have this
+  part" (seller sign-in needed) takes the seller to the **seller dashboard
+  Messages**, with the chat open and the post's request card already in
+  it; from there the same flow as the main loop: quotation → cash on
+  delivery order.
+- **To build on what exists:** a post is an "open" quote request in the
+  RFQ module; a seller's approach adds that seller to the request and
+  opens its chat, so chat, quote and order are reused, not rebuilt.
+- **Isolation on one public page:** buyer actions use only the buyer
+  session and seller actions only the seller session; a visitor sees the
+  posts and is asked to sign in on the right side.
 - **Rules to keep:** the security standard and buyer/seller isolation
   (sellers never see the buyer's email, phone or address on a post); only
-  verified, unsuspended sellers see posts and approach; uploads checked
-  and private (signed URLs); posts expire; rate limits on posting and
+  verified, unsuspended sellers approach; uploads checked, stored
+  privately and shown through short-lived signed URLs; posts expire; rate limits on posting and
   approaching; admin can hide a post (audited); every list paginated and
   indexed; abuse tests.
-- **Open, for the developer:** who sees a post (all verified sellers, or
-  only sellers in the category or country); whether a post needs admin
-  approval before sellers see it; how long a post stays open; limits on
-  posts per buyer; whether the buyer is told each time a seller
-  approaches (email); whether AI fills the post from the photo.
+- **Suggested defaults (developer to confirm):** posts visible to
+  everyone on `/garage`, but only verified sellers can approach; a post
+  shows the buyer's first name and city only; no admin approval (admin can
+  hide); open 14 days, then expires (repost possible); 5 open posts per
+  buyer; one approach per seller per post, at most 10 sellers per post;
+  email the buyer on the first approach; phone numbers and emails blocked
+  in the note.
 - **Aim:** a buyer posts a part they could not find, a seller approaches,
   and it ends in a quotation and an order.
 
