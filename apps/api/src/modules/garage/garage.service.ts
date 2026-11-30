@@ -1,0 +1,231 @@
+import {
+  GARAGE_LIMITS,
+  GARAGE_POST_DAYS,
+  GCC_COUNTRY_NAMES,
+  type BuyerGarageListResponse,
+  type GaragePost,
+  type GaragePostCard,
+  type GaragePostCreateInput,
+  type GaragePostStatus,
+  type GarageListQuery,
+  type GarageListResponse,
+  type GccCountry,
+} from "../../schemas";
+import type { GaragePostRow } from "../../db/schema";
+import { badRequest, conflict, forbidden, notFound } from "../../shared/errors";
+import { logger } from "../../shared/logger";
+import { getSuspendedUserIds, getUsersByIds, isUserSuspended } from "../auth";
+import { attachUploadsInTx, getDownloadLink } from "../upload";
+import * as repo from "./garage.repository";
+
+/**
+ * Garage (developer request, 30 Nov 2026): buyers post parts they could not
+ * find on Muhrak; anyone can browse the open posts on /garage.
+ *
+ * Rules:
+ * - Buyer endpoints act only on the buyer's own posts; anyone else's post
+ *   looks like one that does not exist (404).
+ * - The public board and a public post show only open, unexpired posts of
+ *   buyers who are not suspended, with the buyer's FIRST name and city only.
+ * - The photos are the buyer's own ready part photos, attached in the same
+ *   transaction as the post (all or nothing), never reused.
+ * - The same post key returns the first post (double submit). At most
+ *   GARAGE_LIMITS.maxOpenPerBuyer open posts per buyer.
+ * - Status changes follow GARAGE_TRANSITIONS only, as conditional updates.
+ * - Posts are never deleted.
+ */
+
+const EXPIRY_MS = GARAGE_POST_DAYS * 86_400_000;
+const NOT_FOUND = "This post is not available. It may be closed or expired.";
+/** How long a link to a post's photo works. Lists may be cached briefly, so well beyond that. */
+export const GARAGE_PHOTO_LINK_SECONDS = 15 * 60;
+
+/** The one place that says which status changes are allowed, and who may make them. */
+export const GARAGE_TRANSITIONS = {
+  close: { by: "buyer", from: ["open"], to: "closed" },
+  /** Counted on read (effective()): an open post past expires_at is expired. */
+  expire: { by: "system", from: ["open"], to: "expired" },
+} as const satisfies Record<string, { by: "buyer" | "admin" | "system"; from: readonly GaragePostStatus[]; to: GaragePostStatus }>;
+
+// ---------------------------------------------------------------- mapping
+
+function effective(row: GaragePostRow, now: Date): { status: GaragePostStatus; closedAt: Date | null } {
+  if (row.status === "open" && row.expiresAt.getTime() <= now.getTime()) return { status: "expired", closedAt: row.expiresAt };
+  return { status: row.status, closedAt: row.closedAt };
+}
+
+export function reference(number: number): string {
+  return `GP-${number}`;
+}
+
+/** "Basil Al Harthy" -> "Basil". Never more than the first word. */
+export function firstName(fullName: string | undefined): string {
+  return fullName?.trim().split(/\s+/)[0]?.slice(0, 40) || "Buyer";
+}
+
+async function link(uploadId: string, now: Date): Promise<string | null> {
+  try {
+    return (await getDownloadLink(uploadId, GARAGE_PHOTO_LINK_SECONDS, now)).url;
+  } catch (error) {
+    logger.warn({ uploadId, err: { message: (error as Error).message } }, "Could not link a garage photo");
+    return null;
+  }
+}
+
+/** Cards for rows the caller may already see. Links only the first photo of each. */
+async function toCards(rows: GaragePostRow[], now: Date): Promise<GaragePostCard[]> {
+  if (rows.length === 0) return [];
+  const [photos, users] = await Promise.all([repo.listPhotos(rows.map((row) => row.id)), getUsersByIds(rows.map((row) => row.buyerUserId))]);
+  const names = new Map(users.map((user) => [user.id, user.fullName]));
+  return Promise.all(
+    rows.map(async (row) => {
+      const state = effective(row, now);
+      const uploads = photos.get(row.id) ?? [];
+      return {
+        id: row.id,
+        reference: reference(row.number),
+        status: state.status,
+        partName: row.partName,
+        partNumber: row.partNumber,
+        fitment: row.fitment,
+        quantity: row.quantity,
+        condition: row.condition,
+        neededBy: row.neededBy,
+        deliveryCity: row.deliveryCity,
+        deliveryCountryName: GCC_COUNTRY_NAMES[row.deliveryCountry as GccCountry] ?? row.deliveryCountry,
+        buyerFirstName: firstName(names.get(row.buyerUserId)),
+        photoUrl: uploads[0] ? await link(uploads[0], now) : null,
+        photoCount: uploads.length,
+        createdAt: row.createdAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+        closedAt: state.closedAt?.toISOString() ?? null,
+      };
+    }),
+  );
+}
+
+/** A single post the caller may see, with every photo linked. */
+async function toPost(row: GaragePostRow, now: Date): Promise<GaragePost> {
+  const [card] = await toCards([row], now);
+  if (!card) throw new Error("Garage mapping failed");
+  const uploads = (await repo.listPhotos([row.id])).get(row.id) ?? [];
+  const urls = (await Promise.all(uploads.map((uploadId) => link(uploadId, now)))).filter((url): url is string => url !== null);
+  return { ...card, note: row.note, photoUrls: urls };
+}
+
+// ---------------------------------------------------------------- public
+
+/** The board: open posts, newest first. Suspended buyers' posts are left out. */
+export async function listOpenPosts(query: GarageListQuery, now = new Date()): Promise<GarageListResponse> {
+  const suspended = [...(await getSuspendedUserIds())];
+  const rows = await repo.listOpen({ now, excludeBuyerIds: suspended, cursor: decodeCursor(query.cursor), limit: query.limit + 1 });
+  const page = rows.slice(0, query.limit);
+  const last = page.at(-1);
+  return { items: await toCards(page, now), nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null };
+}
+
+/** One post for anyone: only while it is open and its buyer is not suspended. */
+export async function getOpenPost(id: string, now = new Date()): Promise<GaragePost> {
+  const row = await repo.findPost(id);
+  if (!row || effective(row, now).status !== "open" || (await isUserSuspended(row.buyerUserId))) throw notFound(NOT_FOUND);
+  return toPost(row, now);
+}
+
+// ---------------------------------------------------------------- buyer
+
+export async function createPost(buyerUserId: string, input: GaragePostCreateInput, now = new Date()): Promise<{ post: GaragePost; created: boolean }> {
+  // Same form sent again (double click, retry after a lost answer): the first post.
+  const repeat = await repo.findByPostKey(buyerUserId, input.postKey);
+  if (repeat) return { post: await toPost(repeat, now), created: false };
+
+  if ((await repo.countOpenForBuyer(buyerUserId, now)) >= GARAGE_LIMITS.maxOpenPerBuyer) {
+    throw forbidden(`You have ${GARAGE_LIMITS.maxOpenPerBuyer} open posts. Close one you no longer need before posting another.`);
+  }
+
+  const row = await repo.inTransaction(async (tx) => {
+    // Checked again under a per-buyer lock: two posts sent at the same moment cannot pass the limit together.
+    await repo.lockBuyer(tx, buyerUserId);
+    if ((await repo.countOpenForBuyer(buyerUserId, now, tx)) >= GARAGE_LIMITS.maxOpenPerBuyer) {
+      throw forbidden(`You have ${GARAGE_LIMITS.maxOpenPerBuyer} open posts. Close one you no longer need before posting another.`);
+    }
+    const created = await repo.insertPost(tx, {
+      buyerUserId,
+      postKey: input.postKey,
+      partName: input.partName,
+      partNumber: input.partNumber,
+      fitment: input.fitment,
+      quantity: input.quantity,
+      condition: input.condition,
+      neededBy: input.neededBy,
+      deliveryCountry: input.deliveryCountry,
+      deliveryCity: input.deliveryCity,
+      note: input.note,
+      expiresAt: new Date(now.getTime() + EXPIRY_MS),
+      at: now,
+    });
+    if (!created) return undefined;
+    // The buyer's own checked part photos, each usable once; any problem rolls the post back.
+    await attachUploadsInTx(tx, buyerUserId, input.photoUploadIds, "part_photo", now);
+    await repo.insertPhotos(tx, created.id, input.photoUploadIds);
+    return created;
+  });
+
+  if (!row) {
+    // Lost a race with the same post key.
+    const raced = await repo.findByPostKey(buyerUserId, input.postKey);
+    if (raced) return { post: await toPost(raced, now), created: false };
+    throw conflict("This post was just sent. Reload the page to see it.");
+  }
+  logger.info({ postId: row.id }, "Garage post created");
+  return { post: await toPost(row, now), created: true };
+}
+
+async function ownPost(buyerUserId: string, id: string): Promise<GaragePostRow> {
+  const row = await repo.findPost(id);
+  if (!row || row.buyerUserId !== buyerUserId) throw notFound(NOT_FOUND);
+  return row;
+}
+
+export async function getBuyerPost(buyerUserId: string, id: string, now = new Date()): Promise<GaragePost> {
+  return toPost(await ownPost(buyerUserId, id), now);
+}
+
+export async function listBuyerPosts(buyerUserId: string, query: GarageListQuery, now = new Date()): Promise<BuyerGarageListResponse> {
+  const [rows, openCount] = await Promise.all([
+    repo.listForBuyer({ buyerUserId, cursor: decodeCursor(query.cursor), limit: query.limit + 1 }),
+    repo.countOpenForBuyer(buyerUserId, now),
+  ]);
+  const page = rows.slice(0, query.limit);
+  const last = page.at(-1);
+  return { items: await toCards(page, now), nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null, openCount };
+}
+
+export async function closePost(buyerUserId: string, id: string, now = new Date()): Promise<GaragePost> {
+  const current = await ownPost(buyerUserId, id);
+  const t = GARAGE_TRANSITIONS.close;
+  const row = await repo.transition({ id, buyerUserId, from: [...t.from], to: t.to, at: now });
+  if (!row) {
+    const state = effective(current, now).status;
+    if (state === "open") throw conflict("This post was just changed. Reload to see its current state.");
+    throw conflict(`This post is already ${state === "removed" ? "removed" : state}.`);
+  }
+  return toPost(row, now);
+}
+
+// ---------------------------------------------------------------- helpers
+
+function encodeCursor(row: GaragePostRow): string {
+  return Buffer.from(JSON.stringify([row.createdAt.toISOString(), row.id])).toString("base64url");
+}
+
+function decodeCursor(cursor: string | undefined): repo.ListCursor | null {
+  if (!cursor) return null;
+  try {
+    const [at, id] = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as [unknown, unknown];
+    const date = typeof at === "string" ? new Date(at) : null;
+    if (!date || Number.isNaN(date.getTime()) || typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error("bad");
+    return { at: date, id };
+  } catch {
+    throw badRequest("This page link is not valid. Go back to the first page.");
+  }
+}

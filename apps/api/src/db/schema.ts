@@ -1204,3 +1204,79 @@ export const chatPhotos = pgTable(
 );
 export type ChatPhotoRow = typeof chatPhotos.$inferSelect;
 
+
+// ---------------------------------------------------------------- garage (30 Nov 2026)
+
+export const garagePostStatus = pgEnum("garage_post_status", ["open", "closed", "expired", "removed"]);
+export const garageCondition = pgEnum("garage_condition", ["any", "new", "used"]);
+
+/**
+ * Garage posts (developer request, 30 Nov 2026): a buyer who could not find a
+ * part posts it on the public /garage board. Never deleted (business record);
+ * status changes only through GARAGE_TRANSITIONS in garage.service.ts, as
+ * conditional updates. An open post past expires_at counts as expired.
+ *
+ * - (buyer, post_key) is unique: a double submit returns the first post.
+ */
+export const garagePosts = pgTable(
+  "garage_posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Human reference "GP-<number>". */
+    number: integer("number").notNull().generatedAlwaysAsIdentity({ startWith: 1001 }),
+    buyerUserId: uuid("buyer_user_id")
+      .notNull()
+      .references(() => users.id),
+    postKey: uuid("post_key").notNull(),
+    partName: text("part_name").notNull(),
+    partNumber: text("part_number"),
+    fitment: text("fitment"),
+    quantity: integer("quantity").notNull(),
+    condition: garageCondition("condition").notNull(),
+    neededBy: rfqNeededBy("needed_by").notNull(),
+    deliveryCountry: text("delivery_country").notNull(),
+    deliveryCity: text("delivery_city").notNull(),
+    note: text("note"),
+    status: garagePostStatus("status").notNull().default("open"),
+    expiresAt: timestamp("expires_at", { withTimezone: true, precision: 3 }).notNull(),
+    closedAt: timestamp("closed_at", { withTimezone: true, precision: 3 }),
+    // Millisecond precision (like JavaScript dates) so list cursors are exact.
+    createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("garage_posts_number_idx").on(table.number),
+    uniqueIndex("garage_posts_buyer_key_idx").on(table.buyerUserId, table.postKey),
+    // The buyer's own posts, newest first (keyset cursor on created_at, id).
+    index("garage_posts_buyer_created_idx").on(table.buyerUserId, table.createdAt, table.id),
+    // The public board: open posts, newest first.
+    index("garage_posts_open_created_idx")
+      .on(table.createdAt, table.id)
+      .where(sql`${table.status} = 'open'`),
+    check("garage_posts_quantity", sql`${table.quantity} BETWEEN 1 AND 100000`),
+    check("garage_posts_country", sql`${table.deliveryCountry} IN ('OM','AE','SA','QA','KW','BH')`),
+    check("garage_posts_closed_at", sql`(${table.status} = 'open') = (${table.closedAt} IS NULL)`),
+  ],
+);
+export type GaragePostRow = typeof garagePosts.$inferSelect;
+
+/**
+ * A post's photos (1-4), the buyer's own cleaned part photos, at positions
+ * 0-3. Kept private in storage; shown through short-lived links. Never deleted.
+ */
+export const garagePostPhotos = pgTable(
+  "garage_post_photos",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => garagePosts.id),
+    uploadId: uuid("upload_id")
+      .notNull()
+      .unique()
+      .references(() => uploads.id),
+    position: integer("position").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.postId, table.position] }), check("garage_post_photos_position", sql`${table.position} BETWEEN 0 AND 3`)],
+);
+export type GaragePostPhotoRow = typeof garagePostPhotos.$inferSelect;

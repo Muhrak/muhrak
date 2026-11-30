@@ -410,7 +410,8 @@ type FooterLink = { label: string; href?: string };
 
 /**
  * Every link goes to a real page (Day 16, 30 Nov 2026): the legal pages are
- * built; "Garage", "About us" and "Careers" were removed until they exist.
+ * built; "About us" and "Careers" were removed until they exist. Garage
+ * came back on 30 Nov 2026 with its page.
  */
 const FOOTER_COLUMNS: { title: string; links: FooterLink[] }[] = [
   {
@@ -418,6 +419,7 @@ const FOOTER_COLUMNS: { title: string; links: FooterLink[] }[] = [
     links: [
       { label: "Sellers", href: "/sellers" },
       { label: "Muhrak AI", href: "/ai" },
+      { label: "Garage", href: "/garage" },
     ],
   },
   {

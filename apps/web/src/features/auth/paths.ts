@@ -58,5 +58,7 @@ export function afterLoginPath(side: AuthSide, next: string | null | undefined):
   // A buyer sent to login from the public part search, Muhrak AI, a seller's page or one of its product pages
   // goes back to it (and its photo result or open quote form, kept in the query).
   if (side === "buyer" && /^\/(search|ai|sellers\/[0-9a-f-]{36}(\/products\/[0-9a-f-]{36})?)(\?|$)/i.test(next)) return next;
+  // Garage (30 Nov 2026): the board, a post, or the "Post a part" form.
+  if (side === "buyer" && /^\/garage(\/new|\/[0-9a-f-]{36})?(\?|$)/i.test(next)) return next;
   return home;
 }

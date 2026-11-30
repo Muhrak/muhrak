@@ -68,3 +68,28 @@ export async function attach(
     .returning();
   return rows[0];
 }
+
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Attach several ready uploads at once, inside the caller's transaction (all
+ * or nothing: the caller rolls back unless every one was attached). Same
+ * conditions as `attach`.
+ */
+export async function attachMany(tx: Tx, ids: string[], ownerUserId: string, purpose: UploadRow["purpose"], at: Date): Promise<number> {
+  if (ids.length === 0) return 0;
+  const rows = await tx
+    .update(uploads)
+    .set({ attachedAt: at })
+    .where(
+      and(
+        inArray(uploads.id, ids),
+        eq(uploads.ownerUserId, ownerUserId),
+        eq(uploads.purpose, purpose),
+        eq(uploads.status, "ready"),
+        isNull(uploads.attachedAt),
+      ),
+    )
+    .returning({ id: uploads.id });
+  return rows.length;
+}

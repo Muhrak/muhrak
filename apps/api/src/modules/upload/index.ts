@@ -4,6 +4,7 @@
 export { uploadRouter } from "./upload.routes";
 export {
   attachUpload,
+  attachUploadsInTx,
   getDownloadLink,
   getOwnedPartPhotoLink,
   getOwnedPhotoForAi,

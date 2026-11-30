@@ -6,6 +6,7 @@ import { adminRouter } from "./modules/admin";
 import { buyerAiRouter, sellerAiRouter } from "./modules/ai";
 import { buyerChatRouter, sellerChatRouter } from "./modules/chat";
 import { authRouter } from "./modules/auth";
+import { buyerGarageRouter, garageRouter } from "./modules/garage";
 import { catalogRouter, sellerProductsRouter } from "./modules/catalog";
 import { healthRouter } from "./modules/health/health.routes";
 import { maintenanceGate, statusRouter } from "./modules/maintenance";
@@ -52,8 +53,10 @@ export function createApp() {
   // Public: verified sellers and their live products.
   v1.use("/sellers", storefrontRouter);
   v1.use("/parts", partSearchRouter);
+  v1.use("/garage", garageRouter);
   // The signed-in buyer's own data.
   v1.use("/buyer/rfqs", buyerRfqRouter);
+  v1.use("/buyer/garage", buyerGarageRouter);
   v1.use("/buyer/quotes", buyerQuoteRouter);
   v1.use("/buyer/orders", buyerOrderPayRouter);
   v1.use("/buyer/orders", buyerOrderRouter);

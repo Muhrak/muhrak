@@ -230,6 +230,17 @@ export async function attachUpload(userId: string, uploadId: string, purpose: Up
 }
 
 /**
+ * For other modules, inside THEIR transaction: attach several of the caller's
+ * own ready uploads of one purpose at once. Throws (so the transaction rolls
+ * back) unless every one could be attached: someone else's file, another
+ * purpose, a file still being checked or one already used elsewhere.
+ */
+export async function attachUploadsInTx(tx: repo.Tx, userId: string, uploadIds: string[], purpose: UploadPurpose, at = new Date()): Promise<void> {
+  const attached = await repo.attachMany(tx, uploadIds, userId, purpose, at);
+  if (attached !== uploadIds.length) throw badRequest("A photo cannot be used. Please upload it again.");
+}
+
+/**
  * For other modules: the public URLs of ready product photos (after they
  * checked the product may be shown). Unknown or not-ready ids are left out.
  */

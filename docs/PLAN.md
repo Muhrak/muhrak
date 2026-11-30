@@ -271,7 +271,7 @@ Day 16) moved to "Phase 2".
 - Phone-width check of every buyer and seller screen.
 - **Aim:** every page a visitor can reach is finished.
 
-### Day 16 (added 30 Nov): Garage (not started; waits for the developer's go and full details)
+### Day 16 (added 30 Nov): Garage (buyer side done 30 Nov; seller side next)
 Added by the developer on 30 Nov 2026. The concept so far:
 - **Why:** a buyer who cannot find a part on Muhrak (no product, no
   matched seller) posts a "Garage" request instead: "I'm looking for this

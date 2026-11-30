@@ -1498,6 +1498,31 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **30 Nov: Garage, buyer side** (developer request; seller side next).
+  Public page `/garage` (buyer nav "Garage" link and footer): open posts,
+  newest first, "Show more" pages; signed-in buyers also get "My posts"
+  (every status, "n of 5 open"). `/garage/new` (buyers only; others go to
+  the buyer login and come back): 1-4 photos + part, part number, fits,
+  quantity, condition (new or used / new only / used is fine), needed by,
+  delivery city and country, details. `/garage/[id]`: photos, details,
+  "Posted by <first name>"; the owner sees the status and "Close post"
+  (asks to confirm). API: module `garage` (own tables), public
+  `GET /v1/garage`, `GET /v1/garage/:id` (open posts only, suspended
+  buyers left out, 30 s cache), buyer `GET/POST /v1/buyer/garage`,
+  `GET /v1/buyer/garage/:id`, `POST /v1/buyer/garage/:id/close`. Rules:
+  first name and city only; phone numbers, emails and links refused in
+  the text (API and form); photos are the buyer's own cleaned
+  `part_photo` uploads, attached in the post's transaction (all or
+  nothing, never reused; new `attachUploadsInTx` in the upload module),
+  shown through 15-minute links; post key = no double post; max 5 open
+  posts per buyer (re-checked under a per-buyer lock); open 14 days, then
+  expired (counted on read); posting limited to 10 an hour, 20 a day;
+  transitions in `GARAGE_TRANSITIONS`. Migration `0025` (garage_posts,
+  garage_post_photos, two enums, indexes; additive). 41 service tests;
+  local e2e 50/50 (abuse cases, UI flow, phone width). Local note: the
+  bucket CORS allows `localhost:3000` only, so browser upload tests run
+  against the dev site.
+
 - **30 Nov: landing bottom card points to the other side** (developer
   request). Buyer landing: "Are you a seller? Sell your parts on Muhrak"
   → `/sell`, in the seller orange aurora. Seller landing: "Looking for a
