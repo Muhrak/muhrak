@@ -62,11 +62,14 @@ export function LandingPage() {
       />
       <Faq items={BUYER_FAQ} contact="Have another question? Contact our team." soft />
       <Cta
-        heading={["Your next part is", "one photo away."]}
-        text="Verified sellers, real prices and quotes in hours, not days."
-        button={{ href: FIND_A_PART, label: "Find a part" }}
-        aurora="/landing/cta-aurora.svg"
-        cardEdge="border-glass-edge"
+        // Points to the other side (developer request, 30 Nov 2026): the buyer CTAs are already above.
+        heading={["Are you a seller?", "Sell your parts on Muhrak."]}
+        text="Get quote requests from buyers across the GCC who need parts today."
+        button={{ href: "/sell", label: "Start selling" }}
+        // Seller tone: the seller landing's orange aurora.
+        glow="aurora"
+        aurora="/sell/cta-aurora.svg"
+        cardEdge="border-black/11"
         soft
       />
       <Footer side="buyer" soft />

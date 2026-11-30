@@ -1498,6 +1498,12 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **30 Nov: landing bottom card points to the other side** (developer
+  request). Buyer landing: "Are you a seller? Sell your parts on Muhrak"
+  → `/sell`, in the seller orange aurora. Seller landing: "Looking for a
+  part? Buy on Muhrak" → `/`, in the buyer blue glow. `Cta` has a `glow`
+  prop ("soft" | "aurora"); the section keeps its own page background.
+
 - **30 Nov: Garage added to the plan** (developer request; MVP item 14,
   new "Day 16 (added 30 Nov): Garage" in PLAN.md). A buyer who cannot
   find a part posts it (photos + details); sellers browse posts and

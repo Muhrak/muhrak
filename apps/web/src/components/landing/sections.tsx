@@ -363,16 +363,21 @@ export interface CtaContent {
   button: { href: string; label: string };
   aurora: string;
   cardEdge: string;
-  /** Buyer landing: white page and the Muhrak AI soft glow in the card instead of the aurora. */
+  /** Buyer landing: white page. */
   soft?: boolean;
+  /**
+   * The card's colour: "soft" = the buyer Muhrak AI blue glow, "aurora" = the seller orange aurora.
+   * The card points to the other side (30 Nov 2026), so it takes that side's tone.
+   */
+  glow: "soft" | "aurora";
 }
 
-export function Cta({ heading, text, button, aurora, cardEdge, soft = false }: CtaContent) {
+export function Cta({ heading, text, button, aurora, cardEdge, soft = false, glow }: CtaContent) {
   return (
     <section className={cn("flex flex-col items-center px-4 pb-[120px]", soft ? "bg-white" : "bg-canvas")}>
       <div className={cn("relative h-[360px] w-full max-w-[1160px] overflow-hidden rounded-[24px] border bg-linear-to-b from-white/78 to-white/50", cardEdge)}>
         <Image src="/landing/cta-grid.svg" alt="" width={1160} height={360} className="pointer-events-none absolute top-[-1px] left-[-1px] max-w-none" />
-        {soft ? (
+        {glow === "soft" ? (
           <SoftGlow strength={1.6} />
         ) : (
           <Image

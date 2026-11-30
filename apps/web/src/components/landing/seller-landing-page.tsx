@@ -103,11 +103,14 @@ export function SellerLandingPage() {
       />
       <Faq items={SELLER_FAQ} contact="Have another question? Talk to our seller team." />
       <Cta
-        heading={["Your next buyer is", "one request away."]}
-        text="Set up your store in minutes and start receiving quote requests from across the Gulf."
-        button={{ href: START_SELLING, label: "Start selling now" }}
-        aurora="/sell/cta-aurora.svg"
-        cardEdge="border-black/11"
+        // Points to the other side (developer request, 30 Nov 2026): the seller CTAs are already above.
+        heading={["Looking for a part?", "Buy on Muhrak."]}
+        text="Snap a photo, get quotes from verified sellers across the GCC."
+        button={{ href: "/", label: "Find a part" }}
+        // Buyer tone: the buyer landing's Muhrak AI blue glow.
+        glow="soft"
+        aurora="/landing/cta-aurora.svg"
+        cardEdge="border-glass-edge"
       />
       <Footer side="seller" />
     </div>
