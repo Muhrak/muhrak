@@ -403,13 +403,16 @@ export function Cta({ heading, text, button, aurora, cardEdge, soft = false }: C
 
 type FooterLink = { label: string; href?: string };
 
+/**
+ * Every link goes to a real page (Day 16, 30 Nov 2026): the legal pages are
+ * built; "Garage", "About us" and "Careers" were removed until they exist.
+ */
 const FOOTER_COLUMNS: { title: string; links: FooterLink[] }[] = [
   {
     title: "Buy",
     links: [
       { label: "Sellers", href: "/sellers" },
       { label: "Muhrak AI", href: "/ai" },
-      { label: "Garage" },
     ],
   },
   {
@@ -419,11 +422,15 @@ const FOOTER_COLUMNS: { title: string; links: FooterLink[] }[] = [
       { label: "Seller Centre", href: "/seller/login" },
     ],
   },
-  // Company and legal pages are not built yet (Day 15); they show as plain text until then.
-  { title: "Company", links: [{ label: "About us" }, { label: "Contact us" }, { label: "Careers" }] },
+  { title: "Company", links: [{ label: "Contact us", href: "/contact" }] },
   {
     title: "Help",
-    links: [{ label: "FAQs", href: "#faq" }, { label: "Refund policy" }, { label: "Terms & conditions" }, { label: "Privacy policy" }],
+    links: [
+      { label: "FAQs", href: "#faq" },
+      { label: "Cancellation policy", href: "/cancellation-policy" },
+      { label: "Terms & conditions", href: "/terms" },
+      { label: "Privacy policy", href: "/privacy" },
+    ],
   },
 ];
 
@@ -443,7 +450,8 @@ export function Footer({ side, soft = false }: { side: LandingSide; soft?: boole
               <p className="font-medium text-ink">{column.title}</p>
               {column.links.map((link) =>
                 link.href ? (
-                  <a key={link.label} href={link.href} className="text-ink-tertiary hover:text-ink">
+                  // FAQs: the FAQ section of this side's landing page (the legal pages have none).
+                  <a key={link.label} href={link.href === "#faq" ? `${side === "seller" ? "/sell" : "/"}#faq` : link.href} className="text-ink-tertiary hover:text-ink">
                     {link.label}
                   </a>
                 ) : (

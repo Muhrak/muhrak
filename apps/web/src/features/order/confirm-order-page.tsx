@@ -178,7 +178,10 @@ function ConfirmForm({ quote }: { quote: Quote }) {
         <div className="flex items-center gap-2.5 rounded-[14px] bg-surface px-3.5 py-3">
           <Banknote aria-hidden className="size-5 shrink-0 text-text-muted" />
           <p className="text-sm leading-[1.4] text-text-strong">
-            <span className="font-medium">Cash on delivery.</span> You pay {quote.seller.companyName} when the parts arrive.
+            <span className="font-medium">Cash on delivery.</span> You pay {quote.seller.companyName} when the parts arrive.{" "}
+            <Link href="/cancellation-policy" target="_blank" className="text-text-muted underline hover:text-text-strong">
+              Cancellation policy
+            </Link>
           </p>
         </div>
         <button

@@ -174,6 +174,7 @@ function IndividualForm({ notice }: { notice?: string }) {
       <Button type="submit" disabled={mutation.isPending} className={cn("mt-7", primaryButtonClass)}>
         {mutation.isPending ? "Creating account…" : "Sign Up"}
       </Button>
+      <TermsNotice />
     </form>
   );
 }
@@ -252,6 +253,24 @@ function CompanyForm({ notice, role }: { notice?: string; role: "buyer" | "selle
       <Button type="submit" disabled={mutation.isPending} className={cn("mt-7", primaryButtonClass)}>
         {mutation.isPending ? "Creating account…" : "Sign Up"}
       </Button>
+      <TermsNotice />
     </form>
+  );
+}
+
+/** Shown under every sign-up button (Day 16): what the visitor agrees to by creating an account. */
+function TermsNotice() {
+  return (
+    <p className="mt-4 text-center text-[13px] leading-[1.5] text-ink-tertiary">
+      By signing up you agree to the{" "}
+      <Link href="/terms" target="_blank" className="text-ink underline">
+        Terms and conditions
+      </Link>{" "}
+      and the{" "}
+      <Link href="/privacy" target="_blank" className="text-ink underline">
+        Privacy policy
+      </Link>
+      .
+    </p>
   );
 }

@@ -1498,6 +1498,21 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **30 Nov: Day 16 legal and finish.** New public pages `/terms`,
+  `/privacy`, `/cancellation-policy` (cash on delivery steps, cancelling,
+  refused deliveries, problems, returns), `/contact`; shared layout
+  `components/legal/legal-page.tsx`. Text is Muhrak's own **draft**
+  (developer decision): Oman law, PDPL (Royal Decree 6/2022), operator
+  "Muhrak" (not registered yet); **needs a lawyer's check**, and the
+  operator name/CR number once registered. Support email comes from
+  `NEXT_PUBLIC_SUPPORT_EMAIL` (web env; empty = pages point to Report a
+  problem) - **set it before launch** (needs the domain mailbox). 404
+  (`app/not-found.tsx`), error (`app/error.tsx`) and `global-error.tsx`
+  pages. Footer: every link is real (Garage, About us, Careers removed;
+  "Refund policy" is now "Cancellation policy"; FAQs go to the side's
+  landing). Sign-up forms say "By signing up you agree to the Terms and
+  Privacy policy"; Confirm order links the cancellation policy. Phone check
+  (390 px) of 38 public, buyer and seller screens: all fit, no page errors.
 - **29 Nov: admin "Orders"** (`/admin/orders`, developer request; Day
   15): KPIs (total, in progress, need attention, completed with value),
   views (all, needs attention = open problem reports, waiting for seller,

@@ -263,7 +263,7 @@ Day 16) moved to "Phase 2".
   Nov** (list, detail, resolve problem reports, cancel, internal notes).
 - **Aim:** an admin can follow every order and act on problem reports.
 
-### Day 16, Wed 2 Dec: legal and finish
+### Day 16, Wed 2 Dec: legal and finish (done 30 Nov; legal text is a draft for a lawyer to check)
 - Terms, privacy, cancellation and cash on delivery policy, contact pages;
   404 and error pages.
 - Phone-width check of every buyer and seller screen.
