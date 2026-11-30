@@ -1498,6 +1498,13 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **30 Nov: Garage added to the plan** (developer request; MVP item 14,
+  new "Day 16 (added 30 Nov): Garage" in PLAN.md). A buyer who cannot
+  find a part posts it (photos + details); sellers browse posts and
+  approach, then the usual chat, quote and order. **Not started: wait for
+  the developer's go and full details**; open questions are listed in the
+  plan. (The footer "Garage" link removed on Day 16 can come back with it.)
+
 - **30 Nov: Day 16 legal and finish.** New public pages `/terms`,
   `/privacy`, `/cancellation-policy` (cash on delivery steps, cancelling,
   refused deliveries, problems, returns), `/contact`; shared layout

@@ -54,6 +54,8 @@ shipped half-done.
     AI switch
 12. Landing pages (done); terms, privacy, cancellation policy, contact
 13. Production: domain, backups, monitoring, rate limits
+14. Garage (added 30 Nov 2026): a buyer posts a part they could not find;
+    sellers browse posts and approach, then the usual chat, quote and order
 
 **Phase 2: online payment** (after launch, or earlier if the gateway is
 approved in time; see "Phase 2" below): pay online, refunds, seller
@@ -268,6 +270,34 @@ Day 16) moved to "Phase 2".
   404 and error pages.
 - Phone-width check of every buyer and seller screen.
 - **Aim:** every page a visitor can reach is finished.
+
+### Day 16 (added 30 Nov): Garage (not started; waits for the developer's go and full details)
+Added by the developer on 30 Nov 2026. The concept so far:
+- **Why:** a buyer who cannot find a part on Muhrak (no product, no
+  matched seller) posts a "Garage" request instead: "I'm looking for this
+  part".
+- **Buyer side:** a Garage page in the buyer dashboard. The buyer creates a
+  post with photos and details (part name, part number, fitment, quantity,
+  needed by, delivery city, note), and sees and closes their own posts.
+- **Seller side:** sellers browse the open Garage posts and read them. A
+  seller who has the part approaches the buyer, and from there it is the
+  same flow as the main loop: chat → quotation → cash on delivery order.
+- **To build on what exists:** reuse the RFQ, chat, quote and order
+  modules rather than a second flow; a seller's approach creates that
+  seller's request and chat.
+- **Rules to keep:** the security standard and buyer/seller isolation
+  (sellers never see the buyer's email, phone or address on a post); only
+  verified, unsuspended sellers see posts and approach; uploads checked
+  and private (signed URLs); posts expire; rate limits on posting and
+  approaching; admin can hide a post (audited); every list paginated and
+  indexed; abuse tests.
+- **Open, for the developer:** who sees a post (all verified sellers, or
+  only sellers in the category or country); whether a post needs admin
+  approval before sellers see it; how long a post stays open; limits on
+  posts per buyer; whether the buyer is told each time a seller
+  approaches (email); whether AI fills the post from the photo.
+- **Aim:** a buyer posts a part they could not find, a seller approaches,
+  and it ends in a quotation and an order.
 
 ## Week 4: launch
 
