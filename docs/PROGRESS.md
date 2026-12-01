@@ -1435,11 +1435,10 @@ Security hardening (12 Nov 2026), done and tested (see docs/DEPLOY.md):
   client-sent X-Forwarded-For, so direct calls cannot fake their IP).
 
 Still open (security):
-- **Developer action:** set the same `API_PROXY_SECRET` (32+ random chars)
-  on Railway (service `muhrak`) and Vercel (then redeploy both). Until then
-  every visitor coming through the website shares one per-IP limit (the API
-  sees Vercel's IP), so one attacker could slow logins for everyone for 15
-  minutes. Per-email limits work regardless.
+- (Fixed 1 Dec: `API_PROXY_SECRET` set on Railway and Vercel production,
+  both redeployed; checked with a failed staging login that the API now
+  logs the visitor's own IP, so per-IP limits are per visitor again.
+  Production on Day 18 needs its own, different value on both.)
 - **Developer action:** enable backups on the Railway Postgres volume
   (dashboard, volume, Backups). Plan: also a nightly `pg_dump` job from the
   worker to private storage once the storage provider exists (Day 3).
