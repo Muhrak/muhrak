@@ -1,9 +1,8 @@
 "use client";
 
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { CONDITION_LABELS, formatMoney, PART_SOURCE_LABELS, UNIT_LABELS, type PublicProductResponse } from "@/schemas";
 import { Footer, SiteNav } from "@/components/landing/sections";
 import { PageLoader } from "@/components/ui/logo-loader";
@@ -12,15 +11,18 @@ import { useSession } from "@/features/auth/session";
 import { availability, QuoteRequestDialog, type QuoteTarget } from "@/features/rfq/quote-request-dialog";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { usePublicSellerProduct } from "./api";
-import { LogoTile, softCard, softFocus, SoftHero, VerifiedMark } from "./soft";
+import { usePublicSellerProduct, useSellerProducts } from "./api";
+import { ActionArrow, DetailGallery, DetailHeading, DetailPage, DetailText, detailActionClass, FactList } from "./detail";
+import { ProductCardView } from "./seller-profile";
+import { LogoTile, softFocus, SoftHero, VerifiedMark } from "./soft";
 
 /**
  * /sellers/[id]/products/[productId]: one live product of a verified seller
- * (developer request, 29 Nov 2026), in the Muhrak AI style: photos on the
- * left, the facts on the right, the seller, and one action only: "Request
- * quote" (buyer sign-in needed; visitors go to the buyer login and come back
- * with the form open, ?quote=1).
+ * (developer request, 29 Nov 2026), on the shared detail layout (1 Dec
+ * 2026, `./detail`): photos on the left; name, price, one action ("Request
+ * quote"), description, part details and the seller on the right; more of
+ * the seller's products below. "Request quote" needs a buyer sign-in;
+ * visitors go to the buyer login and come back with the form open (?quote=1).
  */
 export function ProductPage({ sellerId, productId }: { sellerId: string; productId: string }) {
   const query = usePublicSellerProduct(sellerId, productId);
@@ -94,128 +96,83 @@ function Product({ data }: { data: PublicProductResponse }) {
   };
 
   const unit = product.unit === "piece" ? "" : ` / ${UNIT_LABELS[product.unit].one}`;
-  const facts: [string, string][] = [
-    ["Part number", product.partNumbers.join(", ")],
-    ["Brand", product.brand ?? ""],
-    ["Category", product.categoryName],
-    ["Condition", CONDITION_LABELS[product.condition]],
-    ["Part type", product.partSource ? PART_SOURCE_LABELS[product.partSource] : ""],
-    ["Fits", product.fitments.join(", ")],
-  ].filter((row): row is [string, string] => Boolean(row[1]));
+  const details = [
+    { label: "Part number", value: product.partNumbers.join(", ") },
+    { label: "Brand", value: product.brand ?? "" },
+    { label: "Condition", value: CONDITION_LABELS[product.condition] },
+    { label: "Part type", value: product.partSource ? PART_SOURCE_LABELS[product.partSource] : "" },
+    { label: "Fits", value: product.fitments.join("\n") },
+  ].filter((row) => row.value);
   const place = [seller.city, seller.countryName].filter(Boolean).join(", ");
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 pt-2 pb-24 font-ai sm:px-8 lg:pb-[120px]">
-      <Link href={`/sellers/${seller.id}`} className={cn("inline-flex items-center gap-1.5 rounded-sm text-sm text-ink-tertiary hover:text-ink", softFocus)}>
-        <ArrowLeft aria-hidden className="size-4" />
-        {seller.companyName}
-      </Link>
-
-      <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:gap-12">
-        <Gallery name={product.name} urls={product.photoUrls} />
-
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <h1 className="font-ai-serif text-[26px] leading-[1.2] tracking-[-0.01em] break-words text-ink sm:text-[30px]">{product.name}</h1>
-            <p className="text-lg text-ink">
+    <DetailPage
+      back={{ href: `/sellers/${seller.id}`, label: seller.companyName }}
+      gallery={<DetailGallery name={product.name} urls={product.photoUrls} fit="product" />}
+      below={<MoreFromSeller sellerId={seller.id} sellerName={seller.companyName} currentId={product.id} />}
+    >
+      <div className="flex flex-col gap-7">
+        <DetailHeading
+          eyebrow={product.categoryName}
+          title={product.name}
+          keyLine={
+            <>
               {product.price ? `${formatMoney(product.price)}${unit}` : "Price on request"}
-              <span className="text-[15px] text-ink-tertiary"> · {availability(product)}</span>
-            </p>
-          </div>
-
-          {facts.length > 0 ? (
-            <dl className="flex flex-col divide-y divide-black/[0.06] rounded-[20px] bg-[#f5f8fc] px-5">
-              {facts.map(([label, value]) => (
-                <div key={label} className="flex gap-4 py-3.5">
-                  <dt className="w-[110px] shrink-0 text-[15px] text-ink-tertiary">{label}</dt>
-                  <dd className="min-w-0 text-[15px] break-words text-ink">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-
-          {product.description ? <p className="text-base leading-relaxed whitespace-pre-line text-ink-secondary">{product.description}</p> : null}
-
-          <Link href={`/sellers/${seller.id}`} className={cn("flex items-center gap-3.5 p-3.5", softCard, softFocus)}>
-            <LogoTile name={seller.companyName} logoUrl={seller.logoUrl} className="size-14 shrink-0 rounded-[16px]" initialsClass="text-[20px]" />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="flex items-center gap-1.5 text-base font-medium text-ink">
-                <span className="truncate">{seller.companyName}</span>
-                <VerifiedMark className="size-[18px] shrink-0" />
-              </span>
-              <span className="truncate text-[13px] text-ink-tertiary">{place}</span>
-            </span>
-          </Link>
-
-          <button type="button" onClick={requestQuote} className={cn("h-12 w-full rounded-full bg-ink text-base font-medium text-white hover:opacity-90", softFocus)}>
-            Request quote
-          </button>
-        </div>
+              <span className="ml-2 align-middle text-[14px] tracking-normal text-ink-tertiary">{availability(product)}</span>
+            </>
+          }
+        />
+        <button type="button" onClick={requestQuote} className={detailActionClass}>
+          Request quote
+          <ActionArrow />
+        </button>
       </div>
 
+      {product.description ? <DetailText>{product.description}</DetailText> : null}
+
+      <FactList title="Part details" rows={details.map((row) => ({ label: row.label, value: <span className="whitespace-pre-line">{row.value}</span> }))} />
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-[15px] font-medium text-ink">Sold by</h2>
+        <Link href={`/sellers/${seller.id}`} className={cn("group flex items-center gap-3.5 self-start rounded-[16px]", softFocus)}>
+          <LogoTile name={seller.companyName} logoUrl={seller.logoUrl} className="size-12 shrink-0 rounded-[14px] border border-black/[0.06]" initialsClass="text-[17px]" />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="flex items-center gap-1.5 text-[15px] font-medium text-ink group-hover:underline">
+              <span className="truncate">{seller.companyName}</span>
+              <VerifiedMark className="size-[17px] shrink-0" />
+            </span>
+            <span className="truncate text-[13px] text-ink-tertiary">{place}</span>
+          </span>
+        </Link>
+      </section>
+
       {quoteOpen ? <QuoteRequestDialog key={product.id} result={target} onClose={() => router.replace(pagePath, { scroll: false })} /> : null}
-    </div>
+    </DetailPage>
   );
 }
 
-/** The product's photos: one large, arrows and small thumbnails when there are several. */
-function Gallery({ name, urls }: { name: string; urls: string[] }) {
-  const [index, setIndex] = useState(0);
-  const count = urls.length;
-  const current = urls[Math.min(index, count - 1)];
-  const step = (delta: number) => setIndex((value) => (value + delta + count) % count);
+/** Up to four more of the seller's live products (the reference's collection row), with a link to all of them. */
+function MoreFromSeller({ sellerId, sellerName, currentId }: { sellerId: string; sellerName: string; currentId: string }) {
+  const query = useSellerProducts(sellerId, { page: 1 });
+  const others = (query.data?.items ?? []).filter((item) => item.id !== currentId).slice(0, 4);
+  if (others.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="relative aspect-square overflow-hidden rounded-[24px] bg-linear-to-b from-white to-[#eef3f8] shadow-[inset_0_0_0_1px_rgba(10,11,18,0.06)]">
-        {current ? (
-          // eslint-disable-next-line @next/next/no-img-element -- public product photo from storage, sized by CSS
-          <img src={current} alt={count > 1 ? `${name}, photo ${index + 1} of ${count}` : name} className="absolute inset-[6%] size-[88%] object-contain" />
-        ) : (
-          <span className="absolute inset-0 flex items-center justify-center text-sm text-ink-placeholder">No photo yet</span>
-        )}
-        {count > 1 ? (
-          <>
-            <button
-              type="button"
-              aria-label="Previous photo"
-              onClick={() => step(-1)}
-              className={cn("absolute top-1/2 left-3 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink shadow-sm hover:bg-white", softFocus)}
-            >
-              <ChevronLeft aria-hidden className="size-5" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next photo"
-              onClick={() => step(1)}
-              className={cn("absolute top-1/2 right-3 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink shadow-sm hover:bg-white", softFocus)}
-            >
-              <ChevronRight aria-hidden className="size-5" />
-            </button>
-          </>
-        ) : null}
+    <section aria-labelledby="more-from-seller" className="mt-20 flex flex-col gap-6 border-t border-black/8 pt-10 lg:mt-28">
+      <div className="flex items-end justify-between gap-4">
+        <h2 id="more-from-seller" className="text-[22px] leading-tight tracking-[-0.02em] text-ink sm:text-[26px]">
+          More from {sellerName}
+        </h2>
+        <Link href={`/sellers/${sellerId}`} className={cn("shrink-0 rounded-sm text-sm text-ink-tertiary hover:text-ink", softFocus)}>
+          See all
+        </Link>
       </div>
-      {count > 1 ? (
-        <ul className="flex gap-2 overflow-x-auto">
-          {urls.map((url, i) => (
-            <li key={url}>
-              <button
-                type="button"
-                aria-label={`Show photo ${i + 1}`}
-                aria-current={i === index ? "true" : undefined}
-                onClick={() => setIndex(i)}
-                className={cn(
-                  "relative block size-16 overflow-hidden rounded-[14px] bg-[#f5f8fc]",
-                  i === index ? "ring-2 ring-ink" : "ring-1 ring-black/[0.06] hover:ring-black/20",
-                  softFocus,
-                )}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- public product photo from storage */}
-                <img src={url} alt="" className="absolute inset-[8%] size-[84%] object-contain" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6">
+        {others.map((item) => (
+          <li key={item.id}>
+            <ProductCardView sellerId={sellerId} product={item} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

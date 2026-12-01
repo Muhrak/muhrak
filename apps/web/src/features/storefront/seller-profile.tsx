@@ -213,7 +213,7 @@ function Products({
 }
 
 /** A product, kept simple: its photo, name, part number and price. The whole card opens the product's page. */
-function ProductCardView({ sellerId, product }: { sellerId: string; product: PublicProductCard }) {
+export function ProductCardView({ sellerId, product }: { sellerId: string; product: PublicProductCard }) {
   const unit = product.unit === "piece" ? "" : ` / ${UNIT_LABELS[product.unit].one}`;
   return (
     <Link href={`/sellers/${sellerId}/products/${product.id}`} className={cn("group flex h-full flex-col gap-3 rounded-[14px]", softFocus)}>

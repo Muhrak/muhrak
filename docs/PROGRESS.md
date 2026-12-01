@@ -1521,6 +1521,17 @@ Still open (Day 4 admin):
   seller login and sign-up show one full-width "Continue with Google"
   button (`SocialButtons`); Google sign-in itself is not built yet, so it
   still answers "coming soon".
+- **1 Dec: one detail layout for products and Garage posts** (developer
+  request, reference `refs/muhrak ai/product detail page .jpeg`, only the
+  parts Muhrak needs). Shared `features/storefront/detail.tsx`: large photo
+  on a light stage (product shots blend their white into it), round photo
+  switches and arrows; on the right a big name, the key line (price, or
+  "2 pieces · Muscat" for a post), ONE dark action with an arrow ("Request
+  quote" / "I have this part" / owner "Close post"), the description, and
+  quiet label/value lists ("Part details", "Delivery"); product page adds
+  "Sold by" and "More from <seller>" (4 more of their products, existing
+  card). Checked at 1440 and 390 px with staging products (read only) and a
+  sample post shown only in the test browser.
 
 - **30 Nov: Garage, seller side** (developer request). On a post at
   `/garage/[id]`, "Have this part?" → **I have this part** (seller session
