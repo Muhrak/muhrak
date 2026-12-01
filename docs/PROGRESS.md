@@ -1498,6 +1498,11 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **1 Dec: seller landing nav shows only real pages** (developer request).
+  The Figma placeholders Solutions, Resources, Pricing and Muhrak AI
+  (section anchors or plain text) are gone from the seller nav and the
+  phone menu; only Garage stays (`SELLER_NAV_LINKS`).
+
 - **30 Nov: Garage, seller side** (developer request). On a post at
   `/garage/[id]`, "Have this part?" → **I have this part** (seller session
   only; a seller not signed in goes to the seller login and comes back).

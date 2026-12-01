@@ -10,15 +10,10 @@ export const NAV_LINKS: { label: string; href?: string }[] = [
 ];
 
 /**
- * Seller landing nav (Figma "Seller – Landing" › Nav › Links). Pages for
- * these do not exist yet, so they point at the matching section; Resources
- * has nothing to show yet, so it is plain text.
+ * Seller landing nav. Only links to real pages (developer decision, 1 Dec
+ * 2026: the Figma placeholders Solutions, Resources, Pricing and Muhrak AI
+ * were removed). Garage: buyers' posts of parts they could not find.
  */
 export const SELLER_NAV_LINKS: { label: string; href?: string }[] = [
-  { label: "Solutions", href: "#why-sell" },
-  { label: "Resources" },
-  { label: "Pricing", href: "#faq" },
-  { label: "Muhrak AI", href: "#muhrak-ai" },
-  // Buyers' posts of parts they could not find (30 Nov 2026).
   { label: "Garage", href: "/garage" },
 ];
