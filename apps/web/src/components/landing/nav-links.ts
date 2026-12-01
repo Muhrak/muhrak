@@ -12,8 +12,11 @@ export const NAV_LINKS: { label: string; href?: string }[] = [
 /**
  * Seller landing nav. Only links to real pages (developer decision, 1 Dec
  * 2026: the Figma placeholders Solutions, Resources, Pricing and Muhrak AI
- * were removed). Garage: buyers' posts of parts they could not find.
+ * were removed). How to sell and Pricing are real pages (1 Dec 2026).
+ * Garage: buyers' posts of parts they could not find.
  */
 export const SELLER_NAV_LINKS: { label: string; href?: string }[] = [
+  { label: "How to sell", href: "/how-to-sell" },
+  { label: "Pricing", href: "/pricing" },
   { label: "Garage", href: "/garage" },
 ];

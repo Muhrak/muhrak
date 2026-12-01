@@ -426,6 +426,8 @@ const FOOTER_COLUMNS: { title: string; links: FooterLink[] }[] = [
     title: "Sell",
     links: [
       { label: "Sell on Muhrak", href: "/sell" },
+      { label: "How to sell", href: "/how-to-sell" },
+      { label: "Pricing", href: "/pricing" },
       { label: "Seller Centre", href: "/seller/login" },
     ],
   },

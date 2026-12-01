@@ -1510,6 +1510,14 @@ Still open (Day 4 admin):
   "Cash on delivery"; seller AI card "185 requests" → "Quote requests ·
   Sent to you · For the parts you stock". Put real counts back only once
   real data supports them.
+- **1 Dec: seller nav How to sell · Pricing · Garage** (developer request).
+  New public pages `/how-to-sell` (the seller flow in 7 steps: account →
+  verification → products → quote requests and Garage → quotation → confirm
+  a cash order → deliver and get paid; time limits read from the shared
+  schemas: `RFQ_EXPIRY_DAYS`, `ORDER_LIMITS`) and `/pricing` (free: no
+  sign-up, listing or order fee; buyers pay the seller in cash; the terms'
+  "we will tell you before a fee applies"). Both in the seller footer too
+  (`components/landing/seller-info-pages.tsx`).
 
 - **30 Nov: Garage, seller side** (developer request). On a post at
   `/garage/[id]`, "Have this part?" → **I have this part** (seller session
