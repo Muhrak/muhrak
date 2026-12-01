@@ -59,7 +59,7 @@ export function SellerLandingPage() {
       <StatsStrip
         stats={[
           { label: "COVERAGE", value: "6 GCC countries" },
-          { label: "BUYERS", value: "12,940 members" },
+          { label: "PAYMENT", value: "Cash on delivery" },
           { label: "QUOTE REQUESTS", value: "Muhrak AI" },
           { label: "LISTING FEES", value: "Zero to start" },
         ]}
@@ -94,7 +94,7 @@ export function SellerLandingPage() {
       />
       <AiFeature
         side="seller"
-        card={{ label: "Quote requests this month", value: "185 requests", note: "From buyers in 6 GCC countries", button: "Reply" }}
+        card={{ label: "Quote requests", value: "Sent to you", note: "For the parts you stock", button: "Reply" }}
         glow="/sell/ai-glow.svg"
         cardEdge="border-black/11"
         heading={["Buyers snap a part,", "you get the request."]}

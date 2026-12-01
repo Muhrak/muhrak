@@ -114,7 +114,7 @@ export function SiteNav({
 export function StatsStrip({ stats, soft = false }: { stats: { label: string; value: string }[]; soft?: boolean }) {
   return (
     // Mobile: semi-transparent so the colour glow carries through; desktop: solid white as in Figma.
-    <section aria-label="Muhrak in numbers" className={cn("relative grid grid-cols-2 bg-white/60 lg:grid-cols-4 lg:bg-white", soft && "border-y border-black/8")}>
+    <section aria-label="Muhrak at a glance" className={cn("relative grid grid-cols-2 bg-white/60 lg:grid-cols-4 lg:bg-white", soft && "border-y border-black/8")}>
       {stats.map((stat, index) => (
         <div
           key={stat.label}

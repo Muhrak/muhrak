@@ -24,9 +24,9 @@ export function LandingPage() {
         soft
         stats={[
           { label: "COVERAGE", value: "6 GCC countries" },
-          { label: "MANUFACTURERS", value: "2,481+ verified" },
+          { label: "SELLERS", value: "Verified by Muhrak" },
           { label: "PHOTO SEARCH", value: "Muhrak AI" },
-          { label: "FIRST QUOTE", value: "Under 2 hours" },
+          { label: "PAYMENT", value: "Cash on delivery" },
         ]}
       />
       <Benefits
@@ -53,7 +53,7 @@ export function LandingPage() {
       <AiFeature
         side="buyer"
         soft
-        card={{ label: "Quotes received", value: "38.500 OMR", note: "Best price from 5 sellers", button: "Compare" }}
+        card={{ label: "Quotes from sellers", value: "Side by side", note: "Price and delivery for each", button: "Compare" }}
         glow="/landing/ai-glow.svg"
         cardEdge="border-glass-edge"
         heading={["Snap a part,", "get quotes in hours."]}

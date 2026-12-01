@@ -1502,6 +1502,14 @@ Still open (Day 4 admin):
   The Figma placeholders Solutions, Resources, Pricing and Muhrak AI
   (section anchors or plain text) are gone from the seller nav and the
   phone menu; only Garage stays (`SELLER_NAV_LINKS`).
+- **1 Dec: no made-up figures on the landings** (developer request). Buyer
+  strip: "2,481+ verified" → SELLERS "Verified by Muhrak" (admin approves
+  every seller), "Under 2 hours" → PAYMENT "Cash on delivery"; buyer AI
+  card "38.500 OMR / 5 sellers" → "Quotes from sellers · Side by side ·
+  Price and delivery for each". Seller strip: "12,940 members" → PAYMENT
+  "Cash on delivery"; seller AI card "185 requests" → "Quote requests ·
+  Sent to you · For the parts you stock". Put real counts back only once
+  real data supports them.
 
 - **30 Nov: Garage, seller side** (developer request). On a post at
   `/garage/[id]`, "Have this part?" → **I have this part** (seller session
