@@ -61,7 +61,7 @@ const STEPS: { title: string; text: ReactNode }[] = [
     text: (
       <>
         When a buyer asks for one of your parts, the request arrives in your RFQ Inbox and by email. A request stays open for {RFQ_EXPIRY_DAYS} days. You
-        can also browse the <Link href="/garage">Garage</Link>, where buyers post parts they could not find, and reply &ldquo;I have this part&rdquo;.
+        can also browse the <Link href="/sell/garage">Garage</Link>, where buyers post parts they could not find, and reply &ldquo;I have this part&rdquo;.
       </>
     ),
   },

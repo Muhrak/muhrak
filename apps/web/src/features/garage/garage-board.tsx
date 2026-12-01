@@ -14,9 +14,11 @@ import { useGarageBoard, useMyGaragePosts } from "./api";
 import { PostCardView } from "./parts";
 
 /**
- * /garage (developer request, 30 Nov 2026): its own section of the site, like
- * Sellers. A buyer who could not find a part posts it here; anyone can
- * browse the open posts. Signed-in buyers also get "My posts" (every status).
+ * /garage (developer request, 30 Nov 2026): the BUYER Garage, its own section
+ * of the site, like Sellers. A buyer who could not find a part posts it here;
+ * anyone can browse the open posts. Signed-in buyers also get "My posts"
+ * (every status). Sellers have their own Garage at /sell/garage (developer
+ * request, 1 Dec 2026), where they reply.
  * The tab lives in the URL (?tab=mine), so Back and shared links work.
  */
 
@@ -71,7 +73,7 @@ export function GarageBoard() {
   );
 }
 
-function AllPosts() {
+export function AllPosts({ basePath = "/garage" }: { basePath?: string }) {
   const board = useGarageBoard();
   const items = board.data?.pages.flatMap((page) => page.items) ?? [];
   if (board.isPending) return <Spinner label="Loading posts" className="py-20" />;
@@ -79,7 +81,7 @@ function AllPosts() {
   if (items.length === 0) {
     return <Empty title="No posts yet" text="When buyers post parts they can’t find, they appear here." />;
   }
-  return <Grid items={items} more={board.hasNextPage} loadingMore={board.isFetchingNextPage} onMore={() => void board.fetchNextPage()} />;
+  return <Grid items={items} basePath={basePath} more={board.hasNextPage} loadingMore={board.isFetchingNextPage} onMore={() => void board.fetchNextPage()} />;
 }
 
 function MyPosts() {
@@ -104,12 +106,14 @@ function MyPosts() {
 
 function Grid({
   items,
+  basePath = "/garage",
   showStatus = false,
   more,
   loadingMore,
   onMore,
 }: {
   items: GaragePostCard[];
+  basePath?: string;
   showStatus?: boolean;
   more: boolean;
   loadingMore: boolean;
@@ -120,7 +124,7 @@ function Grid({
       <ul className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {items.map((post) => (
           <li key={post.id}>
-            <PostCardView post={post} showStatus={showStatus} />
+            <PostCardView post={post} showStatus={showStatus} basePath={basePath} />
           </li>
         ))}
       </ul>

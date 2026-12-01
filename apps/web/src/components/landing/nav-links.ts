@@ -18,5 +18,6 @@ export const NAV_LINKS: { label: string; href?: string }[] = [
 export const SELLER_NAV_LINKS: { label: string; href?: string }[] = [
   { label: "How to sell", href: "/how-to-sell" },
   { label: "Pricing", href: "/pricing" },
-  { label: "Garage", href: "/garage" },
+  // The seller Garage (1 Dec 2026); buyers have their own at /garage.
+  { label: "Garage", href: "/sell/garage" },
 ];

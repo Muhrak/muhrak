@@ -59,10 +59,11 @@ export function PostPhoto({ src, alt, className }: { src: string | null; alt: st
 const pill = "rounded-full bg-black/[0.055] px-2.5 py-1 text-[12px] text-ink-secondary";
 
 /** A post on the board: photo, part, machine, quantity and condition, who and where. */
-export function PostCardView({ post, showStatus = false }: { post: GaragePostCard; showStatus?: boolean }) {
+/** `basePath`: "/garage" on the buyer side, "/sell/garage" on the seller side. */
+export function PostCardView({ post, showStatus = false, basePath = "/garage" }: { post: GaragePostCard; showStatus?: boolean; basePath?: string }) {
   return (
     <Link
-      href={`/garage/${post.id}`}
+      href={`${basePath}/${post.id}`}
       className={cn("group flex h-full flex-col p-3 transition-shadow hover:shadow-[0_18px_44px_-22px_rgba(10,11,18,0.35),inset_0_0_0_1px_rgba(10,11,18,0.08)]", softCard, softFocus)}
     >
       <span className="relative block">

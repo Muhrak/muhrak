@@ -17,11 +17,17 @@ import { cn } from "@/lib/utils";
 import { useCloseGaragePost, useGaragePost, useMyGaragePost, useReplyToGaragePost } from "./api";
 import { daysLeft, postedAgo, StatusChip } from "./parts";
 
+type Side = "buyer" | "seller";
+
+/** Each side has its own Garage (developer request, 1 Dec 2026). */
+export const GARAGE_HOME: Record<Side, string> = { buyer: "/garage", seller: "/sell/garage" };
+
 /**
- * /garage/[id] (30 Nov 2026). Anyone sees an open post. Its buyer (signed in
- * on the BUYER side only) sees it in every status, with "Close post". The
- * owner check is the API's: the buyer endpoint answers 404 for anyone
- * else's post, and the page then shows the public view.
+ * /garage/[id], the BUYER side (30 Nov 2026). Anyone sees an open post. Its
+ * buyer (signed in on the BUYER side only) sees it in every status, with
+ * "Close post". The owner check is the API's: the buyer endpoint answers 404
+ * for anyone else's post, and the page then shows the public view. Sellers
+ * reply from their own page, /sell/garage/[id].
  */
 export function GaragePostPage({ id }: { id: string }) {
   const buyer = useSession("buyer");
@@ -32,36 +38,56 @@ export function GaragePostPage({ id }: { id: string }) {
   const post = owner ? mine.data : open.data;
   const loading = ownerPending || (!owner && open.isPending);
   const missing = !owner && open.error instanceof ApiError && open.error.status === 404;
+  const back = owner ? { href: "/garage?tab=mine", label: "My posts" } : { href: GARAGE_HOME.buyer, label: "Garage" };
 
   return (
     <main className="flex flex-1 flex-col bg-white text-ink">
       <SiteNav side="buyer" current="Garage" />
-      {post && !loading ? (
-        <PostView post={post} owner={owner} />
-      ) : (
-        <div className="mx-auto w-full max-w-[1160px] px-4 pt-4 pb-24 font-ai sm:px-8 sm:pt-6">
-          <Link href={owner ? "/garage?tab=mine" : "/garage"} className={cn("inline-flex items-center gap-1.5 rounded-sm text-sm text-ink-tertiary hover:text-ink", softFocus)}>
-            <ArrowLeft aria-hidden className="size-4" />
-            {owner ? "My posts" : "Garage"}
-          </Link>
-          {loading ? (
-            <Spinner label="Loading the post" className="py-24" />
-          ) : (
-            <div className="flex flex-col items-center gap-4 py-24 text-center">
-              <p className="font-ai-serif text-[24px] leading-[1.2] text-[#8b8d96]">{missing ? "This post is not available" : "Could not load this post"}</p>
-              <p className="max-w-[420px] text-base text-ink-tertiary">
-                {missing ? "It may have been closed by the buyer or expired." : "Please check your connection and try again."}
-              </p>
-            </div>
-          )}
-        </div>
-      )}
+      {post && !loading ? <PostView post={post} side="buyer" owner={owner} back={back} /> : <PostState back={back} loading={loading} missing={missing} />}
       <Footer side="buyer" soft />
     </main>
   );
 }
 
-function PostView({ post, owner }: { post: GaragePost; owner: boolean }) {
+/**
+ * /sell/garage/[id], the SELLER side (1 Dec 2026): an open post with "I have
+ * this part" (seller session only). Seller nav, footer and canvas page.
+ */
+export function SellerGaragePostPage({ id }: { id: string }) {
+  const open = useGaragePost(id);
+  const missing = open.error instanceof ApiError && open.error.status === 404;
+  const back = { href: GARAGE_HOME.seller, label: "Garage" };
+  return (
+    <main className="flex flex-1 flex-col bg-canvas text-ink">
+      <SiteNav side="seller" current="Garage" />
+      {open.data ? <PostView post={open.data} side="seller" owner={false} back={back} /> : <PostState back={back} loading={open.isPending} missing={missing} />}
+      <Footer side="seller" />
+    </main>
+  );
+}
+
+function PostState({ back, loading, missing }: { back: { href: string; label: string }; loading: boolean; missing: boolean }) {
+  return (
+    <div className="mx-auto w-full max-w-[1160px] px-4 pt-4 pb-24 font-ai sm:px-8 sm:pt-6">
+      <Link href={back.href} className={cn("inline-flex items-center gap-1.5 rounded-sm text-sm text-ink-tertiary hover:text-ink", softFocus)}>
+        <ArrowLeft aria-hidden className="size-4" />
+        {back.label}
+      </Link>
+      {loading ? (
+        <Spinner label="Loading the post" className="py-24" />
+      ) : (
+        <div className="flex flex-col items-center gap-4 py-24 text-center">
+          <p className="font-ai-serif text-[24px] leading-[1.2] text-[#8b8d96]">{missing ? "This post is not available" : "Could not load this post"}</p>
+          <p className="max-w-[420px] text-base text-ink-tertiary">
+            {missing ? "It may have been closed by the buyer or expired." : "Please check your connection and try again."}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PostView({ post, side, owner, back }: { post: GaragePost; side: Side; owner: boolean; back: { href: string; label: string } }) {
   const details = [
     ...(post.partNumber ? [{ label: "Part number", value: post.partNumber }] : []),
     ...(post.fitment ? [{ label: "Fits", value: post.fitment }] : []),
@@ -72,12 +98,22 @@ function PostView({ post, owner }: { post: GaragePost; owner: boolean }) {
     { label: "Needed by", value: RFQ_NEEDED_BY_LABELS[post.neededBy] },
     { label: "Deliver to", value: `${post.deliveryCity}, ${post.deliveryCountryName}` },
   ];
+  const action =
+    side === "seller" ? (
+      post.status === "open" ? <SellerPanel post={post} /> : null
+    ) : owner ? (
+      <OwnerPanel post={post} />
+    ) : (
+      <p className="text-sm text-ink-tertiary">
+        Have this part?{" "}
+        <Link href={`${GARAGE_HOME.seller}/${post.id}`} className={cn("rounded-sm text-ink underline", softFocus)}>
+          Reply from the seller Garage
+        </Link>
+      </p>
+    );
 
   return (
-    <DetailPage
-      back={owner ? { href: "/garage?tab=mine", label: "My posts" } : { href: "/garage", label: "Garage" }}
-      gallery={<DetailGallery name={post.partName} urls={post.photoUrls} fit="photo" privateLinks />}
-    >
+    <DetailPage back={back} gallery={<DetailGallery name={post.partName} urls={post.photoUrls} fit="photo" privateLinks stage={side === "seller" ? "white" : "canvas"} />}>
       <div className="flex flex-col gap-7">
         <DetailHeading
           eyebrow={
@@ -90,7 +126,7 @@ function PostView({ post, owner }: { post: GaragePost; owner: boolean }) {
           meta={`Posted by ${post.buyerFirstName} ${postedAgo(post.createdAt)}`}
           keyLine={`${post.quantity.toLocaleString("en-US")} ${post.quantity === 1 ? "piece" : "pieces"} · ${post.deliveryCity}`}
         />
-        {owner ? <OwnerPanel post={post} /> : post.status === "open" ? <SellerPanel post={post} /> : null}
+        {action}
       </div>
 
       {post.note ? <DetailText>{post.note}</DetailText> : null}
@@ -174,7 +210,7 @@ function SellerPanel({ post }: { post: GaragePost }) {
   const reply = useReplyToGaragePost();
   const router = useRouter();
   const [problem, setProblem] = useState<{ message: string; verify: boolean } | null>(null);
-  const here = `/garage/${post.id}`;
+  const here = `${GARAGE_HOME.seller}/${post.id}`;
 
   async function onReply() {
     setProblem(null);

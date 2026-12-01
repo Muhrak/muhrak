@@ -216,7 +216,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <span className="min-w-0 truncate text-[15px] font-medium text-text-strong">{rfq.product.name}</span>
           </Link>
         ) : rfq.garagePost ? (
-          <Link href={`/garage/${rfq.garagePost.id}`} className={cn("w-fit max-w-full truncate rounded-sm text-[15px] font-medium text-text-strong hover:underline", focusRing)}>
+          <Link href={`/sell/garage/${rfq.garagePost.id}`} className={cn("w-fit max-w-full truncate rounded-sm text-[15px] font-medium text-text-strong hover:underline", focusRing)}>
             Garage post {rfq.garagePost.reference}
           </Link>
         ) : null}

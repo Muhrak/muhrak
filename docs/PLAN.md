@@ -279,7 +279,9 @@ Added by the developer on 30 Nov 2026. The concept so far:
 - **Where it lives (developer correction, 30 Nov):** NOT in the buyer or
   seller dashboard. Garage is its own section of the site, like Sellers:
   the "Garage" link already in the buyer landing nav opens a new `/garage`
-  page (also added to the seller landing nav).
+  page. **Separate per side (developer request, 1 Dec 2026):** buyers use
+  `/garage` (post, My posts, close); sellers use `/sell/garage` (seller nav,
+  browse, "I have this part"), linked from the seller landing nav.
 - **Buyer:** on `/garage` the buyer posts a part with photos and details
   (part name, part number, fitment, quantity, needed by, delivery city,
   note), and sees and closes their own posts there. Also offered when

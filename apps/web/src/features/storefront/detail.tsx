@@ -91,7 +91,20 @@ export function FactList({ title, rows }: { title: string; rows: { label: string
  * and arrows when there are several. `fit="product"` leaves air around a
  * cleaned product shot; `fit="photo"` shows a buyer's own photo whole.
  */
-export function DetailGallery({ name, urls, fit, privateLinks = false }: { name: string; urls: string[]; fit: "product" | "photo"; privateLinks?: boolean }) {
+export function DetailGallery({
+  name,
+  urls,
+  fit,
+  privateLinks = false,
+  stage = "canvas",
+}: {
+  name: string;
+  urls: string[];
+  fit: "product" | "photo";
+  privateLinks?: boolean;
+  /** "white" on pages whose background is already the canvas grey (seller side). */
+  stage?: "canvas" | "white";
+}) {
   const [index, setIndex] = useState(0);
   const count = urls.length;
   const shown = Math.min(index, Math.max(count - 1, 0));
@@ -102,7 +115,7 @@ export function DetailGallery({ name, urls, fit, privateLinks = false }: { name:
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="relative aspect-square overflow-hidden rounded-[32px] bg-canvas">
+      <div className={cn("relative aspect-square overflow-hidden rounded-[32px]", stage === "white" ? "bg-white shadow-[inset_0_0_0_1px_rgba(10,11,18,0.06)]" : "bg-canvas")}>
         {current ? (
           // eslint-disable-next-line @next/next/no-img-element -- storage photo (public, or a short-lived private link), sized by CSS
           <img

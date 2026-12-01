@@ -1532,6 +1532,15 @@ Still open (Day 4 admin):
   "Sold by" and "More from <seller>" (4 more of their products, existing
   card). Checked at 1440 and 390 px with staging products (read only) and a
   sample post shown only in the test browser.
+- **1 Dec: Garage split per side** (developer request). Buyer Garage
+  `/garage` + `/garage/[id]` (buyer nav, post a part, My posts, Close post;
+  others see "Have this part? Reply from the seller Garage"). Seller Garage
+  `/sell/garage` + `/sell/garage/[id]` (seller nav and footer, canvas page,
+  open posts only, "I have this part"; no posting). Seller nav, seller
+  footer, How to sell and the seller inbox's "Garage post GP-…" link go to
+  the seller pages; a seller sent to log in from the Garage comes back only
+  to `/sell/garage…`, a buyer only to `/garage…` (`afterLoginPath`). Same
+  API as before (public posts, buyer and seller endpoints unchanged).
 
 - **30 Nov: Garage, seller side** (developer request). On a post at
   `/garage/[id]`, "Have this part?" → **I have this part** (seller session
