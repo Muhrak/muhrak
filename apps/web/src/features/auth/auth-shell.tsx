@@ -126,27 +126,20 @@ export function OrDivider() {
   );
 }
 
-/** Google / Apple buttons. Social sign-in is not built yet, so a click reports that instead. */
+/**
+ * Google button (Apple removed, developer request 1 Dec 2026). Social
+ * sign-in is not built yet, so a click reports that instead.
+ */
 export function SocialButtons({ onUnavailable }: { onUnavailable: (provider: string) => void }) {
   return (
-    <div className="flex gap-3">
-      {(
-        [
-          { name: "Google", icon: "/auth/google.svg" },
-          { name: "Apple", icon: "/auth/apple.svg" },
-        ] as const
-      ).map((provider) => (
-        <button
-          key={provider.name}
-          type="button"
-          onClick={() => onUnavailable(provider.name)}
-          className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-black/22 text-sm leading-[normal] font-medium text-ink transition-colors outline-none hover:bg-black/4 focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <Image src={provider.icon} alt="" width={16} height={16} />
-          {provider.name}
-        </button>
-      ))}
-    </div>
+    <button
+      type="button"
+      onClick={() => onUnavailable("Google")}
+      className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-black/22 text-sm leading-[normal] font-medium text-ink transition-colors outline-none hover:bg-black/4 focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <Image src="/auth/google.svg" alt="" width={16} height={16} />
+      Continue with Google
+    </button>
   );
 }
 

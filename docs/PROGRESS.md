@@ -1517,6 +1517,10 @@ Still open (Day 4 admin):
   sign-up, listing or order fee; buyers pay the seller in cash; the terms'
   "we will tell you before a fee applies"). Both in the seller footer too
   (`components/landing/seller-info-pages.tsx`).
+- **1 Dec: Apple sign-in button removed** (developer request). Buyer and
+  seller login and sign-up show one full-width "Continue with Google"
+  button (`SocialButtons`); Google sign-in itself is not built yet, so it
+  still answers "coming soon".
 
 - **30 Nov: Garage, seller side** (developer request). On a post at
   `/garage/[id]`, "Have this part?" → **I have this part** (seller session
