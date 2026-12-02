@@ -40,7 +40,7 @@ export const BUYER_NAV: NavEntry[] = [
   },
   { label: "Orders", slug: "orders", icon: "box" },
   { label: "Payments", slug: "payments", icon: "credit-card" },
-  { label: "Settings", slug: "settings", icon: "cog" },
+  // Settings lives in the account menu (the profile card), on both sides (developer request, 2 Dec 2026).
 ];
 
 /**

@@ -5,6 +5,7 @@ import type { PublicUser } from "@/schemas";
 import { setMessageSound, useBellState } from "@/features/chat/bell";
 import { initials } from "@/features/auth/user-display";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
 import { Icon } from "./icon";
 
 /**
@@ -20,6 +21,7 @@ export function AccountMenu({
   avatarClass,
   onSignOut,
   messageSound = true,
+  settingsHref,
 }: {
   user: PublicUser | null;
   accountLabel: string;
@@ -28,6 +30,8 @@ export function AccountMenu({
   onSignOut: () => void;
   /** The chat notification switch (buyer and seller); the admin console has no chat. */
   messageSound?: boolean;
+  /** The account's Settings page (buyer and seller, 2 Dec 2026: moved here from the sidebar). */
+  settingsHref?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -91,12 +95,14 @@ export function AccountMenu({
               <span className="truncate text-[13px] text-sidebar-meta">{user?.email}</span>
             </div>
             <div aria-hidden className="mx-2 h-px bg-white/8" />
-            {messageSound ? (
-              <>
-                <SoundSwitch />
-                <div aria-hidden className="mx-2 h-px bg-white/8" />
-              </>
+            {settingsHref ? (
+              <Link href={settingsHref} role="menuitem" onClick={close} className={cn(rowClass, "text-sidebar-text hover:text-white")}>
+                <Icon name="cog" className="size-[18px]" />
+                Settings
+              </Link>
             ) : null}
+            {messageSound ? <SoundSwitch /> : null}
+            {settingsHref || messageSound ? <div aria-hidden className="mx-2 h-px bg-white/8" /> : null}
             <button
               type="button"
               role="menuitem"

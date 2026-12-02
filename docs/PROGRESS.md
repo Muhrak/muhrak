@@ -1497,6 +1497,13 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: Settings moved to the account menu** (developer request, both
+  sides). The buyer sidebar no longer lists Settings; the profile card's menu
+  (name, email, Settings, message notifications, Log out) opens
+  `/{side}/settings`. New seller route `/seller/settings` (the same page:
+  name, password, sign out everywhere; profile text per side). The admin menu
+  has no Settings (no such page).
+
 - **2 Dec: fix: a click on a Muhrak AI result "went back to the search"**
   (developer report, some machines only). Cause: every modal `<dialog>` closed
   on any click whose target was the dialog element. That also fires when a

@@ -96,7 +96,7 @@ function ProfileSection({ side, user }: { side: MarketSide; user: PublicUser }) 
   );
 
   return (
-    <Section title="Profile" description="Sellers see this name on your requests and orders.">
+    <Section title="Profile" description={side === "buyer" ? "Sellers see this name on your requests and orders." : "Buyers see this name in chats and on your quotations."}>
       <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-3.5">
         <FieldBlock id="settings-name" label="Full name" error={errors.fullName?.message}>
           <input
