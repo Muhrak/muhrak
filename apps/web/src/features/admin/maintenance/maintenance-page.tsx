@@ -24,11 +24,12 @@ import {
 } from "@/features/maintenance/time";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { focusRing, Panel, StatusChip } from "../sellers/parts";
+import { focusRing, Panel, StatusChip, raised } from "../sellers/parts";
 import { useAdminMaintenance, useMaintenanceAction, useMaintenanceHistory, type MaintenanceAction } from "./api";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
+import { AdminPageHeader } from "../page-header";
 
 /**
  * Figma "Admin – Maintenance Mode (Dark)" (414:5122), converted to light
@@ -109,16 +110,7 @@ export function MaintenancePage() {
 
   return (
     <>
-      <div className="flex flex-col gap-2 leading-[normal]">
-        <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">Maintenance Mode</h1>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <p className="text-base text-text-muted">Take the site offline safely for upgrades.</p>
-          <span className="flex h-6 items-center gap-1.5 rounded-full bg-sidebar-bg px-2.5 text-[13px] font-medium text-white">
-            <span aria-hidden className="size-1.5 rounded-full bg-admin-orange" />
-            Admin
-          </span>
-        </div>
-      </div>
+      <AdminPageHeader title="Maintenance Mode" description="Take the site offline safely for upgrades." />
 
       {state.isPending ? (
         <PageLoader />
@@ -217,13 +209,11 @@ export function MaintenancePage() {
             <div className="flex flex-col gap-5">
               <Panel label="What users will see" className="gap-3">
                 <h2 className="text-xl leading-[normal] font-medium text-text-strong">What users will see</h2>
-                <div className="rounded-[16px] border border-line bg-surface px-6 py-[31px]">
-                  <MaintenanceCard
-                    message={current?.state === "active" ? current.message : previewMessage}
-                    endsAt={previewEnd}
-                    tone={(current?.state === "active" ? current.scope : scope) === "seller" ? "seller" : "buyer"}
-                  />
-                </div>
+                <MaintenanceCard
+                  message={current?.state === "active" ? current.message : previewMessage}
+                  endsAt={previewEnd}
+                  tone={(current?.state === "active" ? current.scope : scope) === "seller" ? "seller" : "buyer"}
+                />
               </Panel>
               <History currentId={current?.id} />
             </div>
@@ -282,7 +272,7 @@ function StatusCard({
   return (
     <section
       aria-label="Maintenance status"
-      className={cn("flex flex-wrap items-center gap-[18px] rounded-[24px] bg-panel px-5 py-[27px] sm:px-[27px]", active && "ring-2 ring-admin-orange/50")}
+      className={cn(raised, "flex flex-wrap items-center gap-[18px] rounded-[24px] bg-panel px-5 py-[27px] sm:px-[27px]", active && "ring-2 ring-admin-orange/50")}
     >
       {icon}
       <div className="flex min-w-[220px] flex-1 flex-col gap-1 leading-[normal]">

@@ -1497,6 +1497,27 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: admin console UI pass** (developer request).
+  - **Shared `Badge`** (`components/ui/badge.tsx`): one status pill for the
+    platform (success / warning / danger / info / neutral; soft tinted pill,
+    hairline edge, top highlight, dot with a halo or an icon). Every admin
+    status uses it (`StatusChip` now renders it), plus the "Problem" flag on
+    orders. The buyer/seller `RfqChip` can move to it next.
+  - **No "Admin" chip** on page titles (the sidebar says Admin Console):
+    shared `AdminPageHeader` on Sellers, Orders, Users, Garage, Maintenance.
+  - **Layered frame:** the page is a raised sheet over the dark sidebar
+    frame (rounded 30 px, soft shadow, light rim); panels and KPI cards are
+    lifted a little (`raised` in `admin/sellers/parts.tsx`).
+  - **Account card** = the Buyer/Seller Centres' `AccountMenu` (menu with
+    name, email, Log out; no chat sound switch for admins).
+  - **Muhrak AI page** in the Muhrak AI look: logo, divider and "Muhrak AI"
+    in sky blue (Manrope), the AI font and blue glow, the Muhrak mark turning
+    while AI runs, blue spend bar and "Switch AI on".
+  - **"We'll be right back"** redesigned (`features/maintenance/screen.tsx`):
+    white page, logo, pulsing "Upgrading Muhrak", large heading, the
+    message, a "Back by … Gulf time" badge, the side's glow (buyer blues,
+    seller oranges); the admin preview is a miniature of it.
+
 - **2 Dec: Day 17 security pass (Checkpoint 3).**
   - **Fixed:**
     - Ended sessions stop at once: new `users.sessions_valid_after`

@@ -4,13 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminAiStatusSchema, type AdminAiStatus, type AdminAiSwitchInput } from "@/schemas";
 import { CircleAlert } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import Image from "next/image";
+import { Badge } from "@/components/ui/badge";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { adminRequest } from "../api";
 import { ConfirmDialog } from "../confirm-dialog";
 import { formatDateTime } from "../orders/parts";
-import { focusRing, Panel, StatusChip } from "../sellers/parts";
+import { focusRing, Panel } from "../sellers/parts";
 
 /**
  * Admin "Muhrak AI" (2 Dec 2026, Day 15): switch photo recognition on or off
@@ -37,14 +39,31 @@ function usd(micro: number): string {
   return `US$${(micro / 1_000_000).toFixed(2)}`;
 }
 
+/**
+ * Dressed like the buyer's Muhrak AI page (developer request, 2 Dec 2026):
+ * the Muhrak logo, a divider and "Muhrak AI" in the Muhrak blue (Manrope),
+ * the AI font, its soft blue glow and the Muhrak mark that turns while AI runs.
+ */
 export function AiPage() {
   const status = useAiStatus();
   return (
-    <>
-      <div className="flex flex-col gap-2 leading-[normal]">
-        <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">Muhrak AI</h1>
-        <p className="text-base text-text-muted">Photo recognition for buyers and sellers. Switch it off at any time; everyone then fills in the details themselves.</p>
-      </div>
+    <div className="relative isolate flex flex-col gap-5 font-ai">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-10 right-0 -z-10 h-[360px] w-[min(720px,100%)] bg-[radial-gradient(50%_55%_at_80%_30%,rgba(132,201,232,0.30),transparent_70%),radial-gradient(40%_50%_at_45%_10%,rgba(87,127,186,0.16),transparent_70%)]"
+      />
+      <header className="flex flex-col gap-4">
+        <h1 className="sr-only">Muhrak AI</h1>
+        <div className="flex items-center gap-3">
+          <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={128} height={24.44} />
+          <span aria-hidden className="h-5 w-px bg-black/12" />
+          <span className="font-[family-name:var(--font-manrope)] text-[15px] font-semibold whitespace-nowrap text-sky-blue">Muhrak AI</span>
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="font-ai-serif text-[24px] leading-[1.25] tracking-[-0.01em] text-[#8b8d96] sm:text-[30px]">Photo recognition for buyers and sellers.</p>
+          <p className="text-[15px] text-ink-tertiary">Switch it off at any time; everyone then fills in the details themselves.</p>
+        </div>
+      </header>
       {status.isPending ? (
         <PageLoader />
       ) : status.isError ? (
@@ -54,7 +73,7 @@ export function AiPage() {
       ) : (
         <AiView status={status.data} />
       )}
-    </>
+    </div>
   );
 }
 
@@ -69,10 +88,13 @@ function AiView({ status }: { status: AdminAiStatus }) {
     <>
       <Panel label="Switch" className="gap-4">
         <div className="flex flex-wrap items-center gap-4">
+          <span aria-hidden className={cn("flex size-14 shrink-0 items-center justify-center rounded-[18px]", status.running ? "bg-sky-blue/10" : "bg-black/[0.04]")}>
+            <span className={cn("ai-mark block h-[22px] w-[26px]", status.running ? "ai-mark-working" : "opacity-40 grayscale")} />
+          </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-xl font-medium text-text-strong">{status.running ? "AI is running" : "AI is off"}</h2>
-              <StatusChip tone={status.running ? "success" : "warning"}>{status.running ? "On for users" : "Off for users"}</StatusChip>
+              <Badge tone={status.running ? "info" : "warning"}>{status.running ? "On for users" : "Off for users"}</Badge>
             </div>
             <p className="text-sm text-text-muted">
               {status.running ? "Buyers and sellers can fill in a part from a photo." : (status.offReason ?? "Buyers and sellers fill in the details themselves.")}
@@ -86,7 +108,7 @@ function AiView({ status }: { status: AdminAiStatus }) {
             }}
             className={cn(
               "h-10 rounded-full px-5 text-sm font-medium",
-              turnOn ? "bg-sidebar-bg text-white hover:opacity-90" : "border-[1.5px] border-destructive text-destructive hover:bg-destructive/8",
+              turnOn ? "bg-sky-blue text-white hover:opacity-90" : "border-[1.5px] border-destructive text-destructive hover:bg-destructive/8",
               focusRing,
             )}
           >
@@ -112,7 +134,10 @@ function AiView({ status }: { status: AdminAiStatus }) {
               </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label="Budget used">
-              <div className={cn("h-full rounded-full", share >= 0.9 ? "bg-destructive" : share >= 0.7 ? "bg-admin-orange" : "bg-sidebar-bg")} style={{ width: `${share * 100}%` }} />
+              <div
+                className={cn("h-full rounded-full", share >= 0.9 ? "bg-destructive" : share >= 0.7 ? "bg-admin-orange" : "bg-linear-to-r from-sky-light to-sky-blue")}
+                style={{ width: `${share * 100}%` }}
+              />
             </div>
             <p className="text-xs text-text-subtle">When the cap is reached AI stops by itself until next month.</p>
           </div>

@@ -1,0 +1,60 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+/**
+ * Muhrak's status badge (developer request, 2 Dec 2026): one component for
+ * every status pill, so they all look the same everywhere. A soft tinted
+ * pill with a hairline edge and a light top highlight (it sits slightly
+ * raised, like the cards), a small dot with a halo in the tone's colour, and
+ * the text in ink (readable on any tone). Only Muhrak's palette colours.
+ *
+ * Tones: success (green), warning (Muhrak orange), danger (red), info
+ * (Muhrak sky blue), neutral (grey). An icon can replace the dot.
+ */
+
+export type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral";
+
+const TONES: Record<BadgeTone, { surface: string; dot: string }> = {
+  success: { surface: "from-success/7 to-success/14 ring-success/22", dot: "bg-success ring-success/18" },
+  warning: { surface: "from-admin-orange/6 to-admin-orange/13 ring-admin-orange/24", dot: "bg-admin-orange ring-admin-orange/18" },
+  danger: { surface: "from-destructive/6 to-destructive/12 ring-destructive/22", dot: "bg-destructive ring-destructive/16" },
+  info: { surface: "from-sky-blue/7 to-sky-blue/14 ring-sky-blue/24", dot: "bg-sky-blue ring-sky-blue/18" },
+  neutral: { surface: "from-black/[0.025] to-black/[0.055] ring-black/10", dot: "bg-text-subtle ring-black/8" },
+};
+
+export function Badge({
+  tone,
+  children,
+  icon,
+  size = "sm",
+  className,
+}: {
+  tone: BadgeTone;
+  children: ReactNode;
+  /** Shown instead of the dot (e.g. a clock or an alert icon), sized by the badge. */
+  icon?: ReactNode;
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const style = TONES[tone];
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit shrink-0 items-center rounded-full bg-linear-to-b leading-none font-medium whitespace-nowrap text-text-strong ring-1 ring-inset",
+        "shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_1px_2px_rgba(10,11,18,0.05)]",
+        size === "sm" ? "h-[22px] gap-[7px] pr-2.5 pl-2 text-[12px] [&_svg]:size-3" : "h-7 gap-2 pr-3 pl-2.5 text-[13px] [&_svg]:size-3.5",
+        style.surface,
+        className,
+      )}
+    >
+      {icon ? (
+        <span aria-hidden className="flex shrink-0 items-center text-current opacity-80">
+          {icon}
+        </span>
+      ) : (
+        <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full ring-[3px]", style.dot)} />
+      )}
+      {children}
+    </span>
+  );
+}

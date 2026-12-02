@@ -1,25 +1,15 @@
 import { GCC_COUNTRY_NAMES, type DocumentStatus, type DocumentType, type GccCountry, type VerificationStatus } from "@/schemas";
 import type { ReactNode } from "react";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 export const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-brand-blue/40";
 
-/** Light version of the Figma status pills: the tint, dark text and a coloured dot (green text on white is unreadable). */
-const TONES = {
-  success: { bg: "bg-success/16", dot: "bg-success" },
-  warning: { bg: "bg-admin-orange/12", dot: "bg-admin-orange" },
-  danger: { bg: "bg-destructive/12", dot: "bg-destructive" },
-  neutral: { bg: "bg-surface", dot: "bg-text-subtle" },
-} as const;
-export type Tone = keyof typeof TONES;
+/** Admin status pills: the shared Muhrak Badge (components/ui/badge.tsx, 2 Dec 2026). */
+export type Tone = Extract<BadgeTone, "success" | "warning" | "danger" | "neutral">;
 
 export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return (
-    <span className={cn("flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs leading-[normal] font-medium whitespace-nowrap text-text-strong", TONES[tone].bg)}>
-      <span aria-hidden className={cn("size-1.5 rounded-full", TONES[tone].dot)} />
-      {children}
-    </span>
-  );
+  return <Badge tone={tone}>{children}</Badge>;
 }
 
 export const VERIFICATION: Record<VerificationStatus, { label: string; tone: Tone }> = {
@@ -78,9 +68,19 @@ export function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** Cards raised a little off the admin page (2 Dec 2026): hairline edge and a soft, short shadow. */
+export const raised = "shadow-[0_0_0_1px_rgba(10,11,18,0.04),0_1px_2px_rgba(10,11,18,0.04),0_12px_28px_-16px_rgba(10,11,18,0.18)]";
+
 export function Panel({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className={cn("flex flex-col rounded-[24px] bg-panel px-5 py-6 sm:px-[26px]", className)}>
+    <section
+      aria-label={label}
+      className={cn(
+        "flex flex-col rounded-[24px] bg-panel px-5 py-6 sm:px-[26px]",
+        raised,
+        className,
+      )}
+    >
       {children}
     </section>
   );

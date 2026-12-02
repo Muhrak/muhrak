@@ -7,9 +7,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import { Avatar, focusRing, formatDate, Panel, StatusChip } from "../sellers/parts";
+import { Avatar, focusRing, formatDate, Panel, StatusChip, raised } from "../sellers/parts";
 import { useUserList, useUserStats } from "./api";
 import { ACCOUNT_STATUS, ROLE_LABEL } from "./parts";
+import { AdminPageHeader } from "../page-header";
 
 /**
  * Admin "Users" (29 Nov 2026): every buyer and seller account. Search by
@@ -19,16 +20,7 @@ import { ACCOUNT_STATUS, ROLE_LABEL } from "./parts";
 export function UsersPage() {
   return (
     <>
-      <div className="flex flex-col gap-2 leading-[normal]">
-        <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">Users</h1>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <p className="text-base text-text-muted">Every buyer and seller account on Muhrak.</p>
-          <span className="flex h-6 items-center gap-1.5 rounded-full bg-sidebar-bg px-2.5 text-[13px] font-medium text-white">
-            <span aria-hidden className="size-1.5 rounded-full bg-admin-orange" />
-            Admin
-          </span>
-        </div>
-      </div>
+      <AdminPageHeader title="Users" description="Every buyer and seller account on Muhrak." />
       <Kpis />
       <AllUsers />
     </>
@@ -46,7 +38,7 @@ function Kpis() {
   return (
     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => (
-        <div key={card.label} className="flex flex-col gap-1.5 rounded-[24px] bg-panel px-[26px] py-[22px] leading-[normal]">
+        <div key={card.label} className={cn(raised, "flex flex-col gap-1.5 rounded-[24px] bg-panel px-[26px] py-[22px] leading-[normal]")}>
           <p className="text-[15px] text-text-body">{card.label}</p>
           <p className="text-[46px] font-light tracking-[-0.02em] text-text-strong">{card.value ?? "–"}</p>
           <p className="min-h-4 text-[13px] text-text-subtle">{card.note}</p>

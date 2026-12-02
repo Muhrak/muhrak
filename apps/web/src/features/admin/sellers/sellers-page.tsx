@@ -7,8 +7,9 @@ import { useState } from "react";
 import { useSellerStats } from "../shell";
 import { cn } from "@/lib/utils";
 import { useSellerList } from "./api";
-import { Avatar, DOC_SHORT, focusRing, formatDate, Panel, place, StatusChip, VERIFICATION, waitingFor } from "./parts";
+import { Avatar, DOC_SHORT, focusRing, formatDate, Panel, place, StatusChip, VERIFICATION, waitingFor, raised } from "./parts";
 import { Spinner } from "@/components/ui/spinner";
+import { AdminPageHeader } from "../page-header";
 
 /**
  * Figma "Admin – Sellers" (405:1892), dark frame converted to light.
@@ -20,16 +21,7 @@ import { Spinner } from "@/components/ui/spinner";
 export function SellersPage() {
   return (
     <>
-      <div className="flex flex-col gap-2 leading-[normal]">
-        <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">Sellers</h1>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <p className="text-base text-text-muted">Verify, monitor and manage every seller on Muhrak.</p>
-          <span className="flex h-6 items-center gap-1.5 rounded-full bg-sidebar-bg px-2.5 text-[13px] font-medium text-white">
-            <span aria-hidden className="size-1.5 rounded-full bg-admin-orange" />
-            Admin
-          </span>
-        </div>
-      </div>
+      <AdminPageHeader title="Sellers" description="Verify, monitor and manage every seller on Muhrak." />
       <Kpis />
       <Queue />
       <UpdatesQueue />
@@ -57,7 +49,7 @@ function Kpis() {
   return (
     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => (
-        <div key={card.label} className="flex flex-col gap-1.5 rounded-[24px] bg-panel px-[26px] py-[22px] leading-[normal]">
+        <div key={card.label} className={cn(raised, "flex flex-col gap-1.5 rounded-[24px] bg-panel px-[26px] py-[22px] leading-[normal]")}>
           <p className="text-[15px] text-text-body">{card.label}</p>
           <p className="text-[46px] font-light tracking-[-0.02em] text-text-strong">{card.value ?? "–"}</p>
           <p className="min-h-4 text-[13px] text-text-subtle">{card.note}</p>

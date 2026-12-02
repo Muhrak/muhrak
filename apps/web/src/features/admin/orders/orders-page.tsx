@@ -5,11 +5,13 @@ import { CircleAlert, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import { focusRing, formatDate, Panel, StatusChip } from "../sellers/parts";
+import { focusRing, formatDate, Panel, StatusChip, raised } from "../sellers/parts";
 import { useOrderList, useOrderStats } from "./api";
 import { ADMIN_ORDER_STATUS } from "./parts";
+import { AdminPageHeader } from "../page-header";
 
 /**
  * Admin "Orders" (29 Nov 2026): every order on Muhrak. KPIs, views (needs
@@ -19,16 +21,7 @@ import { ADMIN_ORDER_STATUS } from "./parts";
 export function OrdersPage() {
   return (
     <>
-      <div className="flex flex-col gap-2 leading-[normal]">
-        <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">Orders</h1>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <p className="text-base text-text-muted">Every order on Muhrak. Buyers pay sellers in cash on delivery.</p>
-          <span className="flex h-6 items-center gap-1.5 rounded-full bg-sidebar-bg px-2.5 text-[13px] font-medium text-white">
-            <span aria-hidden className="size-1.5 rounded-full bg-admin-orange" />
-            Admin
-          </span>
-        </div>
-      </div>
+      <AdminPageHeader title="Orders" description="Every order on Muhrak. Buyers pay sellers in cash on delivery." />
       <Kpis />
       <AllOrders />
     </>
@@ -46,7 +39,7 @@ function Kpis() {
   return (
     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => (
-        <div key={card.label} className="flex flex-col gap-1.5 rounded-[24px] bg-panel px-[26px] py-[22px] leading-[normal]">
+        <div key={card.label} className={cn(raised, "flex flex-col gap-1.5 rounded-[24px] bg-panel px-[26px] py-[22px] leading-[normal]")}>
           <p className="flex items-center gap-1.5 text-[15px] text-text-body">
             {card.label}
             {card.alert ? <CircleAlert aria-hidden className="size-4 text-admin-orange" /> : null}
@@ -138,10 +131,9 @@ function AllOrders() {
                   <Link href={`/admin/orders/${order.id}`} className={cn("flex items-center gap-2 rounded-sm font-medium text-text-strong", focusRing)}>
                     {order.reference}
                     {order.problemOpen ? (
-                      <span className="flex items-center gap-1 rounded-full bg-admin-orange/12 px-2 py-0.5 text-[11px] font-medium text-admin-orange">
-                        <CircleAlert aria-hidden className="size-3" />
+                      <Badge tone="warning" icon={<CircleAlert />}>
                         Problem
-                      </span>
+                      </Badge>
                     ) : null}
                   </Link>
                 </td>

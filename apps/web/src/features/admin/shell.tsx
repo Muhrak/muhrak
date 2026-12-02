@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { AccountMenu } from "@/components/layout/account-menu";
 import { Icon } from "@/components/layout/icon";
 import { useSignOut } from "@/features/auth/hooks";
 import { useSession } from "@/features/auth/session";
@@ -16,11 +17,6 @@ import { navGroups } from "./nav";
 import { useOrderStats } from "./orders/api";
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-white/40";
-
-function initials(name: string) {
-  const words = name.trim().split(/\s+/);
-  return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase() || "A";
-}
 
 export function useSellerStats() {
   return useQuery({
@@ -36,7 +32,6 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const session = useSession("admin");
   const stats = useSellerStats();
   const orders = useOrderStats();
-  const name = session?.user.fullName ?? "";
 
   return (
     <nav aria-label="Admin menu" className="flex h-full flex-col gap-0.5 overflow-y-auto bg-sidebar-bg px-[18px] pt-6 pb-5">
@@ -76,28 +71,18 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       ))}
       <div className="min-h-6 flex-1" />
-      <div className="flex items-center gap-3 rounded-[20px] border border-white/9 bg-gradient-to-b from-white/5 to-white/2 p-3.5">
-        <span className="flex size-[38px] shrink-0 items-center justify-center rounded-full bg-admin-gradient text-sm font-semibold text-white">
-          {initials(name)}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 leading-[normal]">
-          <p className="truncate text-sm font-semibold text-white">{name}</p>
-          <p className="text-[13px] text-sidebar-meta">Admin</p>
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={() => void signOut()}
-        className={cn("flex items-center gap-3 rounded-full px-3.5 py-[9px] text-sm leading-[normal] text-sidebar-danger hover:bg-white/5", focusRing)}
-      >
-        <Icon name="log-out" className="size-[18px]" />
-        Log out
-      </button>
+      {/* The same account card as the Buyer and Seller Centres (2 Dec 2026): name, side, and the menu with Log out. */}
+      <AccountMenu user={session?.user ?? null} accountLabel="Admin account" cardClass="bg-sidebar-card" avatarClass="bg-admin-gradient" onSignOut={() => void signOut()} messageSound={false} />
     </nav>
   );
 }
 
-/** Admin frame: 280 px dark sidebar, page on the light surface; a drawer below `lg`. */
+/**
+ * Admin frame: 280 px dark sidebar; on laptops and desktops the page is a
+ * raised sheet laid over the dark frame (rounded, soft shadow, a hairline
+ * light edge), so the console reads in layers instead of flat (developer
+ * request, 2 Dec 2026). A drawer below `lg`.
+ */
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -108,8 +93,8 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   }, [open]);
 
   return (
-    <div className="flex min-h-dvh flex-1">
-      <aside className="sticky top-0 hidden h-dvh w-[280px] shrink-0 border-r border-white/6 lg:block">
+    <div className="flex min-h-dvh flex-1 bg-surface lg:h-dvh lg:bg-sidebar-bg">
+      <aside className="sticky top-0 hidden h-dvh w-[280px] shrink-0 lg:block">
         <Sidebar />
       </aside>
       {open ? (
@@ -128,7 +113,14 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           </button>
         </div>
       ) : null}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div
+        className={cn(
+          "relative flex min-w-0 flex-1 flex-col bg-surface",
+          "lg:my-3 lg:mr-3 lg:overflow-y-auto lg:rounded-[30px]",
+          // The sheet: lifted off the dark frame, with a faint light rim on its edge.
+          "lg:shadow-[0_24px_60px_-18px_rgba(0,0,0,0.55),-14px_0_40px_-22px_rgba(0,0,0,0.6),inset_0_0_0_1px_rgba(255,255,255,0.7)]",
+        )}
+      >
         <header className="flex h-14 items-center justify-between bg-sidebar-bg px-4 lg:hidden">
           <Image src="/portal/muhrak-logo-white.svg" alt="Muhrak" width={120} height={23} />
           <button

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { focusRing, formatDate, Panel, StatusChip, type Tone } from "../sellers/parts";
+import { AdminPageHeader } from "../page-header";
 import { useGarageList } from "./api";
 
 /**
@@ -42,10 +43,7 @@ export function GaragePage() {
 
   return (
     <>
-      <div className="flex flex-col gap-2 leading-[normal]">
-        <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">Garage</h1>
-        <p className="text-base text-text-muted">Parts buyers posted because they could not find them. Remove anything that breaks the rules.</p>
-      </div>
+      <AdminPageHeader title="Garage" description="Parts buyers posted because they could not find them. Remove anything that breaks the rules." />
 
       <Panel label="Garage posts" className="gap-4">
         <div className="flex flex-wrap items-center gap-3">

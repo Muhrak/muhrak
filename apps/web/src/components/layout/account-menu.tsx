@@ -19,12 +19,15 @@ export function AccountMenu({
   cardClass,
   avatarClass,
   onSignOut,
+  messageSound = true,
 }: {
   user: PublicUser | null;
   accountLabel: string;
   cardClass: string;
   avatarClass: string;
   onSignOut: () => void;
+  /** The chat notification switch (buyer and seller); the admin console has no chat. */
+  messageSound?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -88,8 +91,12 @@ export function AccountMenu({
               <span className="truncate text-[13px] text-sidebar-meta">{user?.email}</span>
             </div>
             <div aria-hidden className="mx-2 h-px bg-white/8" />
-            <SoundSwitch />
-            <div aria-hidden className="mx-2 h-px bg-white/8" />
+            {messageSound ? (
+              <>
+                <SoundSwitch />
+                <div aria-hidden className="mx-2 h-px bg-white/8" />
+              </>
+            ) : null}
             <button
               type="button"
               role="menuitem"
