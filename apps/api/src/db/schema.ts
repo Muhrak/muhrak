@@ -601,6 +601,13 @@ export const rfqs = pgTable(
     chatOpenedAt: timestamp("chat_opened_at", { withTimezone: true }),
     status: rfqStatus("status").notNull().default("open"),
     sellerSeenAt: timestamp("seller_seen_at", { withTimezone: true }),
+    /**
+     * Garage reply (2 Dec 2026): when the seller sent their first message and
+     * what it said. Until then the buyer cannot see the request, no chat is
+     * opened and no quotation can be sent; null on product requests.
+     */
+    sellerIntroAt: timestamp("seller_intro_at", { withTimezone: true }),
+    sellerIntro: text("seller_intro"),
     declineReason: text("decline_reason"),
     expiresAt: timestamp("expires_at", { withTimezone: true, precision: 3 }).notNull(),
     closedAt: timestamp("closed_at", { withTimezone: true }),

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/client";
 import { rfqBuyerPhotos, rfqs, type RfqRow } from "../../db/schema";
 import type { RfqListFilter, RfqStatus } from "../../schemas";
@@ -135,6 +135,12 @@ export interface ListCursor {
  * One page of a buyer's or seller's requests, newest first (keyset on
  * created_at, id; backed by rfqs_buyer_created_idx / rfqs_seller_*_idx).
  */
+/**
+ * Garage replies the seller has not sent yet (2 Dec 2026) are the seller's
+ * draft: the buyer never sees them, and no chat is opened for them.
+ */
+const announced = or(isNull(rfqs.garagePostId), isNotNull(rfqs.sellerIntroAt));
+
 export async function listRfqs(input: {
   side: "buyer" | "seller";
   userId: string;
@@ -142,7 +148,7 @@ export async function listRfqs(input: {
   cursor: ListCursor | null;
   limit: number;
 }): Promise<RfqRow[]> {
-  const owner = input.side === "buyer" ? eq(rfqs.buyerUserId, input.userId) : eq(rfqs.sellerUserId, input.userId);
+  const owner = input.side === "buyer" ? and(eq(rfqs.buyerUserId, input.userId), announced) : eq(rfqs.sellerUserId, input.userId);
   return db
     .select()
     .from(rfqs)
@@ -159,7 +165,7 @@ export async function listRfqs(input: {
 
 /** Counts for the list tabs, plus requests the seller has not opened yet. */
 export async function countRfqs(side: "buyer" | "seller", userId: string): Promise<Record<RfqListFilter, number> & { unseen: number }> {
-  const owner = side === "buyer" ? eq(rfqs.buyerUserId, userId) : eq(rfqs.sellerUserId, userId);
+  const owner = side === "buyer" ? and(eq(rfqs.buyerUserId, userId), announced) : eq(rfqs.sellerUserId, userId);
   const rows = await db
     .select({
       all: sql<number>`count(*)::int`,
@@ -245,6 +251,29 @@ export async function expireDue(now: Date, limit: number): Promise<number> {
 
 // ---------------------------------------------------------------- chat (Day 10)
 
+/**
+ * Garage reply: record the seller's first message, once, in the caller's
+ * transaction. Only this seller's own Garage reply, still open and not
+ * expired, and only if nothing was sent yet (a double click sends once).
+ */
+export async function markIntroSent(tx: Tx, input: { id: string; sellerUserId: string; message: string; at: Date }): Promise<RfqRow | undefined> {
+  const rows = await tx
+    .update(rfqs)
+    .set({ sellerIntroAt: input.at, sellerIntro: input.message, updatedAt: input.at })
+    .where(
+      and(
+        eq(rfqs.id, input.id),
+        eq(rfqs.sellerUserId, input.sellerUserId),
+        isNotNull(rfqs.garagePostId),
+        isNull(rfqs.sellerIntroAt),
+        eq(rfqs.status, "open"),
+        sql`${rfqs.expiresAt} > ${input.at}`,
+      ),
+    )
+    .returning();
+  return rows[0];
+}
+
 export async function markChatOpened(id: string, at: Date): Promise<void> {
   await db.update(rfqs).set({ chatOpenedAt: at }).where(and(eq(rfqs.id, id), isNull(rfqs.chatOpenedAt)));
 }
@@ -255,7 +284,7 @@ export async function listWithoutChat(side: "buyer" | "seller", userId: string, 
   const rows = await db
     .select({ id: rfqs.id })
     .from(rfqs)
-    .where(and(owner, isNull(rfqs.chatOpenedAt)))
+    .where(and(owner, isNull(rfqs.chatOpenedAt), announced))
     .orderBy(desc(rfqs.createdAt))
     .limit(limit);
   return rows.map((row) => row.id);

@@ -195,6 +195,8 @@ export async function createQuote(sellerUserId: string, input: QuoteCreateInput,
   const rfq = await getRfqForQuote(input.rfqId, now);
   if (!rfq || rfq.sellerUserId !== sellerUserId) throw notFound(RFQ_NOT_FOUND);
   if (rfq.status !== "open" && rfq.status !== "quoted") throw conflict(closedMessage(rfq.status));
+  // Garage reply (2 Dec 2026): the seller's first message opens the chat; a quotation comes after it.
+  if (rfq.awaitingIntro) throw conflict("Send your reply to the buyer in Messages first. Then you can send a quotation.");
 
   const seller = await getSellerForQuote(sellerUserId);
   if (!seller) throw forbidden("Your company must be verified before you can send quotations. See Verification.");

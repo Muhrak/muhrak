@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Channel, StreamChat } from "stream-chat";
-import { buyerRfqListResponseSchema, CHAT_ATTACHMENT, CHAT_CHANNEL_TYPE, containsContactDetails, formatMoney, sellerRfqListResponseSchema } from "@/schemas";
+import { buyerRfqListResponseSchema, CHAT_ATTACHMENT, CHAT_CHANNEL_TYPE, containsContactDetails, formatMoney, GARAGE_INTRO_MAX, sellerRfqListResponseSchema, type SellerRfq } from "@/schemas";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { Spinner } from "@/components/ui/spinner";
 import { FilterChips, WorkspacePanel } from "@/components/layout/workspace";
@@ -15,7 +15,7 @@ import type { PortalSide } from "@/features/auth/paths";
 import { useSession } from "@/features/auth/session";
 import { useQuote } from "@/features/quotation/api";
 import { itemCountLabel, quoteDate, quoteStatus } from "@/features/quotation/quote-view";
-import { useBuyerRfq, useSellerRfq } from "@/features/rfq/api";
+import { useBuyerRfq, useSellerRfq, useSendGarageIntro } from "@/features/rfq/api";
 import { buyerStatus, neededByLabel, quantityLabel, RfqChip, sellerStatus, shortAge, Thumb } from "@/features/rfq/parts";
 import { focusRing } from "@/features/seller/parts";
 import { acceptFor, checkFile } from "@/features/upload/upload-file";
@@ -122,6 +122,8 @@ function Inbox({ side, client, userId, pending }: { side: PortalSide; client: St
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [query, setQuery] = useState("");
   const names = useCounterparts(side);
+  /** A Garage reply just sent: its chat is being opened by the API; load the list again until it is there. */
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
 
   // The caller's conversations, live. Only the API can add them to one (see the API chat module).
   useEffect(() => {
@@ -204,13 +206,32 @@ function Inbox({ side, client, userId, pending }: { side: PortalSide; client: St
   }, [channels, filter, query, names.data]);
 
   const active = activeId ? (channels ?? []).find((channel) => channel.id === activeId) : undefined;
+  const waiting = waitingFor !== null && !(channels ?? []).some((channel) => channel.id === waitingFor);
+  /** Seller: a request with no conversation yet (a Garage draft, or one being opened) takes the place of the list on phones. */
+  const pendingPane = !active && side === "seller" && Boolean(activeId) && channels !== null;
+
+  // Every 2 s, up to 30 s, until the conversation of the reply just sent appears.
+  useEffect(() => {
+    if (!waiting) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      if (tries > 15) {
+        window.clearInterval(timer);
+        setWaitingFor(null);
+        return;
+      }
+      setRetryKey((key) => key + 1);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [waiting]);
   const unreadCount = (channels ?? []).filter((channel) => channel.countUnread() > 0).length;
   const open = (id: string | null) => router.replace(id ? `/${side}/messages?rfq=${encodeURIComponent(id)}` : `/${side}/messages`, { scroll: false });
 
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(280px,360px)_1fr]">
       {/* Conversations (hidden on phones while one is open). */}
-      <aside className={cn("flex min-h-0 flex-col border-line lg:border-r", active && "max-lg:hidden")}>
+      <aside className={cn("flex min-h-0 flex-col border-line lg:border-r", (active || pendingPane) && "max-lg:hidden")}>
         <div className="flex shrink-0 flex-col gap-2.5 px-3 pt-3 pb-2">
           <label className="flex h-10 items-center gap-2.5 rounded-full bg-surface px-4">
             <Search aria-hidden className="size-4 text-text-muted" />
@@ -303,6 +324,9 @@ function Inbox({ side, client, userId, pending }: { side: PortalSide; client: St
 
       {active ? (
         <Thread key={active.cid} side={side} channel={active} userId={userId} who={names.data?.get(active.id ?? "")} onBack={() => open(null)} />
+      ) : pendingPane && activeId ? (
+        // Not a conversation yet: a Garage reply the seller still has to send, or one being opened right now.
+        <SellerPending key={activeId} rfqId={activeId} waiting={waitingFor === activeId} onSent={() => setWaitingFor(activeId)} onBack={() => open(null)} />
       ) : channels === null ? (
         // Still loading the conversations: a spinner, not "Choose a conversation" (developer request, 21 Nov 2026).
         <Spinner label="Loading" className="bg-surface/50 max-lg:hidden" />
@@ -591,6 +615,148 @@ function Thread({ side, channel, userId, who, onBack }: { side: PortalSide; chan
             className={cn("flex size-11 shrink-0 items-center justify-center rounded-full bg-side-accent text-white hover:opacity-90 disabled:opacity-40", focusRing)}
           >
             <SendHorizontal aria-hidden className="size-5" />
+          </button>
+        </div>
+      </form>
+    </article>
+  );
+}
+
+/**
+ * Seller, a request with no conversation yet. A Garage reply (2 Dec 2026)
+ * starts as the seller's draft: the post's card and their first message,
+ * which they write and send themselves. Until then the buyer sees nothing.
+ * After sending, the API opens the chat (card and message from the seller)
+ * and emails the buyer; this pane waits for the conversation to appear.
+ */
+function SellerPending({ rfqId, waiting, onSent, onBack }: { rfqId: string; waiting: boolean; onSent: () => void; onBack: () => void }) {
+  const query = useSellerRfq(rfqId);
+  const rfq = query.data;
+  if (query.isPending) return <Spinner label="Loading" className="bg-surface/50" />;
+  if (rfq?.awaitingIntro && !waiting) return <GarageDraft rfq={rfq} onSent={onSent} onBack={onBack} />;
+  return (
+    <div className="relative flex flex-col items-center justify-center gap-2 bg-surface/50 p-10 text-center">
+      <button type="button" onClick={onBack} aria-label="Back to conversations" className={cn("absolute top-3 left-3 flex size-9 items-center justify-center rounded-full hover:bg-surface lg:hidden", focusRing)}>
+        <ArrowLeft aria-hidden className="size-5" />
+      </button>
+      <span className="flex size-14 items-center justify-center rounded-full bg-panel text-text-muted ring-1 ring-line">
+        <MessagesSquare aria-hidden className="size-6" />
+      </span>
+      <p className="text-[15px] font-medium text-text-strong">{rfq ? "Opening the conversation" : "Conversation not found"}</p>
+      <p className="max-w-[320px] text-sm text-text-muted">{rfq ? "It appears here in a moment." : "It may have been removed. Choose another conversation."}</p>
+    </div>
+  );
+}
+
+function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? name;
+}
+
+function GarageDraft({ rfq, onSent, onBack }: { rfq: SellerRfq; onSent: () => void; onBack: () => void }) {
+  const send = useSendGarageIntro();
+  const [draft, setDraft] = useState(
+    `Hi ${firstName(rfq.buyer.name)}, I have the ${rfq.partName} you posted in the Garage. I can send you a quotation here.`,
+  );
+  const [warned, setWarned] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const reference = rfq.garagePost?.reference ?? rfq.reference;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text || send.isPending) return;
+    // Same rule as the chat: warn once before contact details are sent.
+    if (containsContactDetails(text) && !warned) {
+      setWarned(true);
+      return;
+    }
+    setError(null);
+    try {
+      await send.mutateAsync({ id: rfq.id, message: text });
+      onSent();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Your reply was not sent. Check your connection and try again.");
+    }
+  }
+
+  return (
+    <article className="flex min-h-0 min-w-0 flex-col">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line px-3 py-2.5 sm:px-5">
+        <button type="button" onClick={onBack} aria-label="Back to conversations" className={cn("flex size-9 items-center justify-center rounded-full hover:bg-surface lg:hidden", focusRing)}>
+          <ArrowLeft aria-hidden className="size-5" />
+        </button>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface text-sm font-medium ring-1 ring-line">{initials(rfq.buyer.name)}</span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 leading-[normal]">
+          <p className="truncate text-[15px] font-semibold text-text-strong">{rfq.buyer.name}</p>
+          <p className="truncate text-xs text-text-muted">
+            {rfq.reference} · {rfq.partName}
+          </p>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-end gap-3 overflow-y-auto bg-surface/60 px-3 py-5 sm:px-6">
+        <p className="max-w-[440px] rounded-full bg-panel px-3.5 py-1.5 text-center text-[12px] text-text-muted shadow-[0_1px_2px_rgba(0,0,0,0.06)]">
+          Not sent yet. {firstName(rfq.buyer.name)} sees your reply when you send it.
+        </p>
+        <div className="flex w-full max-w-[440px] items-center gap-3.5 rounded-[18px] border border-dashed border-line bg-panel p-3 pr-4">
+          <Thumb src={rfq.buyerPhotoUrl} size="sm" />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-[normal]">
+            <span className="truncate text-[15px] font-medium text-text-strong">Reply to Garage post · {reference}</span>
+            <span className="truncate text-[13px] text-text-muted">
+              {rfq.partName} × {quantityLabel(rfq.quantity, rfq.unit)}
+            </span>
+            <span className="truncate text-[13px] text-text-muted">
+              {neededByLabel(rfq.neededBy)} · Deliver to {rfq.deliveryCity}
+            </span>
+          </span>
+          <RfqChip tone="neutral">Draft</RfqChip>
+        </div>
+        <p className="max-w-[440px] text-center text-[12px] text-text-subtle">This card and your message are sent together. Then send your quotation in the chat.</p>
+      </div>
+
+      <form onSubmit={submit} className="flex shrink-0 flex-col gap-2 border-t border-line px-3 py-2.5 sm:px-5">
+        {warned ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[14px] bg-[#fff4e5] px-4 py-2.5 text-sm text-text-strong">
+            <ShieldAlert aria-hidden className="size-5 shrink-0 text-[#b45309]" />
+            <p className="min-w-0 flex-1 leading-snug">
+              This looks like a phone number, email or messenger name. Keep the deal and the payment on Muhrak: payments made outside are not protected.
+            </p>
+            <button type="submit" className={cn("rounded-full bg-text-strong px-4 py-1.5 text-sm font-medium text-white hover:opacity-90", focusRing)}>
+              Send anyway
+            </button>
+          </div>
+        ) : null}
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
+        <div className="flex items-end gap-2">
+          <label htmlFor={`garage-intro-${rfq.id}`} className="sr-only">
+            Your message to the buyer
+          </label>
+          <textarea
+            id={`garage-intro-${rfq.id}`}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setWarned(false);
+            }}
+            rows={3}
+            maxLength={GARAGE_INTRO_MAX}
+            className="min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-surface px-5 py-3 text-[15px] leading-snug text-text-strong outline-none placeholder:text-text-subtle focus-visible:ring-3 focus-visible:ring-brand-blue/30"
+            placeholder="Write a message…"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim() || send.isPending}
+            className={cn(
+              "flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-side-accent text-[15px] font-medium text-white hover:opacity-90 disabled:opacity-40 max-sm:w-11 sm:px-5",
+              focusRing,
+            )}
+          >
+            {send.isPending ? <Loader2 aria-hidden className="size-4 animate-spin max-sm:size-5" /> : <SendHorizontal aria-hidden className="size-4 max-sm:size-5" />}
+            <span className="max-sm:sr-only">Send reply</span>
           </button>
         </div>
       </form>

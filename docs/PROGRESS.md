@@ -1497,6 +1497,24 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: Garage reply is the seller's own first message** (developer
+  request: the card appeared as if the buyer had sent it). "I have this
+  part" now makes the request as the seller's DRAFT: Messages shows the
+  post's card ("Draft") and a prefilled, editable message with "Send
+  reply". Until it is sent the buyer cannot see the request (404, not in
+  lists or counts), no chat is opened, nobody is emailed and no quotation
+  can be sent (409). Sending (`POST /v1/seller/rfqs/:id/garage-intro`,
+  1-1000 chars, plain text, 20 an hour) stores the message once (repeat or
+  double click = same answer, one email), emails the buyer and opens the
+  chat in one transaction; the chat job posts the card and then the
+  message, both FROM THE SELLER. Refused if the buyer closed the post
+  meanwhile. Seller inbox shows "Not sent yet" + "Write your reply".
+  Migration `0027` (2 columns; earlier Garage replies marked as sent). Tests:
+  rfq + quotation + chat service tests (629 pass); local e2e 46/46 on a
+  separate test database (API abuse cases, quote and order after sending,
+  browser: draft → send → seller chat → buyer sees it from the seller,
+  phone 390 px); test data, test database and Stream test chats removed.
+
 - **1 Dec: seller landing nav shows only real pages** (developer request).
   The Figma placeholders Solutions, Resources, Pricing and Muhrak AI
   (section anchors or plain text) are gone from the seller nav and the

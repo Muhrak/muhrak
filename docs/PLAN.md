@@ -288,9 +288,11 @@ Added by the developer on 30 Nov 2026. The concept so far:
   search or Muhrak AI finds nothing (prefilled).
 - **Seller:** browses the posts on `/garage` and opens one. "I have this
   part" (seller sign-in needed) takes the seller to the **seller dashboard
-  Messages**, with the chat open and the post's request card already in
-  it; from there the same flow as the main loop: quotation → cash on
-  delivery order.
+  Messages**, with the post's card and a prefilled message as a draft
+  (developer request, 2 Dec 2026: the seller sends it themselves; the
+  buyer sees nothing, no chat and no email until then; the card arrives
+  from the seller, never as if the buyer sent it); from there the same
+  flow as the main loop: quotation → cash on delivery order.
 - **To build on what exists:** a post is an "open" quote request in the
   RFQ module; a seller's approach adds that seller to the request and
   opens its chat, so chat, quote and order are reused, not rebuilt.

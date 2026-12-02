@@ -223,13 +223,19 @@ async function postQuoteCard(job: Pick<JobRow, "id" | "payload">): Promise<void>
   logger.info({ quoteId: quote.id, rfqId: rfq.id }, "Quotation card posted in chat");
 }
 
-/** Open a request's conversation: both users, the conversation, then the quote request card. Safe to repeat. */
+/**
+ * Open a request's conversation: both users, the conversation, then the
+ * quote request card (and, for a Garage reply, the seller's first message).
+ * Safe to repeat.
+ */
 async function openRfqChat(job: Pick<JobRow, "id" | "payload">, now: Date): Promise<void> {
   const payload = jobPayloadSchema.safeParse(job.payload);
   if (!payload.success) throw new PermanentChatJobError(`Invalid chat job ${job.id}`);
   const rfq = await getRfqForChat(payload.data.rfqId);
   if (!rfq) throw new PermanentChatJobError(`Quote request ${payload.data.rfqId} not found`);
   if (rfq.chatOpenedAt) return;
+  // A Garage reply the seller has not sent yet stays their draft: no conversation (2 Dec 2026).
+  if (rfq.isGarageReply && !rfq.garageIntro) return;
   const chat = getProvider();
   // Chat off: retried later (the keys may be added); the token endpoint queues it again too.
   if (!chat) throw new Error("Chat is not configured");
@@ -243,14 +249,19 @@ async function openRfqChat(job: Pick<JobRow, "id" | "payload">, now: Date): Prom
       createdById: SYSTEM_USER_ID,
       data: { rfq_id: rfq.id, name: `${rfq.reference} · ${rfq.partName}` },
     });
-    // The card, from the buyer (it is their request); only the id travels.
+    // The card: from the buyer for a request they sent; for a Garage reply from the SELLER, who started it
+    // (2 Dec 2026), followed by the seller's own first message. Only the id travels; fixed ids make it safe to repeat.
+    const cardFrom = rfq.isGarageReply ? rfq.sellerUserId : rfq.buyerUserId;
     await chat.sendMessage({
       channelId: rfq.id,
-      userId: rfq.buyerUserId,
+      userId: cardFrom,
       messageId: `card-${rfq.id}`,
-      text: `Quote request ${rfq.reference}`,
+      text: rfq.isGarageReply ? `Reply to your Garage post · ${rfq.reference}` : `Quote request ${rfq.reference}`,
       attachments: [{ type: CHAT_ATTACHMENT.rfq, rfq_id: rfq.id }],
     });
+    if (rfq.garageIntro?.message) {
+      await chat.sendMessage({ channelId: rfq.id, userId: rfq.sellerUserId, messageId: `intro-${rfq.id}`, text: rfq.garageIntro.message, attachments: [] });
+    }
   } catch (error) {
     if (error instanceof ChatProviderError && !error.retryable) throw new PermanentChatJobError(error.message);
     throw error;

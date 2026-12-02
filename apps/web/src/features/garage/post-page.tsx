@@ -236,7 +236,7 @@ function SellerPanel({ post }: { post: GaragePost }) {
           <ActionArrow />
         </Link>
       )}
-      <p className="text-sm text-ink-tertiary">For verified Muhrak sellers: opens a chat with {post.buyerFirstName} to send your quote.</p>
+      <p className="text-sm text-ink-tertiary">For verified Muhrak sellers. You write your first message to {post.buyerFirstName} in Messages; nothing is sent until you do.</p>
       {problem ? (
         <p role="alert" className="text-sm text-destructive">
           {problem.message}{" "}

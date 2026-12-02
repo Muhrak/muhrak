@@ -27,6 +27,7 @@ vi.mock("./rfq.repository", () => ({
   findGarageReply: vi.fn(),
   lockGaragePost: vi.fn(),
   countGarageReplies: vi.fn(async () => 0),
+  markIntroSent: vi.fn(),
 }));
 vi.mock("../garage", () => ({ getPostForReply: vi.fn(), getPostReferences: vi.fn(async () => new Map()) }));
 vi.mock("../auth", () => ({ getUsersByIds: vi.fn() }));
@@ -97,6 +98,8 @@ function row(overrides: Partial<RfqRow> = {}): RfqRow {
     chatOpenedAt: null,
     status: "open",
     sellerSeenAt: null,
+    sellerIntroAt: null,
+    sellerIntro: null,
     declineReason: null,
     expiresAt: new Date(now.getTime() + 7 * 86_400_000),
     closedAt: null,
@@ -398,7 +401,7 @@ describe("Garage replies (30 Nov 2026)", () => {
     vi.mocked(getDownloadLink).mockImplementation(async (uploadId) => ({ url: `https://files.example/${uploadId}`, expiresAt: now.toISOString() }));
   });
 
-  it("makes a request from the post, for the post's buyer, with its photos, chat and the buyer's email", async () => {
+  it("makes a request from the post, for the post's buyer, with its photos: the seller's draft (no chat, no email yet)", async () => {
     vi.mocked(repo.insertRfq).mockResolvedValue(reply());
     vi.mocked(repo.listMoreBuyerPhotos).mockResolvedValue([PHOTO_2]);
     const { rfq, created } = await service.replyToGaragePost(SELLER, POST, now);
@@ -420,8 +423,9 @@ describe("Garage replies (30 Nov 2026)", () => {
     });
     expect(repo.lockGaragePost).toHaveBeenCalledWith(TX, POST);
     expect(repo.insertMoreBuyerPhotos).toHaveBeenCalledWith(TX, RFQ, [PHOTO_2]);
-    expect(vi.mocked(sendGarageReplyEmail).mock.calls[0]![0]).toMatchObject({ to: "buyer@example.test", sellerName: "Najd Parts", postReference: "GP-1001", rfqId: RFQ });
-    expect(vi.mocked(enqueueJob).mock.calls.some((call) => call[1] === "open-rfq-chat")).toBe(true);
+    expect(rfq.awaitingIntro).toBe(true);
+    expect(sendGarageReplyEmail).not.toHaveBeenCalled();
+    expect(enqueueJob).not.toHaveBeenCalled();
   });
 
   it("refuses a seller who is not verified", async () => {
@@ -458,13 +462,85 @@ describe("Garage replies (30 Nov 2026)", () => {
     expect(created).toBe(false);
   });
 
-  it("the buyer and seller see the post, not a product, on the request", async () => {
-    vi.mocked(repo.findRfq).mockResolvedValue(reply());
+  it("the buyer and seller see the post, not a product, on the request (once sent)", async () => {
+    vi.mocked(repo.findRfq).mockResolvedValue(reply({ sellerIntroAt: now, sellerIntro: "I have it" }));
     vi.mocked(getSellerCompanies).mockResolvedValue(new Map([[SELLER, { companyName: "Najd Parts", city: "Muscat", country: "OM" }]]) as never);
     const asBuyer = await service.getBuyerRfq(BUYER, RFQ, now);
     expect(asBuyer.product).toBeNull();
     expect(asBuyer.garagePost?.reference).toBe("GP-1001");
     await expect(service.getBuyerRfq(OTHER_BUYER, RFQ, now)).rejects.toMatchObject({ status: 404 });
     await expect(service.getSellerRfq(OTHER_SELLER, RFQ, now)).rejects.toMatchObject({ status: 404 });
+  });
+
+  describe("the seller's first message (2 Dec 2026)", () => {
+    const MESSAGE = "Hello, I have this seal kit in stock.";
+
+    it("before it is sent, the buyer cannot see the reply at all (404), only the seller", async () => {
+      vi.mocked(repo.findRfq).mockResolvedValue(reply());
+      await expect(service.getBuyerRfq(BUYER, RFQ, now)).rejects.toMatchObject({ status: 404 });
+      await expect(service.cancelRfq(BUYER, RFQ, now)).rejects.toMatchObject({ status: 404 });
+      const asSeller = await service.getSellerRfq(SELLER, RFQ, now);
+      expect(asSeller.awaitingIntro).toBe(true);
+    });
+
+    it("sends once: stores the message, emails the buyer and opens the chat, in one transaction", async () => {
+      vi.mocked(repo.findRfq).mockResolvedValue(reply());
+      vi.mocked(repo.markIntroSent).mockResolvedValue(reply({ sellerIntroAt: now, sellerIntro: MESSAGE }));
+      const rfq = await service.sendGarageIntro(SELLER, RFQ, MESSAGE, now);
+      expect(rfq.awaitingIntro).toBe(false);
+      expect(repo.markIntroSent).toHaveBeenCalledWith(TX, { id: RFQ, sellerUserId: SELLER, message: MESSAGE, at: now });
+      expect(vi.mocked(sendGarageReplyEmail).mock.calls[0]![0]).toMatchObject({ to: "buyer@example.test", sellerName: "Najd Parts", postReference: "GP-1001", rfqId: RFQ });
+      expect(vi.mocked(sendGarageReplyEmail).mock.calls[0]![1]).toBe(TX);
+      const job = vi.mocked(enqueueJob).mock.calls.find((call) => call[1] === "open-rfq-chat");
+      expect(job?.[2]).toEqual({ rfqId: RFQ });
+      expect(job?.[3]).toMatchObject({ tx: TX });
+    });
+
+    it("sending again (or a double click) changes nothing and emails nobody", async () => {
+      vi.mocked(repo.findRfq).mockResolvedValue(reply({ sellerIntroAt: now, sellerIntro: MESSAGE }));
+      const rfq = await service.sendGarageIntro(SELLER, RFQ, "Another text", now);
+      expect(rfq.awaitingIntro).toBe(false);
+      expect(repo.markIntroSent).not.toHaveBeenCalled();
+      expect(sendGarageReplyEmail).not.toHaveBeenCalled();
+
+      // Two clicks at once: the second's conditional update matches nothing; it answers with the first.
+      vi.mocked(repo.findRfq).mockResolvedValueOnce(reply()).mockResolvedValueOnce(reply({ sellerIntroAt: now, sellerIntro: MESSAGE }));
+      vi.mocked(repo.markIntroSent).mockResolvedValue(undefined);
+      const raced = await service.sendGarageIntro(SELLER, RFQ, MESSAGE, now);
+      expect(raced.awaitingIntro).toBe(false);
+      expect(enqueueJob).not.toHaveBeenCalled();
+    });
+
+    it("refuses another seller's reply and a request that is not a Garage reply (404)", async () => {
+      vi.mocked(repo.findRfq).mockResolvedValue(reply());
+      await expect(service.sendGarageIntro(OTHER_SELLER, RFQ, MESSAGE, now)).rejects.toMatchObject({ status: 404 });
+      vi.mocked(repo.findRfq).mockResolvedValue(row());
+      await expect(service.sendGarageIntro(SELLER, RFQ, MESSAGE, now)).rejects.toMatchObject({ status: 404 });
+      expect(repo.markIntroSent).not.toHaveBeenCalled();
+    });
+
+    it("refuses when the post was closed meanwhile, or the reply was declined or expired (409)", async () => {
+      vi.mocked(repo.findRfq).mockResolvedValue(reply());
+      vi.mocked(getPostForReply).mockResolvedValue(undefined);
+      await expect(service.sendGarageIntro(SELLER, RFQ, MESSAGE, now)).rejects.toMatchObject({ status: 409 });
+      vi.mocked(getPostForReply).mockResolvedValue(post);
+      vi.mocked(repo.findRfq).mockResolvedValue(reply({ status: "declined" }));
+      await expect(service.sendGarageIntro(SELLER, RFQ, MESSAGE, now)).rejects.toMatchObject({ status: 409 });
+      vi.mocked(repo.findRfq).mockResolvedValue(reply({ expiresAt: new Date(now.getTime() - 1000) }));
+      await expect(service.sendGarageIntro(SELLER, RFQ, MESSAGE, now)).rejects.toMatchObject({ status: 409 });
+      expect(repo.markIntroSent).not.toHaveBeenCalled();
+      expect(sendGarageReplyEmail).not.toHaveBeenCalled();
+    });
+
+    it("tells the chat and quotation modules whether the reply was sent", async () => {
+      vi.mocked(repo.findRfq).mockResolvedValue(reply());
+      expect((await service.getRfqForChat(RFQ))?.garageIntro).toBeNull();
+      expect((await service.getRfqForQuote(RFQ, now))?.awaitingIntro).toBe(true);
+      vi.mocked(repo.findRfq).mockResolvedValue(reply({ sellerIntroAt: now, sellerIntro: MESSAGE }));
+      expect((await service.getRfqForChat(RFQ))?.garageIntro).toEqual({ message: MESSAGE });
+      expect((await service.getRfqForQuote(RFQ, now))?.awaitingIntro).toBe(false);
+      vi.mocked(repo.findRfq).mockResolvedValue(row());
+      expect((await service.getRfqForQuote(RFQ, now))?.awaitingIntro).toBe(false);
+    });
   });
 });

@@ -146,6 +146,17 @@ export function useSellerRfq(id: string | null) {
   });
 }
 
+/** Garage reply (2 Dec 2026): the seller's first message. It opens the chat and tells the buyer. Sends once. */
+export function useSendGarageIntro() {
+  const session = useSession(SELLER);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, message }: { id: string; message: string }) =>
+      (await authedRequest(SELLER, `/v1/seller/rfqs/${encodeURIComponent(id)}/garage-intro`, sellerRfqResponseSchema, { method: "POST", body: { message } })).rfq,
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: sellerKey(session?.user.id) }),
+  });
+}
+
 export function useDeclineRfq() {
   const session = useSession(SELLER);
   const queryClient = useQueryClient();

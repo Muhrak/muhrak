@@ -43,13 +43,15 @@ const chat = {
   createUserToken: vi.fn(async (userId: string) => `token-for-${userId}`),
 };
 
-const rfq = (overrides: Partial<{ chatOpenedAt: Date | null }> = {}) => ({
+const rfq = (overrides: Partial<{ chatOpenedAt: Date | null; isGarageReply: boolean; garageIntro: { message: string } | null }> = {}) => ({
   id: RFQ,
   reference: "RQ-1001",
   buyerUserId: BUYER,
   sellerUserId: SELLER,
   partName: "Hydraulic oil filter",
   chatOpenedAt: now as Date | null,
+  isGarageReply: false,
+  garageIntro: null as { message: string } | null,
   ...overrides,
 });
 
@@ -115,6 +117,25 @@ describe("opening a conversation (background job)", () => {
       data: { rfq_id: RFQ, name: "RQ-1001 · Hydraulic oil filter" },
     });
     expect(chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ channelId: RFQ, userId: BUYER, messageId: `card-${RFQ}`, attachments: [{ type: "muhrak_rfq", rfq_id: RFQ }] }));
+    expect(rfqModule.markRfqChatOpened).toHaveBeenCalledWith(RFQ, now);
+  });
+
+  it("Garage reply (2 Dec 2026): no conversation while it is the seller's draft", async () => {
+    vi.mocked(rfqModule.getRfqForChat).mockResolvedValue(rfq({ chatOpenedAt: null, isGarageReply: true, garageIntro: null }));
+    await service.runChatJob({ id: "j1", payload: { rfqId: RFQ } }, now);
+    expect(chat.openChannel).not.toHaveBeenCalled();
+    expect(chat.sendMessage).not.toHaveBeenCalled();
+    expect(rfqModule.markRfqChatOpened).not.toHaveBeenCalled();
+  });
+
+  it("Garage reply, once sent: the card and then the seller's own message, both FROM THE SELLER, each once", async () => {
+    vi.mocked(rfqModule.getRfqForChat).mockResolvedValue(rfq({ chatOpenedAt: null, isGarageReply: true, garageIntro: { message: "I have it in stock." } }));
+    await service.runChatJob({ id: "j1", payload: { rfqId: RFQ } }, now);
+    const calls = chat.sendMessage.mock.calls.map((call) => (call as unknown as [{ userId: string; messageId: string; text: string; attachments: unknown[] }])[0]);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({ userId: SELLER, messageId: `card-${RFQ}`, attachments: [{ type: "muhrak_rfq", rfq_id: RFQ }] });
+    expect(calls[1]).toMatchObject({ userId: SELLER, messageId: `intro-${RFQ}`, text: "I have it in stock.", attachments: [] });
+    expect(calls.some((call) => call.userId === BUYER)).toBe(false);
     expect(rfqModule.markRfqChatOpened).toHaveBeenCalledWith(RFQ, now);
   });
 

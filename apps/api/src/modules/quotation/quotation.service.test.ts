@@ -80,6 +80,7 @@ function rfq(overrides: Record<string, unknown> = {}) {
     quantity: 1,
     deliveryCity: "Ruwi",
     deliveryCountry: "OM" as const,
+    awaitingIntro: false,
     ...overrides,
   };
 }
@@ -297,6 +298,13 @@ describe("createQuote", () => {
   it("the request expired or changed while sending (conditional update refused): conflict, nothing written", async () => {
     vi.mocked(markRfqQuoted).mockResolvedValue(false);
     vi.mocked(getRfqForQuote).mockResolvedValueOnce(rfq()).mockResolvedValueOnce(rfq({ status: "expired" }));
+    await expect(service.createQuote(SELLER, input(), now)).rejects.toMatchObject({ status: 409 });
+    expect(repo.insertQuote).not.toHaveBeenCalled();
+    expect(sendNewQuoteEmail).not.toHaveBeenCalled();
+  });
+
+  it("a Garage reply the seller has not sent yet: no quotation until the first message (409)", async () => {
+    vi.mocked(getRfqForQuote).mockResolvedValue(rfq({ awaitingIntro: true }));
     await expect(service.createQuote(SELLER, input(), now)).rejects.toMatchObject({ status: 409 });
     expect(repo.insertQuote).not.toHaveBeenCalled();
     expect(sendNewQuoteEmail).not.toHaveBeenCalled();

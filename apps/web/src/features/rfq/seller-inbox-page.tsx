@@ -226,7 +226,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
         href={`/seller/messages?rfq=${encodeURIComponent(rfq.id)}`}
         className={cn("w-fit rounded-full border border-line px-5 py-2.5 text-[15px] font-medium text-text-strong hover:bg-black/4", focusRing)}
       >
-        Open chat with {rfq.buyer.name}
+        {rfq.awaitingIntro ? `Write your reply to ${rfq.buyer.name}` : `Open chat with ${rfq.buyer.name}`}
       </Link>
 
       <RfqQuotes side="seller" rfqId={rfq.id} />
@@ -314,14 +314,29 @@ function Footer({ rfq }: { rfq: SellerRfq }) {
         </form>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="flex-1 text-sm text-text-muted">{closesIn(rfq.expiresAt)} if you do not reply.</p>
-          <button
-            type="button"
-            onClick={() => setQuoting(true)}
-            className={cn("h-11 rounded-full bg-side-accent px-6 text-[15px] font-semibold text-white hover:opacity-90", focusRing)}
-          >
-            Send quote
-          </button>
+          {rfq.awaitingIntro ? (
+            // Garage reply not sent yet (2 Dec 2026): the first message comes before any quotation.
+            <>
+              <p className="flex-1 text-sm text-text-muted">Not sent yet. The buyer sees your reply once you send your first message in Messages.</p>
+              <Link
+                href={`/seller/messages?rfq=${encodeURIComponent(rfq.id)}`}
+                className={cn("flex h-11 items-center rounded-full bg-side-accent px-6 text-[15px] font-semibold text-white hover:opacity-90", focusRing)}
+              >
+                Write your reply
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="flex-1 text-sm text-text-muted">{closesIn(rfq.expiresAt)} if you do not reply.</p>
+              <button
+                type="button"
+                onClick={() => setQuoting(true)}
+                className={cn("h-11 rounded-full bg-side-accent px-6 text-[15px] font-semibold text-white hover:opacity-90", focusRing)}
+              >
+                Send quote
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => {

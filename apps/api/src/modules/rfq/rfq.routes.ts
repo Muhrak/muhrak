@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import {
+  garageIntroSchema,
   rfqCreateSchema,
   rfqDeclineSchema,
   rfqListQuerySchema,
   type BuyerRfqResponse,
+  type GarageIntroInput,
   type RfqCreateInput,
   type RfqDeclineInput,
   type RfqListQuery,
@@ -69,7 +71,7 @@ sellerRfqRouter.get("/", sellerRead, validateQuery(rfqListQuerySchema), async (r
   res.json(await rfqService.listSellerRfqs(req.auth!.userId, res.locals.query as RfqListQuery));
 });
 
-// Garage (30 Nov 2026): "I have this part" on a buyer's post. 20 an hour, 60 a day per seller (each emails a buyer).
+// Garage (30 Nov 2026): "I have this part" on a buyer's post. 20 an hour, 60 a day per seller (the reply's first message emails a buyer).
 const replyHourly = limitByUser({ name: "garage-reply:hour", max: 20, windowMs: 60 * MINUTE }, "You have replied to many Garage posts in the last hour. Please wait a little.");
 const replyDaily = limitByUser({ name: "garage-reply:day", max: 60, windowMs: 24 * 60 * MINUTE }, "You have reached today's limit of Garage replies.");
 const postParams = z.object({ postId: z.string().uuid() });
@@ -78,6 +80,14 @@ sellerRfqRouter.post("/garage/:postId/reply", replyHourly, replyDaily, validateP
   const { rfq, created } = await rfqService.replyToGaragePost(req.auth!.userId, (req.params as { postId: string }).postId);
   const body: SellerRfqResponse = { rfq };
   res.status(created ? 201 : 200).json(body);
+});
+
+// The seller's first message on a Garage reply (2 Dec 2026): opens the chat and emails the buyer. Sends once.
+const introHourly = limitByUser({ name: "garage-intro:hour", max: 20, windowMs: 60 * MINUTE }, "You have sent many Garage replies in the last hour. Please wait a little.");
+sellerRfqRouter.post("/:id/garage-intro", introHourly, sellerWrite, validateParams(idParams), validateBody(garageIntroSchema), async (req, res) => {
+  const { message } = req.body as GarageIntroInput;
+  const body: SellerRfqResponse = { rfq: await rfqService.sendGarageIntro(req.auth!.userId, idOf(req.params), message) };
+  res.json(body);
 });
 
 sellerRfqRouter.get("/:id", sellerRead, validateParams(idParams), async (req, res) => {

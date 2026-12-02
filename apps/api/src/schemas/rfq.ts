@@ -105,6 +105,20 @@ export const rfqCreateSchema = z.object({
 export type RfqCreateInput = z.infer<typeof rfqCreateSchema>;
 
 /** POST /v1/seller/rfqs/:id/decline */
+/** Garage reply: the seller's first message, sent with the post's card (it opens the chat). */
+export const GARAGE_INTRO_MAX = 1000;
+
+/** POST /v1/seller/rfqs/:id/garage-intro */
+export const garageIntroSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(1, "Write a short message to the buyer")
+    .max(GARAGE_INTRO_MAX, `At most ${GARAGE_INTRO_MAX} characters`)
+    .regex(/^(?:[^\p{Cc}]|\r|\n)*$/u, "Use plain text only"),
+});
+export type GarageIntroInput = z.infer<typeof garageIntroSchema>;
+
 export const rfqDeclineSchema = z.object({
   /** Optional: shown to the buyer. */
   reason: optionalLine(300).default(null),
@@ -174,6 +188,12 @@ export const sellerRfqSchema = rfqBaseSchema.extend({
   buyer: z.object({ name: z.string() }),
   /** False until the seller first opens it (the unread dot). */
   seen: z.boolean(),
+  /**
+   * Garage reply (2 Dec 2026): true until the seller sends their first
+   * message from Messages (then the chat opens and the buyer is told).
+   * Always false for product requests.
+   */
+  awaitingIntro: z.boolean(),
 });
 export type SellerRfq = z.infer<typeof sellerRfqSchema>;
 
