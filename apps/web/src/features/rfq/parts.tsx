@@ -64,7 +64,7 @@ export function RfqChip({ tone, children }: { tone: Tone; children: string }) {
 /**
  * The buyer's request status. `mark` is the icon's colour, one meaning per
  * colour across the Buyer Centre: green = your turn or done well, blue = with
- * the seller, red = refused, grey = closed.
+ * the seller, red = refused or cancelled, grey = closed.
  */
 export function buyerStatus(status: RfqStatus): { label: string; tone: Tone; icon: LucideIcon; mark: BadgeTone } {
   switch (status) {
@@ -75,7 +75,7 @@ export function buyerStatus(status: RfqStatus): { label: string; tone: Tone; ico
     case "declined":
       return { label: "Declined", tone: "closed", icon: CircleX, mark: "danger" };
     case "cancelled":
-      return { label: "Cancelled", tone: "closed", icon: Ban, mark: "muted" };
+      return { label: "Cancelled", tone: "closed", icon: Ban, mark: "danger" };
     case "expired":
       return { label: "Expired", tone: "closed", icon: TimerOff, mark: "muted" };
   }
@@ -94,7 +94,7 @@ export function sellerStatus(status: RfqStatus): { label: string; tone: Tone; ic
     case "declined":
       return { label: "Declined", tone: "closed", icon: CircleX, mark: "muted" };
     case "cancelled":
-      return { label: "Cancelled by buyer", tone: "closed", icon: Ban, mark: "muted" };
+      return { label: "Cancelled by buyer", tone: "closed", icon: Ban, mark: "danger" };
     case "expired":
       return { label: "Expired", tone: "closed", icon: TimerOff, mark: "muted" };
   }

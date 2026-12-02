@@ -1497,6 +1497,20 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: Cancelled is red; Garage card mark; phone menu fix** (developer
+  requests). Cancelled (requests, orders, "Cancelled by buyer", admin
+  orders) now shows in red; everything else keeps its colour. The status
+  mark on a Garage card (My posts) is now a frosted white glass ring holding
+  the tinted mark (`StatusIcon glass`), with a soft shadow, so it sits on
+  any photo. **Fix:** the landing menu on phones (hamburger on `/`, `/sell`,
+  Sellers pages, product pages, Garage) was drawn inside the header's
+  stacking layer (`relative z-20`), so content further down, such as a
+  product photo, could cover it and block the links. The open menu is now
+  rendered at the end of `<body>` (React portal). Checked at 390 px on a
+  product page, a seller page, `/sell` and `/garage`: nothing covers the
+  menu. The Seller Centre drawer was checked on the product pages too
+  (already on top).
+
 - **2 Dec: status icons instead of labels, Buyer Centre first** (developer
   request). New `components/ui/status-icon.tsx`: in lists a round 30 px mark
   with one icon per status; the words show at once on hover, or when the row

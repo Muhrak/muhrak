@@ -4,7 +4,7 @@ import { BadgeCheck, Ban, CheckCheck, Hourglass, Package, PackageCheck, PackageX
 
 /**
  * Order status as an admin reads it. Colours as on the buyer and seller
- * sides: blue = in progress, green = done, red = refused, grey = closed
+ * sides: blue = in progress, green = done, red = refused or cancelled, grey = closed
  * (orange is kept for what needs the admin: a problem report, a review).
  */
 export const ADMIN_ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone; icon: LucideIcon }> = {
@@ -16,7 +16,7 @@ export const ADMIN_ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone
   shipped: { label: "Shipped", tone: "info", icon: Truck },
   delivered: { label: "Delivered", tone: "success", icon: PackageCheck },
   completed: { label: "Completed", tone: "success", icon: CheckCheck },
-  cancelled: { label: "Cancelled", tone: "muted", icon: Ban },
+  cancelled: { label: "Cancelled", tone: "danger", icon: Ban },
   refused: { label: "Refused", tone: "danger", icon: PackageX },
   refunded: { label: "Refunded", tone: "muted", icon: RotateCcw },
 };

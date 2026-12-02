@@ -37,7 +37,7 @@ const STATUS_TONES: Record<GaragePostStatus, BadgeTone> = { open: "success", clo
 export const GARAGE_STATUS_ICONS: Record<GaragePostStatus, LucideIcon> = { open: Radio, closed: CircleCheck, expired: TimerOff, removed: ShieldX };
 
 export function StatusChip({ status, withLabel = false, className }: { status: GaragePostStatus; withLabel?: boolean; className?: string }) {
-  return <StatusIcon status={{ label: GARAGE_STATUS_LABELS[status], tone: STATUS_TONES[status], icon: GARAGE_STATUS_ICONS[status] }} withLabel={withLabel} tip="right" className={className} />;
+  return <StatusIcon status={{ label: GARAGE_STATUS_LABELS[status], tone: STATUS_TONES[status], icon: GARAGE_STATUS_ICONS[status] }} withLabel={withLabel} tip="right" glass={!withLabel} className={className} />;
 }
 
 /** The buyer's photo of the part, cover-fitted in a pale frame (a short-lived private link). */

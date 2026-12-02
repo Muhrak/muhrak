@@ -36,7 +36,7 @@ export function orderStatus(status: OrderStatus, side: PortalSide): { label: str
     case "completed":
       return { label: "Completed", tone: "closed", icon: CheckCheck, mark: "success" };
     case "cancelled":
-      return { label: "Cancelled", tone: "closed", icon: Ban, mark: "muted" };
+      return { label: "Cancelled", tone: "closed", icon: Ban, mark: "danger" };
     case "refunded":
       return { label: "Refunded", tone: "closed", icon: RotateCcw, mark: "muted" };
   }

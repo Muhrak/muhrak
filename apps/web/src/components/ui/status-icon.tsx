@@ -31,12 +31,18 @@ export function StatusIcon({
   status,
   withLabel = false,
   tip = "left",
+  glass = false,
   className,
 }: {
   status: StatusIconInfo;
   withLabel?: boolean;
   /** Which side of the mark the hover label opens on (left in list rows, right at a card's left edge). */
   tip?: "left" | "right";
+  /**
+   * On a photo (Garage cards): a frosted white glass ring, like the "N photos"
+   * pill, holding the tinted mark, so it sits on any picture.
+   */
+  glass?: boolean;
   className?: string;
 }) {
   const Icon = status.icon;
@@ -47,18 +53,29 @@ export function StatusIcon({
       </Badge>
     );
   }
+  const mark = (
+    <span
+      className={cn(
+        "relative inline-flex shrink-0 items-center justify-center rounded-full bg-white bg-linear-to-b ring-1 ring-inset",
+        "shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_1px_2px_rgba(10,11,18,0.05)]",
+        "size-[30px]",
+        BADGE_TONES[status.tone].surface,
+      )}
+    >
+      <Icon aria-hidden className={cn(glass ? "size-4" : "size-[15px]", ICON_COLOUR[status.tone])} strokeWidth={2} />
+    </span>
+  );
   return (
     <span
       role="img"
       aria-label={status.label}
       className={cn(
-        "group/status relative inline-flex size-[30px] shrink-0 items-center justify-center rounded-full bg-white bg-linear-to-b ring-1 ring-inset",
-        "shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_1px_2px_rgba(10,11,18,0.05)]",
-        BADGE_TONES[status.tone].surface,
+        "group/status relative inline-flex shrink-0 items-center justify-center rounded-full",
+        glass && "size-[42px] bg-white/80 shadow-[0_14px_30px_-12px_rgba(10,11,18,0.45),0_2px_6px_-2px_rgba(10,11,18,0.12),inset_0_0_0_1px_rgba(255,255,255,0.9)] backdrop-blur-md",
         className,
       )}
     >
-      <Icon aria-hidden className={cn("size-[15px]", ICON_COLOUR[status.tone])} strokeWidth={2} />
+      {mark}
       {/* The label, at once on hover or when the row holding the mark has keyboard focus
           (the mark sits inside a row button or card link, so it is not a focus stop itself). */}
       <span

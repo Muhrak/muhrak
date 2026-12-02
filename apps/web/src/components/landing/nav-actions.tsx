@@ -5,7 +5,7 @@ import { Menu, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { use, useEffect, useRef, useState, type CSSProperties } from "react";
-import { browser } from "react-dom";
+import { browser, createPortal } from "react-dom";
 import { useSignOut } from "@/features/auth/hooks";
 import { HOME_PATH, LOGIN_PATH } from "@/features/auth/paths";
 import { useSession } from "@/features/auth/session";
@@ -145,14 +145,17 @@ function MobileMenu({ user, side }: { user: PublicUser | null; side: LandingSide
         ) : null}
       </button>
 
-      {open ? (
+      {/* Rendered at the end of <body> (developer report, 2 Dec 2026): inside the header it shared the
+          header's stacking layer, so a product photo further down the page was drawn over it on phones. */}
+      {open
+        ? createPortal(
         <div
           id="landing-menu"
           role="dialog"
           aria-modal="true"
           aria-label="Menu"
           // Opaque (developer report, 18 Nov 2026): a see-through panel let the page behind show as grey smudges.
-          className={cn("fixed inset-0 z-50 flex h-dvh flex-col overflow-y-auto", side === "buyer" ? "bg-white" : "bg-canvas")}
+          className={cn("fixed inset-0 z-50 flex h-dvh flex-col overflow-y-auto font-sans", side === "buyer" ? "bg-white" : "bg-canvas")}
         >
           {side === "buyer" ? (
             // Buyer side: the Muhrak AI soft glow, like the buyer landing.
@@ -238,8 +241,10 @@ function MobileMenu({ user, side }: { user: PublicUser | null; side: LandingSide
               )}
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
