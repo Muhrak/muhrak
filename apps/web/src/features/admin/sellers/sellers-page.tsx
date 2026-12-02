@@ -206,7 +206,7 @@ function AllSellers() {
                 <td className="pr-4">{place(seller.country, seller.city)}</td>
                 <td className="pr-4">{seller.documents.length}</td>
                 <td className="pr-4">
-                  <StatusChip tone={VERIFICATION[seller.status].tone}>{VERIFICATION[seller.status].label}</StatusChip>
+                  <StatusChip tone={VERIFICATION[seller.status].tone} icon={VERIFICATION[seller.status].icon} compact>{VERIFICATION[seller.status].label}</StatusChip>
                 </td>
                 <td className="text-text-subtle">{formatDate(seller.createdAt)}</td>
               </tr>

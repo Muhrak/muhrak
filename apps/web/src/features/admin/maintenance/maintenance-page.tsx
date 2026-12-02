@@ -9,7 +9,7 @@ import {
   type MaintenanceScope,
   type MaintenanceWindow,
 } from "@/schemas";
-import { X } from "lucide-react";
+import { ShieldCheck, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/layout/icon";
 import { MaintenanceCard, MaintenanceScreen } from "@/features/maintenance/screen";
@@ -180,7 +180,7 @@ export function MaintenancePage() {
                     <p className="text-[15px] text-text-strong">Admins can still log in</p>
                     <p className="text-xs text-text-subtle">The admin console never goes offline, so you can always turn maintenance off</p>
                   </div>
-                  <StatusChip tone="success">Always on</StatusChip>
+                  <StatusChip tone="success" icon={ShieldCheck}>Always on</StatusChip>
                 </div>
                 {formError ? (
                   <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">

@@ -13,6 +13,7 @@ import { formatDateTime } from "../orders/parts";
 import { focusRing, Panel, StatusChip } from "../sellers/parts";
 import { useGaragePostDetail, useRemoveGaragePost } from "./api";
 import { GARAGE_STATUS_TONE } from "./garage-page";
+import { GARAGE_STATUS_ICONS } from "@/features/garage/parts";
 
 /** One Garage post for the admin: photos, details, the buyer, and Remove (open posts). */
 export function GaragePostPage({ postId }: { postId: string }) {
@@ -46,7 +47,7 @@ function PostView({ post }: { post: AdminGaragePost }) {
       <div className="flex flex-col gap-1.5 leading-[normal]">
         <h1 className="text-[26px] font-medium tracking-[-0.02em] break-words text-text-strong sm:text-[32px]">{post.partName}</h1>
         <div className="flex flex-wrap items-center gap-2 text-[15px] text-text-muted">
-          <StatusChip tone={GARAGE_STATUS_TONE[post.status]}>{GARAGE_STATUS_LABELS[post.status]}</StatusChip>
+          <StatusChip tone={GARAGE_STATUS_TONE[post.status]} icon={GARAGE_STATUS_ICONS[post.status]}>{GARAGE_STATUS_LABELS[post.status]}</StatusChip>
           <span>{post.reference}</span>
           <span aria-hidden>·</span>
           <span>Posted {formatDateTime(post.createdAt)}</span>

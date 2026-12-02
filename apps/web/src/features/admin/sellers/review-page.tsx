@@ -93,7 +93,7 @@ function Review({ seller }: { seller: AdminSellerDetail }) {
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
           <h1 className="text-[28px] font-medium tracking-[-0.02em] break-words text-text-strong sm:text-[36px]">{profile.companyName}</h1>
           <div className="flex flex-wrap items-center gap-2.5">
-            <StatusChip tone={VERIFICATION[verification.status].tone}>{VERIFICATION[verification.status].label}</StatusChip>
+            <StatusChip tone={VERIFICATION[verification.status].tone} icon={VERIFICATION[verification.status].icon}>{VERIFICATION[verification.status].label}</StatusChip>
             <p className="text-sm text-text-muted">
               {place(profile.country, profile.city)}
               {verification.submittedAt ? ` · submitted ${formatDate(verification.submittedAt)}` : ""}
@@ -459,7 +459,7 @@ function DocumentRow({
           <p className="text-xs text-text-subtle">{[doc.documentNumber, fileType, size, formatDate(doc.uploadedAt)].filter(Boolean).join(" · ")}</p>
           {note ? <p className="text-xs text-text-body">{note}</p> : null}
         </div>
-        {!editable ? <StatusChip tone={DOCUMENT_STATUS[doc.status].tone}>{DOCUMENT_STATUS[doc.status].label}</StatusChip> : null}
+        {!editable ? <StatusChip tone={DOCUMENT_STATUS[doc.status].tone} icon={DOCUMENT_STATUS[doc.status].icon}>{DOCUMENT_STATUS[doc.status].label}</StatusChip> : null}
         <button
           type="button"
           onClick={view}

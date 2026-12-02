@@ -5,13 +5,13 @@ import { CircleAlert, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { focusRing, formatDate, Panel, StatusChip, raised } from "../sellers/parts";
 import { useOrderList, useOrderStats } from "./api";
 import { ADMIN_ORDER_STATUS } from "./parts";
 import { AdminPageHeader } from "../page-header";
+import { StatusIcon } from "@/components/ui/status-icon";
 
 /**
  * Admin "Orders" (29 Nov 2026): every order on Muhrak. KPIs, views (needs
@@ -130,18 +130,14 @@ function AllOrders() {
                 <td className="py-2 pr-4">
                   <Link href={`/admin/orders/${order.id}`} className={cn("flex items-center gap-2 rounded-sm font-medium text-text-strong", focusRing)}>
                     {order.reference}
-                    {order.problemOpen ? (
-                      <Badge tone="warning" icon={<CircleAlert />}>
-                        Problem
-                      </Badge>
-                    ) : null}
+                    {order.problemOpen ? <StatusIcon status={{ label: "Problem reported", tone: "warning", icon: CircleAlert }} tip="right" /> : null}
                   </Link>
                 </td>
                 <td className="max-w-[180px] truncate pr-4">{order.buyerName}</td>
                 <td className="max-w-[200px] truncate pr-4">{order.sellerCompanyName}</td>
                 <td className="pr-4 text-right whitespace-nowrap text-text-strong tabular-nums">{formatMoney(order.total)}</td>
                 <td className="pr-4 pl-6">
-                  <StatusChip tone={ADMIN_ORDER_STATUS[order.status].tone}>{ADMIN_ORDER_STATUS[order.status].label}</StatusChip>
+                  <StatusChip tone={ADMIN_ORDER_STATUS[order.status].tone} icon={ADMIN_ORDER_STATUS[order.status].icon} compact>{ADMIN_ORDER_STATUS[order.status].label}</StatusChip>
                 </td>
                 <td className="whitespace-nowrap text-text-subtle">{formatDate(order.createdAt)}</td>
               </tr>

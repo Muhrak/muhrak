@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatMoney, QUOTE_STATUS_LABELS, type Quote, type QuoteStatus } from "@/schemas";
 import type { PortalSide } from "@/features/auth/paths";
-import { RfqChip, statusIcon } from "@/features/rfq/parts";
+import { statusIcon } from "@/features/rfq/parts";
 import { focusRing } from "@/features/seller/parts";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
@@ -74,7 +74,7 @@ export function RfqQuotes({ side, rfqId }: { side: PortalSide; rfqId: string }) 
                     {quoteDate(quote.createdAt)} · {itemCountLabel(quote)} · {formatMoney(quote.total)}
                   </span>
                   <span className="flex-1" />
-                  {side === "buyer" ? <StatusIcon status={statusIcon(quoteStatus(quote.status))} /> : <RfqChip tone={quoteStatus(quote.status).tone}>{quoteStatus(quote.status).label}</RfqChip>}
+                  <StatusIcon status={statusIcon(quoteStatus(quote.status))} />
                   <PdfButton side={side} quote={quote} compact />
                 </li>
               ))}
@@ -94,7 +94,7 @@ function QuoteDetails({ side, quote }: { side: PortalSide; quote: Quote }) {
         <div className="flex min-w-0 flex-1 flex-col gap-1 leading-[normal]">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[17px] font-medium text-text-strong">
             <span className="whitespace-nowrap">Quotation {quote.reference}</span>
-            {side === "buyer" ? <StatusIcon status={statusIcon(status)} withLabel /> : <RfqChip tone={status.tone}>{status.label}</RfqChip>}
+            <StatusIcon status={statusIcon(status)} withLabel />
           </p>
           <p className="text-[13px] text-text-muted">
             {side === "buyer" ? `From ${quote.seller.companyName} · ` : ""}Sent {quoteDate(quote.createdAt)} ·{" "}

@@ -52,7 +52,7 @@ function OrderView({ data }: { data: AdminOrderDetail }) {
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
           <h1 className="text-[26px] font-medium tracking-[-0.02em] text-text-strong sm:text-[32px]">Order {order.reference}</h1>
           <div className="flex flex-wrap items-center gap-2 text-[15px] text-text-muted">
-            <StatusChip tone={status.tone}>{status.label}</StatusChip>
+            <StatusChip tone={status.tone} icon={status.icon}>{status.label}</StatusChip>
             <span>Placed {formatDateTime(order.createdAt)}</span>
             <span aria-hidden>·</span>
             <span>{order.paymentMethod === "cash_on_delivery" ? "Cash on delivery" : "Online payment"}</span>

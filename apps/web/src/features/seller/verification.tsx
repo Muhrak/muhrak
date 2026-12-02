@@ -19,6 +19,7 @@ import { DOCUMENT_STATUS, focusRing, inputClass, StatusChip, type Tone, VERIFICA
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { PageLoader } from "@/components/ui/logo-loader";
+import { FileCheck, FileUp, FileWarning, Hourglass, MapPin } from "lucide-react";
 
 /**
  * Figma "Seller – Verification" (396:6512), dark frame converted to the
@@ -244,6 +245,8 @@ function StatusCard({ account }: { account: SellerAccount }) {
     warning: "bg-seller-orange/12 text-seller-orange",
     danger: "bg-destructive/12 text-destructive",
     neutral: "bg-surface text-text-body",
+    info: "bg-sky-blue/12 text-sky-blue",
+    muted: "bg-surface text-text-muted",
   };
 
   return (
@@ -258,9 +261,9 @@ function StatusCard({ account }: { account: SellerAccount }) {
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="text-[22px] font-medium text-text-strong">{view.title}</h2>
           {verification.status === "approved" && profile ? (
-            <StatusChip tone="success">{GCC_COUNTRY_NAMES[profile.country]}</StatusChip>
+            <StatusChip tone="success" icon={MapPin}>{GCC_COUNTRY_NAMES[profile.country]}</StatusChip>
           ) : verification.status === "pending" ? null : (
-            <StatusChip tone={VERIFICATION_STATUS[verification.status].tone}>{VERIFICATION_STATUS[verification.status].label}</StatusChip>
+            <StatusChip tone={VERIFICATION_STATUS[verification.status].tone} icon={VERIFICATION_STATUS[verification.status].icon}>{VERIFICATION_STATUS[verification.status].label}</StatusChip>
           )}
         </div>
         <p className="text-sm break-words text-text-subtle">{view.text}</p>
@@ -323,9 +326,9 @@ function DocumentRow({
   const [blockedUrl, setBlockedUrl] = useState<string>();
 
   const status = !doc
-    ? { label: "Required", tone: "warning" as const }
+    ? { label: "Required", tone: "warning" as const, icon: FileUp }
     : doc.status === "pending" && !submitted
-      ? { label: "Uploaded", tone: "neutral" as const }
+      ? { label: "Uploaded", tone: "neutral" as const, icon: FileCheck }
       : DOCUMENT_STATUS[doc.status];
   const detail =
     doc?.status === "rejected" && doc.rejectionReason
@@ -369,7 +372,7 @@ function DocumentRow({
           <p className="text-sm font-medium text-text-strong">{DOCUMENT_LABELS[type]}</p>
           <p className={cn("truncate text-xs", doc?.status === "rejected" ? "text-destructive" : "text-text-subtle")}>{detail}</p>
         </div>
-        <StatusChip tone={status.tone}>{status.label}</StatusChip>
+        <StatusChip tone={status.tone} icon={status.icon}>{status.label}</StatusChip>
         <div className="flex gap-2">
           {doc ? (
             <button
@@ -406,7 +409,7 @@ function DocumentRow({
             update.status === "rejected" ? "bg-destructive/8" : "bg-surface",
           )}
         >
-          <StatusChip tone={update.status === "rejected" ? "danger" : "warning"}>{update.status === "rejected" ? "Update not accepted" : "Update in review"}</StatusChip>
+          <StatusChip tone={update.status === "rejected" ? "danger" : "warning"} icon={update.status === "rejected" ? FileWarning : Hourglass}>{update.status === "rejected" ? "Update not accepted" : "Update in review"}</StatusChip>
           <span className={cn("min-w-0 flex-1", update.status === "rejected" ? "text-destructive" : "text-text-body")}>
             {update.status === "rejected"
               ? `${update.rejectionReason ?? "Not accepted."} Your current document stays in use.`

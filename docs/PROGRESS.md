@@ -1513,9 +1513,27 @@ Still open (Day 4 admin):
   PackageCheck, CheckCheck, PackageX, Ban, RotateCcw; quotations FileCheck,
   Handshake, RefreshCw, TimerOff, Undo2; Garage Radio, CircleCheck, TimerOff,
   ShieldX. Used on the buyer dashboard, Inquiries & RFQs, Orders, the
-  quotation card, Messenger cards and Garage "My posts". Seller and admin
-  still show labels (next, if the developer wants them too). Checked on a
-  test database with every status at 1440x900 and on a phone.
+  quotation card, Messenger cards and Garage "My posts". Checked on a test
+  database with every status at 1440x900 and on a phone.
+- **2 Dec: the same status icons on the seller side and in the admin
+  console** (developer request). Seller and admin `StatusChip` now take an
+  `icon`: icon + words by default (detail pages), `compact` = the icon alone
+  (lists). Seller: dashboard, RFQ Inbox (New request Inbox, Replied Reply,
+  Declined, Cancelled by buyer, Expired), Orders (green when it is the
+  seller's move: New · to confirm, to pack, to ship, to deliver; blue while
+  with the buyer), quotations, Messenger cards (the unsent card: Draft
+  PencilLine), Products (Live Eye, Low stock TriangleAlert, Out of stock
+  PackageX, Draft PencilLine, Archived Archive), Verification (Required
+  FileUp, Uploaded FileCheck, In review Hourglass, Approved CircleCheck,
+  Rejected CircleX, Verified BadgeCheck, Changes needed FileWarning, Not
+  submitted CircleDashed, country MapPin). Admin: Sellers, Users (Active
+  UserCheck, Email not verified MailWarning, Suspended UserX; role Buyer
+  ShoppingCart / Seller Store), Orders (the order icons; "Problem reported"
+  CircleAlert next to the number), Garage, Muhrak AI (On Power / Off
+  PowerOff), Maintenance (Always on ShieldCheck). Admin order and Garage
+  colours now follow the same meaning (blue in progress, green done, red
+  refused, grey closed); orange stays for what needs the admin. Checked on
+  a test database (seller and a test admin with a test two-factor key).
 
 - **2 Dec: Settings moved to the account menu** (developer request, both
   sides). The buyer sidebar no longer lists Settings; the profile card's menu

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { formatMoney, ORDER_LIMITS, orderDeclineSchema, orderProblemSchema, orderRefuseSchema, type Order } from "@/schemas";
 import type { PortalSide } from "@/features/auth/paths";
-import { RfqChip, statusIcon } from "@/features/rfq/parts";
+import { statusIcon } from "@/features/rfq/parts";
 import { focusRing } from "@/features/seller/parts";
 import { WorkspacePanel, WorkspaceSplit } from "@/components/layout/workspace";
 import { Spinner } from "@/components/ui/spinner";
@@ -110,7 +110,7 @@ function OrderRow({ side, order, active, onOpen }: { side: PortalSide; order: Or
           {formatMoney(order.total)} · {orderDate(order.createdAt)}
         </span>
       </span>
-      {side === "buyer" ? <StatusIcon status={statusIcon(status)} /> : <RfqChip tone={status.tone}>{status.label}</RfqChip>}
+      <StatusIcon status={statusIcon(status)} />
     </button>
   );
 }
@@ -141,7 +141,7 @@ function OrderDetail({ side, id, checking, onBack }: { side: PortalSide; id: str
 
       <header className="flex flex-col gap-2.5 leading-[normal]">
         <span className="flex">
-          {side === "buyer" ? <StatusIcon status={statusIcon(status)} withLabel /> : <RfqChip tone={status.tone}>{status.label}</RfqChip>}
+          <StatusIcon status={statusIcon(status)} withLabel />
         </span>
         <h2 className="text-xl font-medium tracking-[-0.01em] text-text-strong sm:text-[22px]">Order {order.reference}</h2>
         <p className="text-[13px] text-text-subtle">

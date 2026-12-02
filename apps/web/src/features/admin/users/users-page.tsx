@@ -149,7 +149,7 @@ function AllUsers() {
                 </td>
                 <td className="pr-4">{ROLE_LABEL[user.role]}</td>
                 <td className="pr-4">
-                  <StatusChip tone={ACCOUNT_STATUS[user.status].tone}>{ACCOUNT_STATUS[user.status].label}</StatusChip>
+                  <StatusChip tone={ACCOUNT_STATUS[user.status].tone} icon={ACCOUNT_STATUS[user.status].icon} compact>{ACCOUNT_STATUS[user.status].label}</StatusChip>
                 </td>
                 <td className="text-text-subtle">{formatDate(user.createdAt)}</td>
               </tr>

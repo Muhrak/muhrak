@@ -10,7 +10,7 @@ import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Avatar, focusRing, formatDate, Panel, StatusChip, VERIFICATION } from "../sellers/parts";
 import { useUserAction, useUserDetail } from "./api";
-import { ACCOUNT_STATUS, EVENT_LABEL, formatDateTime, ROLE_LABEL } from "./parts";
+import { ACCOUNT_STATUS, EVENT_LABEL, formatDateTime, ROLE_ICON, ROLE_LABEL } from "./parts";
 
 /**
  * One buyer or seller account (29 Nov 2026): who they are, what they did,
@@ -53,8 +53,8 @@ function Account({ user }: { user: AdminUserDetail }) {
           <h1 className="text-[26px] font-medium tracking-[-0.02em] break-words text-text-strong sm:text-[32px]">{user.fullName}</h1>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[15px] text-text-muted">{user.email}</span>
-            <StatusChip tone="neutral">{ROLE_LABEL[user.role]}</StatusChip>
-            <StatusChip tone={status.tone}>{status.label}</StatusChip>
+            <StatusChip tone="neutral" icon={ROLE_ICON[user.role]}>{ROLE_LABEL[user.role]}</StatusChip>
+            <StatusChip tone={status.tone} icon={status.icon}>{status.label}</StatusChip>
           </div>
         </div>
       </div>
@@ -83,7 +83,7 @@ function Account({ user }: { user: AdminUserDetail }) {
             <Fact label="Company">
               <Link href={`/admin/sellers/${user.id}`} className={cn("flex items-center gap-2 rounded-sm font-medium text-text-strong hover:underline", focusRing)}>
                 {user.seller.companyName}
-                <StatusChip tone={VERIFICATION[user.seller.verificationStatus].tone}>{VERIFICATION[user.seller.verificationStatus].label}</StatusChip>
+                <StatusChip tone={VERIFICATION[user.seller.verificationStatus].tone} icon={VERIFICATION[user.seller.verificationStatus].icon}>{VERIFICATION[user.seller.verificationStatus].label}</StatusChip>
               </Link>
             </Fact>
           ) : user.role === "seller" ? (

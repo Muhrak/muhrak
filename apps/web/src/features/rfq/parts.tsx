@@ -1,7 +1,7 @@
 import { RFQ_NEEDED_BY_LABELS, UNIT_LABELS, type RfqStatus, type ProductUnit, type RfqNeededBy } from "@/schemas";
 import { cn } from "@/lib/utils";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Ban, CircleX, Hourglass, ReceiptText, TimerOff, type LucideIcon } from "lucide-react";
+import { Ban, CircleX, Hourglass, Inbox, ReceiptText, Reply, TimerOff, type LucideIcon } from "lucide-react";
 import type { StatusIconInfo } from "@/components/ui/status-icon";
 
 /** Pieces shared by the buyer "Inquiries & RFQs" and the seller "RFQ Inbox" pages. */
@@ -81,19 +81,22 @@ export function buyerStatus(status: RfqStatus): { label: string; tone: Tone; ico
   }
 }
 
-/** Status for the seller (the person who should reply). */
-export function sellerStatus(status: RfqStatus): { label: string; tone: Tone } {
+/**
+ * Status for the seller (the person who should reply). Same colour meaning
+ * as the buyer's: green = your turn, blue = with the buyer, grey = closed.
+ */
+export function sellerStatus(status: RfqStatus): { label: string; tone: Tone; icon: LucideIcon; mark: BadgeTone } {
   switch (status) {
     case "open":
-      return { label: "New request", tone: "new" };
+      return { label: "New request", tone: "new", icon: Inbox, mark: "success" };
     case "quoted":
-      return { label: "Replied", tone: "done" };
+      return { label: "Replied", tone: "done", icon: Reply, mark: "info" };
     case "declined":
-      return { label: "Declined", tone: "closed" };
+      return { label: "Declined", tone: "closed", icon: CircleX, mark: "muted" };
     case "cancelled":
-      return { label: "Cancelled by buyer", tone: "closed" };
+      return { label: "Cancelled by buyer", tone: "closed", icon: Ban, mark: "muted" };
     case "expired":
-      return { label: "Expired", tone: "closed" };
+      return { label: "Expired", tone: "closed", icon: TimerOff, mark: "muted" };
   }
 }
 

@@ -225,7 +225,7 @@ function ProductTable({
             <p className="hidden w-[130px] text-right text-sm whitespace-nowrap text-text-strong md:block">{priceLabel(item.price)}</p>
             <p className="hidden w-[80px] text-right text-sm text-text-strong md:block">{stockLabel(item.stockQuantity, item.unit)}</p>
             <div className="w-auto md:w-[150px]">
-              <ProductStatusChip status={item.status} stock={item.stockQuantity} />
+              <ProductStatusChip status={item.status} stock={item.stockQuantity} compact />
             </div>
             <RowMenu item={item} busy={busy} onAction={onAction} />
           </li>

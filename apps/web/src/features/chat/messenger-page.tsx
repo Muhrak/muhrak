@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FileText, ImagePlus, Loader2, MessagesSquare, Search, SendHorizontal, ShieldAlert, type LucideIcon } from "lucide-react";
+import { ArrowLeft, FileText, ImagePlus, Loader2, MessagesSquare, PencilLine, Search, SendHorizontal, ShieldAlert, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -711,7 +711,7 @@ function GarageDraft({ rfq, onSent, onBack }: { rfq: SellerRfq; onSent: () => vo
               {neededByLabel(rfq.neededBy)} · Deliver to {rfq.deliveryCity}
             </span>
           </span>
-          <RfqChip tone="neutral">Draft</RfqChip>
+          <StatusIcon status={{ label: "Draft, not sent yet", tone: "neutral", icon: PencilLine }} />
         </div>
         <p className="max-w-[440px] text-center text-[12px] text-text-subtle">This card and your message are sent together. Then send your quotation in the chat.</p>
       </div>
@@ -817,7 +817,7 @@ function QuoteCard({ side, rfqId, quoteId, at }: { side: PortalSide; rfqId: stri
         `${itemCountLabel(quote)} · Total ${formatMoney(quote.total)}`,
         quote.status === "active" ? `Valid until ${quoteDate(quote.validUntil)} · Delivery ${quote.deliveryDays} days` : `Delivery ${quote.deliveryDays} days`,
       ]}
-      status={side === "buyer" ? quoteStatus(quote.status) : { label: quoteStatus(quote.status).label, tone: quoteStatus(quote.status).tone }}
+      status={quoteStatus(quote.status)}
       at={at}
     />
   );
@@ -837,7 +837,7 @@ function CardView({
   icon?: ReactNode;
   title: string;
   lines: string[];
-  status: { label: string; tone: Parameters<typeof RfqChip>[0]["tone"]; icon?: LucideIcon; mark?: BadgeTone };
+  status: { label: string; tone: Parameters<typeof RfqChip>[0]["tone"]; icon: LucideIcon; mark?: BadgeTone };
   at: string;
 }) {
   return (
@@ -852,8 +852,7 @@ function CardView({
             </span>
           ))}
         </span>
-        {/* Buyer cards carry an icon (Buyer Centre status icons, 2 Dec 2026); seller cards keep the label. */}
-        {status.icon ? <StatusIcon status={statusIcon({ ...status, icon: status.icon })} /> : <RfqChip tone={status.tone}>{status.label}</RfqChip>}
+        <StatusIcon status={statusIcon(status)} />
       </Link>
       <span className="text-[11px] text-text-subtle">{at}</span>
     </div>

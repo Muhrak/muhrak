@@ -9,13 +9,14 @@ import { focusRing } from "@/features/seller/parts";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useDeclineRfq, useSellerRfq, useSellerRfqs } from "./api";
-import { BuyerPhotos, closesIn, DetailTiles, neededByLabel, quantityLabel, RfqChip, sellerStatus, sentAgo, shortAge, Thumb } from "./parts";
+import { BuyerPhotos, closesIn, DetailTiles, neededByLabel, quantityLabel, sellerStatus, sentAgo, shortAge, statusIcon, Thumb } from "./parts";
 import { Spinner } from "@/components/ui/spinner";
 import { FilterChips, WorkspacePanel, WorkspaceSplit } from "@/components/layout/workspace";
 import { useToast } from "@/components/ui/toast";
 import { useRfqQuotes } from "@/features/quotation/api";
 import { RfqQuotes } from "@/features/quotation/quote-view";
 import { SendQuoteDialog } from "@/features/quotation/send-quote-dialog";
+import { StatusIcon } from "@/components/ui/status-icon";
 
 /**
  * /seller/rfq-inbox: Figma "Seller – RFQ Inbox (Dark)" (177:731), converted
@@ -135,7 +136,7 @@ function RequestRow({ rfq, active, onOpen }: { rfq: SellerRfq; active: boolean; 
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1.5 leading-[normal]">
         <span className="text-xs text-text-subtle">{shortAge(rfq.createdAt)}</span>
-        {rfq.status !== "open" ? <RfqChip tone={status.tone}>{rfq.status === "quoted" ? "Replied" : "Closed"}</RfqChip> : null}
+        {rfq.status !== "open" ? <StatusIcon status={statusIcon(status)} /> : null}
       </span>
     </button>
   );
@@ -183,7 +184,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
       <header className="flex flex-col gap-2.5 leading-[normal]">
         <span className="flex">
-          <RfqChip tone={status.tone}>{status.label}</RfqChip>
+          <StatusIcon status={statusIcon(status)} withLabel />
         </span>
         <h2 className="text-xl font-medium tracking-[-0.01em] break-words text-text-strong sm:text-[22px]">{title(rfq)}</h2>
         <p className="text-sm text-text-muted">

@@ -34,10 +34,10 @@ export function daysLeft(expiresAt: string, now = Date.now()): number {
  * words on hover and on the post itself (`withLabel`).
  */
 const STATUS_TONES: Record<GaragePostStatus, BadgeTone> = { open: "success", closed: "muted", expired: "muted", removed: "danger" };
-const STATUS_ICONS: Record<GaragePostStatus, LucideIcon> = { open: Radio, closed: CircleCheck, expired: TimerOff, removed: ShieldX };
+export const GARAGE_STATUS_ICONS: Record<GaragePostStatus, LucideIcon> = { open: Radio, closed: CircleCheck, expired: TimerOff, removed: ShieldX };
 
 export function StatusChip({ status, withLabel = false, className }: { status: GaragePostStatus; withLabel?: boolean; className?: string }) {
-  return <StatusIcon status={{ label: GARAGE_STATUS_LABELS[status], tone: STATUS_TONES[status], icon: STATUS_ICONS[status] }} withLabel={withLabel} tip="right" className={className} />;
+  return <StatusIcon status={{ label: GARAGE_STATUS_LABELS[status], tone: STATUS_TONES[status], icon: GARAGE_STATUS_ICONS[status] }} withLabel={withLabel} tip="right" className={className} />;
 }
 
 /** The buyer's photo of the part, cover-fitted in a pale frame (a short-lived private link). */

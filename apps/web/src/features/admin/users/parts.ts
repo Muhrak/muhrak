@@ -1,13 +1,17 @@
 import type { AccountStatus, AdminUserEvent, AdminUserRole } from "@/schemas";
 import type { Tone } from "../sellers/parts";
+import { MailWarning, ShoppingCart, Store, UserCheck, UserX, type LucideIcon } from "lucide-react";
 
 export const ROLE_LABEL: Record<AdminUserRole, string> = { buyer: "Buyer", seller: "Seller" };
 
-export const ACCOUNT_STATUS: Record<AccountStatus, { label: string; tone: Tone }> = {
-  active: { label: "Active", tone: "success" },
-  unverified: { label: "Email not verified", tone: "neutral" },
-  suspended: { label: "Suspended", tone: "danger" },
+export const ACCOUNT_STATUS: Record<AccountStatus, { label: string; tone: Tone; icon: LucideIcon }> = {
+  active: { label: "Active", tone: "success", icon: UserCheck },
+  unverified: { label: "Email not verified", tone: "neutral", icon: MailWarning },
+  suspended: { label: "Suspended", tone: "danger", icon: UserX },
 };
+
+/** The account's side, as an icon with its name (buyer: a cart, seller: a shop). */
+export const ROLE_ICON: Record<AdminUserRole, LucideIcon> = { buyer: ShoppingCart, seller: Store };
 
 export const EVENT_LABEL: Record<AdminUserEvent["action"], string> = {
   suspended: "Suspended",

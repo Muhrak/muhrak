@@ -1,19 +1,24 @@
 import type { AdminOrderEvent, OrderStatus, ResolveOutcome } from "@/schemas";
 import type { Tone } from "../sellers/parts";
+import { BadgeCheck, Ban, CheckCheck, Hourglass, Package, PackageCheck, PackageX, RotateCcw, ThumbsUp, Truck, Wallet, type LucideIcon } from "lucide-react";
 
-/** Order status as an admin reads it. */
-export const ADMIN_ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone }> = {
-  placed: { label: "Waiting for seller", tone: "warning" },
-  confirmed: { label: "Confirmed", tone: "neutral" },
-  awaiting_payment: { label: "Awaiting payment", tone: "warning" },
-  paid: { label: "Paid", tone: "neutral" },
-  packed: { label: "Packed", tone: "neutral" },
-  shipped: { label: "Shipped", tone: "neutral" },
-  delivered: { label: "Delivered", tone: "success" },
-  completed: { label: "Completed", tone: "success" },
-  cancelled: { label: "Cancelled", tone: "danger" },
-  refused: { label: "Refused", tone: "danger" },
-  refunded: { label: "Refunded", tone: "danger" },
+/**
+ * Order status as an admin reads it. Colours as on the buyer and seller
+ * sides: blue = in progress, green = done, red = refused, grey = closed
+ * (orange is kept for what needs the admin: a problem report, a review).
+ */
+export const ADMIN_ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone; icon: LucideIcon }> = {
+  placed: { label: "Waiting for seller", tone: "info", icon: Hourglass },
+  confirmed: { label: "Confirmed", tone: "info", icon: ThumbsUp },
+  awaiting_payment: { label: "Awaiting payment", tone: "info", icon: Wallet },
+  paid: { label: "Paid", tone: "info", icon: BadgeCheck },
+  packed: { label: "Packed", tone: "info", icon: Package },
+  shipped: { label: "Shipped", tone: "info", icon: Truck },
+  delivered: { label: "Delivered", tone: "success", icon: PackageCheck },
+  completed: { label: "Completed", tone: "success", icon: CheckCheck },
+  cancelled: { label: "Cancelled", tone: "muted", icon: Ban },
+  refused: { label: "Refused", tone: "danger", icon: PackageX },
+  refunded: { label: "Refunded", tone: "muted", icon: RotateCcw },
 };
 
 export const ACTOR_LABEL: Record<AdminOrderEvent["actor"], string> = {

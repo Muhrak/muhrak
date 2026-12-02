@@ -6,10 +6,11 @@ import { useCurrentUser } from "@/features/auth/hooks";
 import { useProductsPreview } from "@/features/catalog/api";
 import { priceLabel, ProductStatusChip } from "@/features/catalog/parts";
 import { useSellerRfqsPreview } from "@/features/rfq/api";
-import { quantityLabel, RfqChip, sellerStatus } from "@/features/rfq/parts";
+import { quantityLabel, sellerStatus, statusIcon } from "@/features/rfq/parts";
 import { useSellerAccount } from "@/features/seller/api";
 import { cn } from "@/lib/utils";
 import { EmptyPanel, ListPanel, ListRow, OutlinePillLink, PanelRow, SolidPillLink, StatCards } from "./parts";
+import { StatusIcon } from "@/components/ui/status-icon";
 
 /**
  * Figma "Seller – Dashboard (Light)". Real data (developer report, 18 Nov
@@ -76,7 +77,7 @@ export function SellerDashboard() {
                   photo={rfq.product?.photoUrl ?? null}
                   title={rfq.partName}
                   meta={`${rfq.reference} · ${quantityLabel(rfq.quantity, rfq.unit)} · ${rfq.deliveryCity}`}
-                  side={<RfqChip tone={status.tone}>{status.label}</RfqChip>}
+                  side={<StatusIcon status={statusIcon(status)} />}
                 />
               );
             })}
@@ -99,7 +100,7 @@ export function SellerDashboard() {
                 photo={product.coverThumbUrl}
                 title={product.name}
                 meta={[product.partNumber, priceLabel(product.price)].filter(Boolean).join(" · ")}
-                side={<ProductStatusChip status={product.status} stock={product.stockQuantity} />}
+                side={<ProductStatusChip status={product.status} stock={product.stockQuantity} compact />}
               />
             ))}
           </ListPanel>

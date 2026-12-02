@@ -2,10 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminAiStatusSchema, type AdminAiStatus, type AdminAiSwitchInput } from "@/schemas";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, Power, PowerOff } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
-import { Badge } from "@/components/ui/badge";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -13,6 +12,7 @@ import { adminRequest } from "../api";
 import { ConfirmDialog } from "../confirm-dialog";
 import { formatDateTime } from "../orders/parts";
 import { focusRing, Panel } from "../sellers/parts";
+import { StatusIcon } from "@/components/ui/status-icon";
 
 /**
  * Admin "Muhrak AI" (2 Dec 2026, Day 15): switch photo recognition on or off
@@ -94,7 +94,7 @@ function AiView({ status }: { status: AdminAiStatus }) {
           <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-xl font-medium text-text-strong">{status.running ? "AI is running" : "AI is off"}</h2>
-              <Badge tone={status.running ? "info" : "warning"}>{status.running ? "On for users" : "Off for users"}</Badge>
+              <StatusIcon status={status.running ? { label: "On for users", tone: "info", icon: Power } : { label: "Off for users", tone: "warning", icon: PowerOff }} withLabel />
             </div>
             <p className="text-sm text-text-muted">
               {status.running ? "Buyers and sellers can fill in a part from a photo." : (status.offReason ?? "Buyers and sellers fill in the details themselves.")}

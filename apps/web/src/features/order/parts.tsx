@@ -18,21 +18,21 @@ export const orderDateTime = (iso: string) => dateTimeFormat.format(new Date(iso
 export function orderStatus(status: OrderStatus, side: PortalSide): { label: string; tone: Tone; icon: LucideIcon; mark: BadgeTone } {
   switch (status) {
     case "placed":
-      return { label: side === "seller" ? "New · to confirm" : "Waiting for the seller", tone: side === "seller" ? "new" : "neutral", icon: Hourglass, mark: "info" };
+      return { label: side === "seller" ? "New · to confirm" : "Waiting for the seller", tone: side === "seller" ? "new" : "neutral", icon: Hourglass, mark: side === "seller" ? "success" : "info" };
     case "confirmed":
-      return { label: side === "seller" ? "Confirmed · to pack" : "Confirmed", tone: "done", icon: ThumbsUp, mark: "info" };
+      return { label: side === "seller" ? "Confirmed · to pack" : "Confirmed", tone: "done", icon: ThumbsUp, mark: side === "seller" ? "success" : "info" };
     case "refused":
       return { label: "Refused at delivery", tone: "closed", icon: PackageX, mark: "danger" };
     case "awaiting_payment":
-      return { label: side === "buyer" ? "To pay" : "Awaiting payment", tone: side === "buyer" ? "new" : "neutral", icon: Wallet, mark: "success" };
+      return { label: side === "buyer" ? "To pay" : "Awaiting payment", tone: side === "buyer" ? "new" : "neutral", icon: Wallet, mark: side === "buyer" ? "success" : "info" };
     case "paid":
-      return { label: side === "seller" ? "Paid · to pack" : "Paid", tone: "done", icon: BadgeCheck, mark: "info" };
+      return { label: side === "seller" ? "Paid · to pack" : "Paid", tone: "done", icon: BadgeCheck, mark: side === "seller" ? "success" : "info" };
     case "packed":
-      return { label: side === "seller" ? "Packed · to ship" : "Packed", tone: "done", icon: Package, mark: "info" };
+      return { label: side === "seller" ? "Packed · to ship" : "Packed", tone: "done", icon: Package, mark: side === "seller" ? "success" : "info" };
     case "shipped":
-      return { label: side === "seller" ? "Shipped · to deliver" : "On its way", tone: side === "seller" ? "new" : "done", icon: Truck, mark: "info" };
+      return { label: side === "seller" ? "Shipped · to deliver" : "On its way", tone: side === "seller" ? "new" : "done", icon: Truck, mark: side === "seller" ? "success" : "info" };
     case "delivered":
-      return { label: side === "buyer" ? "Delivered · confirm" : "Delivered", tone: side === "buyer" ? "new" : "done", icon: PackageCheck, mark: "success" };
+      return { label: side === "buyer" ? "Delivered · confirm" : "Delivered", tone: side === "buyer" ? "new" : "done", icon: PackageCheck, mark: side === "buyer" ? "success" : "info" };
     case "completed":
       return { label: "Completed", tone: "closed", icon: CheckCheck, mark: "success" };
     case "cancelled":

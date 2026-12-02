@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { focusRing, formatDate, Panel, StatusChip, type Tone } from "../sellers/parts";
 import { AdminPageHeader } from "../page-header";
 import { useGarageList } from "./api";
+import { GARAGE_STATUS_ICONS } from "@/features/garage/parts";
 
 /**
  * Admin "Garage" (2 Dec 2026, Day 15): every post buyers made on /garage, so
@@ -18,8 +19,8 @@ import { useGarageList } from "./api";
 
 export const GARAGE_STATUS_TONE: Record<GaragePostStatus, Tone> = {
   open: "success",
-  closed: "neutral",
-  expired: "neutral",
+  closed: "muted",
+  expired: "muted",
   removed: "danger",
 };
 
@@ -112,7 +113,7 @@ export function GaragePage() {
                     {post.deliveryCity}, {post.deliveryCountryName}
                   </td>
                   <td className="pr-4 pl-2">
-                    <StatusChip tone={GARAGE_STATUS_TONE[post.status]}>{GARAGE_STATUS_LABELS[post.status]}</StatusChip>
+                    <StatusChip tone={GARAGE_STATUS_TONE[post.status]} icon={GARAGE_STATUS_ICONS[post.status]} compact>{GARAGE_STATUS_LABELS[post.status]}</StatusChip>
                   </td>
                   <td className="whitespace-nowrap text-text-subtle">{formatDate(post.createdAt)}</td>
                 </tr>
