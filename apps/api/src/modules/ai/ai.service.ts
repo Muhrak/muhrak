@@ -9,11 +9,15 @@ import {
   type AiIdentification,
   type AiModelOutput,
   type AiSuggestion,
+  type AdminAiStatus,
+  type AdminAiSwitchInput,
 } from "../../schemas";
 import type { AiIdentificationRow, JobRow } from "../../db/schema";
 import { AppError, badRequest, notFound } from "../../shared/errors";
 import { enqueueJob, wakeWorker } from "../../shared/jobs";
 import { logger } from "../../shared/logger";
+import { listAuditForEntity, recordAudit } from "../audit";
+import { confirmPassword, getUsersByIds } from "../auth";
 import { listCategories } from "../catalog";
 import { getOwnedPartPhotoLink, getOwnedPhotoForAi, readPhotoForAi, type AiPhotoPurpose } from "../upload";
 import { AiProviderError, type AiProvider, type ModelUsage } from "./ai-provider";
@@ -85,10 +89,18 @@ const DAY_MS = 86_400_000;
 const unavailable = (status: number, message: string) => new AppError(status, AI_UNAVAILABLE_CODE, message);
 const OFF_MESSAGE = "Photo recognition is not available right now. Please fill in the details yourself.";
 
+/** Why AI cannot run at all now (server setting, key, admin switch), or null. Budget not included. */
+async function offReason(): Promise<string | null> {
+  if (!env.AI_ENABLED) return "AI is switched off on the server (AI_ENABLED)";
+  if (!getProvider()) return "No AI provider key on the server";
+  if (!(await repo.isSwitchedOn())) return "Switched off by an admin";
+  return null;
+}
+
 /** Why AI cannot run for this user (server-side reason), or null if it can. Budget not included. */
-function blockedReason(userId: string): string | null {
-  if (!env.AI_ENABLED) return "AI is switched off (AI_ENABLED)";
-  if (!getProvider()) return "no AI provider key";
+async function blockedReason(userId: string): Promise<string | null> {
+  const off = await offReason();
+  if (off) return off;
   if (env.GEMINI_TIER === "free" && !env.AI_TEST_USER_IDS.includes(userId.toLowerCase())) {
     return "free Gemini tier: user is not in AI_TEST_USER_IDS";
   }
@@ -103,7 +115,7 @@ async function budgetLeft(now: Date, tx?: repo.Tx): Promise<boolean> {
 
 /** For the form: whether to offer "fill from photo" to this user now. */
 export async function isAvailable(userId: string, now = new Date()): Promise<boolean> {
-  if (blockedReason(userId)) return false;
+  if (await blockedReason(userId)) return false;
   return budgetLeft(now);
 }
 
@@ -166,7 +178,7 @@ export async function requestIdentification(
   now = new Date(),
   morePhotos: string[] = [],
 ): Promise<AiIdentification> {
-  const reason = blockedReason(userId);
+  const reason = await blockedReason(userId);
   if (reason) {
     logger.info({ userId, reason }, "AI identification refused");
     throw unavailable(503, OFF_MESSAGE);
@@ -268,7 +280,7 @@ export async function runAiJob(job: Pick<JobRow, "id" | "payload">): Promise<voi
   };
 
   // The switch, the key or the free-tier rule may have changed since the request.
-  const reason = blockedReason(row.userId);
+  const reason = await blockedReason(row.userId);
   const ai = getProvider();
   if (reason || !ai) return fail(`Not run: ${reason ?? "no provider"}`);
 
@@ -309,6 +321,79 @@ async function record(id: string, ai: AiProvider, usage: ModelUsage): Promise<nu
   const cost = costMicroUsd(usage);
   await repo.addUsage(id, { provider: ai.name, model: ai.model, ...usage, costMicroUsd: cost });
   return cost;
+}
+
+// ---------------------------------------------------------------- admin console (2 Dec 2026, Day 15)
+
+/** The admin acting (for the audit log). */
+export interface AdminActor {
+  userId: string;
+  ip: string | null;
+}
+
+const SWITCH_ACTIONS = ["ai.switched_on", "ai.switched_off"];
+/** The audit log's entity id for the one settings row. */
+const AI_SETTINGS_ENTITY = "1";
+
+/** The switch, whether AI runs now and why not, the month's spend and use, and the latest switch changes. */
+export async function getAiStatusForAdmin(now = new Date()): Promise<AdminAiStatus> {
+  const [switchedOn, reason, spend, today, month, audit] = await Promise.all([
+    repo.isSwitchedOn(),
+    offReason(),
+    repo.spendSince(startOfMonthUtc(now)),
+    repo.countSince(new Date(now.getTime() - DAY_MS)),
+    repo.countSince(startOfMonthUtc(now)),
+    listAuditForEntity("ai_settings", AI_SETTINGS_ENTITY, SWITCH_ACTIONS, 20),
+  ]);
+  const budgetReached = !reason && !(await budgetLeft(now));
+  const names = new Map((await getUsersByIds([...new Set(audit.map((entry) => entry.actorUserId))])).map((user) => [user.id, user.fullName]));
+  return {
+    switchedOn,
+    serverReady: env.AI_ENABLED && getProvider() !== null,
+    running: !reason && !budgetReached,
+    offReason: reason ?? (budgetReached ? "This month's budget is used up; AI is back next month" : null),
+    model: env.GEMINI_MODEL,
+    tier: env.GEMINI_TIER,
+    monthlyBudgetMicroUsd: env.AI_MONTHLY_BUDGET_USD,
+    spentThisMonthMicroUsd: spend.spentMicroUsd,
+    identificationsToday: today,
+    identificationsThisMonth: month,
+    dailyLimitPerUser: env.AI_DAILY_LIMIT_PER_USER,
+    history: audit.map((entry) => ({
+      at: entry.createdAt.toISOString(),
+      by: names.get(entry.actorUserId) ?? "Admin",
+      switchedOn: entry.action === "ai.switched_on",
+      reason: typeof entry.details?.reason === "string" ? entry.details.reason : "",
+    })),
+  };
+}
+
+/**
+ * Switch AI on or off (admin, password asked again, audited). Off takes
+ * effect at once: new requests get the manual form and queued photos are
+ * not sent. Switching to the position it is already in changes nothing.
+ */
+export async function setAiSwitchForAdmin(actor: AdminActor, input: AdminAiSwitchInput, now = new Date()): Promise<AdminAiStatus> {
+  await confirmPassword(actor.userId, input.password, "admin");
+  const changed = await repo.withBudgetLock(async (tx) => {
+    const done = await repo.setSwitch(tx, { switchedOn: input.switchedOn, by: actor.userId, at: now });
+    if (done) {
+      await recordAudit(
+        {
+          actorUserId: actor.userId,
+          action: input.switchedOn ? "ai.switched_on" : "ai.switched_off",
+          entityType: "ai_settings",
+          entityId: AI_SETTINGS_ENTITY,
+          details: { reason: input.reason },
+          ip: actor.ip,
+        },
+        tx,
+      );
+    }
+    return done;
+  });
+  if (changed) logger.warn({ adminId: actor.userId, switchedOn: input.switchedOn }, "AI switched by an admin");
+  return getAiStatusForAdmin(now);
 }
 
 /** The worker gave up on a job (retries used up): the user gets the manual form. */

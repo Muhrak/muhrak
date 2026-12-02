@@ -22,13 +22,20 @@ vi.mock("./garage.repository", () => ({
   listOpen: vi.fn(),
   listForBuyer: vi.fn(),
   transition: vi.fn(),
+  listForAdmin: vi.fn(async () => []),
+  removeAsAdmin: vi.fn(),
 }));
-vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), getSuspendedUserIds: vi.fn(), isUserSuspended: vi.fn() }));
+vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), getSuspendedUserIds: vi.fn(), isUserSuspended: vi.fn(), confirmPassword: vi.fn() }));
+vi.mock("../audit", () => ({ recordAudit: vi.fn() }));
+vi.mock("../notification", () => ({ sendGarageRemovedEmail: vi.fn() }));
 vi.mock("../upload", () => ({ attachUploadsInTx: vi.fn(), getDownloadLink: vi.fn() }));
 
 const repo = await import("./garage.repository");
 const { getUsersByIds, getSuspendedUserIds, isUserSuspended } = await import("../auth");
 const { attachUploadsInTx, getDownloadLink } = await import("../upload");
+const { confirmPassword } = await import("../auth");
+const { recordAudit } = await import("../audit");
+const { sendGarageRemovedEmail } = await import("../notification");
 const { badRequest } = await import("../../shared/errors");
 const service = await import("./garage.service");
 
@@ -75,6 +82,8 @@ function row(overrides: Partial<GaragePostRow> = {}): GaragePostRow {
     status: "open",
     expiresAt: new Date(now.getTime() + 14 * 86_400_000),
     closedAt: null,
+    removedReason: null,
+    removedBy: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,
@@ -277,4 +286,65 @@ describe("post form rules", () => {
       expect(hasContactDetails(note)).toBe(false);
     },
   );
+});
+
+describe("admin: remove a post (2 Dec 2026)", () => {
+  const ADMIN = "33333333-3333-4333-8333-333333333333";
+  const actor = { userId: ADMIN, ip: "127.0.0.1" };
+  const REASON = "Selling, not looking for a part (spam).";
+
+  beforeEach(() => {
+    vi.mocked(getUsersByIds).mockResolvedValue([
+      { id: BUYER, fullName: "Basil Al Harthy", email: "buyer@example.test" },
+      { id: ADMIN, fullName: "Muhrak Admin", email: "admin@example.test" },
+    ] as never);
+  });
+
+  it("asks for the password first: a wrong one changes nothing", async () => {
+    vi.mocked(confirmPassword).mockRejectedValueOnce(Object.assign(new Error("wrong"), { status: 401 }));
+    await expect(service.removePostForAdmin(actor, POST, { reason: REASON, password: "x" }, now)).rejects.toMatchObject({ status: 401 });
+    expect(repo.removeAsAdmin).not.toHaveBeenCalled();
+    expect(recordAudit).not.toHaveBeenCalled();
+    expect(sendGarageRemovedEmail).not.toHaveBeenCalled();
+  });
+
+  it("removes an open post: audit row and the buyer's email in the same transaction", async () => {
+    vi.mocked(repo.findPost).mockResolvedValueOnce(row()).mockResolvedValue(row({ status: "removed", closedAt: now, removedReason: REASON, removedBy: ADMIN }));
+    vi.mocked(repo.removeAsAdmin).mockResolvedValue(row({ status: "removed", closedAt: now, removedReason: REASON, removedBy: ADMIN }));
+    const post = await service.removePostForAdmin(actor, POST, { reason: REASON, password: "right" }, now);
+    expect(confirmPassword).toHaveBeenCalledWith(ADMIN, "right", "admin");
+    expect(repo.removeAsAdmin).toHaveBeenCalledWith(TX, { id: POST, by: ADMIN, reason: REASON, at: now });
+    expect(vi.mocked(recordAudit).mock.calls[0]).toEqual([
+      expect.objectContaining({ actorUserId: ADMIN, action: "garage.post_removed", entityType: "garage_post", entityId: POST, details: { reason: REASON, reference: "GP-1001" } }),
+      TX,
+    ]);
+    expect(vi.mocked(sendGarageRemovedEmail).mock.calls[0]).toEqual([expect.objectContaining({ to: "buyer@example.test", reason: REASON, postReference: "GP-1001" }), TX]);
+    expect(post.status).toBe("removed");
+    expect(post.removal).toEqual({ reason: REASON, by: "Muhrak Admin", at: now.toISOString() });
+  });
+
+  it("an already removed or closed post: 409, nothing written; an unknown post: 404", async () => {
+    vi.mocked(repo.removeAsAdmin).mockResolvedValue(undefined);
+    vi.mocked(repo.findPost).mockResolvedValue(row({ status: "removed", closedAt: now, removedReason: REASON, removedBy: ADMIN }));
+    await expect(service.removePostForAdmin(actor, POST, { reason: REASON, password: "right" }, now)).rejects.toMatchObject({ status: 409 });
+    vi.mocked(repo.findPost).mockResolvedValue(row({ status: "closed", closedAt: now }));
+    await expect(service.removePostForAdmin(actor, POST, { reason: REASON, password: "right" }, now)).rejects.toMatchObject({ status: 409 });
+    expect(recordAudit).not.toHaveBeenCalled();
+    expect(sendGarageRemovedEmail).not.toHaveBeenCalled();
+    vi.mocked(repo.findPost).mockResolvedValue(undefined);
+    await expect(service.removePostForAdmin(actor, POST, { reason: REASON, password: "right" }, now)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("a removed post is gone from the public board and its page (404)", async () => {
+    vi.mocked(repo.findPost).mockResolvedValue(row({ status: "removed", closedAt: now, removedReason: REASON, removedBy: ADMIN }));
+    await expect(service.getOpenPost(POST, now)).rejects.toMatchObject({ status: 404 });
+    expect(await service.getPostForReply(POST, now)).toBeUndefined();
+  });
+
+  it("lists by post number or by words of the part name", async () => {
+    await service.listPostsForAdmin({ q: "GP-1001", view: "all", limit: 20 }, now);
+    expect(vi.mocked(repo.listForAdmin).mock.calls[0]![0]).toMatchObject({ number: 1001, words: null, view: "all" });
+    await service.listPostsForAdmin({ q: "seal kit", view: "open", limit: 20 }, now);
+    expect(vi.mocked(repo.listForAdmin).mock.calls[1]![0]).toMatchObject({ number: null, words: "seal kit", view: "open" });
+  });
 });

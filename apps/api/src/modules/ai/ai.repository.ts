@@ -1,6 +1,6 @@
-import { and, count, eq, gte, inArray, sql, sum } from "drizzle-orm";
+import { and, count, eq, gte, inArray, ne, sql, sum } from "drizzle-orm";
 import { db } from "../../db/client";
-import { aiIdentificationPhotos, aiIdentifications, type AiIdentificationRow } from "../../db/schema";
+import { aiIdentificationPhotos, aiIdentifications, aiSettings, type AiIdentificationRow } from "../../db/schema";
 
 /** Repository layer: database queries only. Identifications are never deleted. */
 
@@ -73,6 +73,34 @@ export async function spendSince(since: Date, ex: typeof db | Tx = db): Promise<
     .from(aiIdentifications)
     .where(gte(aiIdentifications.createdAt, since));
   return { spentMicroUsd: Number(rows[0]?.spent ?? 0), unfinished: rows[0]?.unfinished ?? 0 };
+}
+
+// ---------------------------------------------------------------- the admin switch (2 Dec 2026)
+
+/** The admin's switch. A missing row counts as on (the migration adds it on). */
+export async function isSwitchedOn(ex: typeof db | Tx = db): Promise<boolean> {
+  const rows = await ex.select({ on: aiSettings.switchedOn }).from(aiSettings).where(eq(aiSettings.id, 1));
+  return rows[0]?.on ?? true;
+}
+
+/** Set the switch in the caller's transaction. False when it already was in that position (nothing changed). */
+export async function setSwitch(tx: Tx, input: { switchedOn: boolean; by: string; at: Date }): Promise<boolean> {
+  const rows = await tx
+    .insert(aiSettings)
+    .values({ id: 1, switchedOn: input.switchedOn, updatedAt: input.at, updatedBy: input.by })
+    .onConflictDoUpdate({
+      target: aiSettings.id,
+      set: { switchedOn: input.switchedOn, updatedAt: input.at, updatedBy: input.by },
+      setWhere: ne(aiSettings.switchedOn, input.switchedOn),
+    })
+    .returning({ id: aiSettings.id });
+  return rows.length === 1;
+}
+
+/** How many identifications were asked for since `since` (all users). */
+export async function countSince(since: Date): Promise<number> {
+  const rows = await db.select({ n: count() }).from(aiIdentifications).where(gte(aiIdentifications.createdAt, since));
+  return rows[0]?.n ?? 0;
 }
 
 /** Insert, or nothing if this photo already has an identification (returns undefined then). */

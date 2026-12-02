@@ -196,6 +196,18 @@ export async function sendGarageReplyEmail(
 }
 
 /**
+ * Garage (2 Dec 2026): an admin removed the buyer's post. Pass the
+ * transaction that removes it. One email per post.
+ */
+export async function sendGarageRemovedEmail(
+  input: { to: string; fullName: string; postReference: string; partName: string; reason: string; postId: string },
+  tx?: JobExecutor,
+): Promise<void> {
+  const { to, postId, ...data } = input;
+  await enqueueEmail({ template: "garage-removed", to, data: { ...data, garageUrl: `${env.WEB_APP_URL}/garage?tab=mine` } }, `garage-removed-${postId}`, tx);
+}
+
+/**
  * Tell a buyer about a new quotation (Day 11). Pass the transaction that
  * saves the quotation, so the email exists only if the quotation does.
  * `dedupeKey`: the quotation id.

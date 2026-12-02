@@ -288,6 +288,32 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         ),
       };
     }
+    case "garage-removed": {
+      const { fullName, postReference, partName, reason, garageUrl } = job.data;
+      const url = escapeHtml(garageUrl);
+      return {
+        subject: `Your Garage post ${postReference} was removed`,
+        text: [
+          `Hi ${fullName},`,
+          "",
+          `Muhrak removed your Garage post ${postReference} (${partName}). Sellers can no longer see it.`,
+          "",
+          `Reason: ${reason}`,
+          "",
+          `If you still need the part, you can post it again following the Garage rules: ${garageUrl}`,
+        ].join("\n"),
+        html: layout(
+          "Your Garage post was removed",
+          `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
+            Hi ${escapeHtml(fullName)}, Muhrak removed your Garage post ${escapeHtml(postReference)} (<strong>${escapeHtml(partName)}</strong>). Sellers can no longer see it.
+          </td></tr>
+          <tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;"><strong>Reason:</strong> ${escapeHtml(reason)}</td></tr>
+          <tr><td style="padding-bottom:16px;">
+            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">See your posts</a>
+          </td></tr>`,
+        ),
+      };
+    }
     case "rfq-new": {
       const { fullName, reference, buyerName, partName, partNumber, quantity, neededBy, deliverTo, inboxUrl } = job.data;
       const url = escapeHtml(inboxUrl);

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, ilike, inArray, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/client";
 import { garagePostPhotos, garagePosts, type GaragePostRow } from "../../db/schema";
 import type { GaragePostStatus } from "../../schemas";
@@ -110,6 +110,46 @@ export async function listForBuyer(input: { buyerUserId: string; cursor: ListCur
     .where(and(eq(garagePosts.buyerUserId, input.buyerUserId), before(input.cursor)))
     .orderBy(desc(garagePosts.createdAt), desc(garagePosts.id))
     .limit(input.limit);
+}
+
+// ---------------------------------------------------------------- admin (2 Dec 2026)
+
+/**
+ * The admin list, newest first (uses garage_posts_created_idx; "open" uses
+ * garage_posts_open_created_idx). `number`: one post number; `words`: the
+ * part name contains this text (escaped, so % and _ match themselves).
+ */
+export async function listForAdmin(input: {
+  view: "open" | "removed" | "all";
+  number: number | null;
+  words: string | null;
+  now: Date;
+  cursor: ListCursor | null;
+  limit: number;
+}): Promise<GaragePostRow[]> {
+  const view =
+    input.view === "open"
+      ? and(eq(garagePosts.status, "open"), gt(garagePosts.expiresAt, input.now))
+      : input.view === "removed"
+        ? eq(garagePosts.status, "removed")
+        : undefined;
+  const words = input.words ? ilike(garagePosts.partName, `%${input.words.replace(/[\\%_]/g, (char) => `\\${char}`)}%`) : undefined;
+  return db
+    .select()
+    .from(garagePosts)
+    .where(and(view, input.number !== null ? eq(garagePosts.number, input.number) : undefined, words, before(input.cursor)))
+    .orderBy(desc(garagePosts.createdAt), desc(garagePosts.id))
+    .limit(input.limit);
+}
+
+/** An admin removes an open post, in the caller's transaction. Undefined when it is not open (already closed, removed). */
+export async function removeAsAdmin(tx: Tx, input: { id: string; by: string; reason: string; at: Date }): Promise<GaragePostRow | undefined> {
+  const rows = await tx
+    .update(garagePosts)
+    .set({ status: "removed", closedAt: input.at, removedReason: input.reason, removedBy: input.by, updatedAt: input.at })
+    .where(and(eq(garagePosts.id, input.id), eq(garagePosts.status, "open")))
+    .returning();
+  return rows[0];
 }
 
 /**

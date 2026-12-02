@@ -1104,6 +1104,22 @@ export type LedgerEntryRow = typeof ledgerEntries.$inferSelect;
 
 // ---------------------------------------------------------------- ai
 
+/**
+ * The admin's on/off switch for AI (2 Dec 2026, Day 15). One row (id 1).
+ * AI runs only when this AND the server setting (AI_ENABLED, a key) are on.
+ * Every change is in the audit log too.
+ */
+export const aiSettings = pgTable(
+  "ai_settings",
+  {
+    id: integer("id").primaryKey(),
+    switchedOn: boolean("switched_on").notNull().default(true),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid("updated_by").references(() => users.id),
+  },
+  (table) => [check("ai_settings_single_row", sql`${table.id} = 1`)],
+);
+
 export const aiIdentificationStatus = pgEnum("ai_identification_status", ["pending", "running", "done", "failed"]);
 
 /**
@@ -1257,12 +1273,17 @@ export const garagePosts = pgTable(
     status: garagePostStatus("status").notNull().default("open"),
     expiresAt: timestamp("expires_at", { withTimezone: true, precision: 3 }).notNull(),
     closedAt: timestamp("closed_at", { withTimezone: true, precision: 3 }),
+    /** An admin removed it (2 Dec 2026): why (emailed to the buyer) and who. */
+    removedReason: text("removed_reason"),
+    removedBy: uuid("removed_by").references(() => users.id),
     // Millisecond precision (like JavaScript dates) so list cursors are exact.
     createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex("garage_posts_number_idx").on(table.number),
+    // The admin list: every post, newest first.
+    index("garage_posts_created_idx").on(table.createdAt, table.id),
     uniqueIndex("garage_posts_buyer_key_idx").on(table.buyerUserId, table.postKey),
     // The buyer's own posts, newest first (keyset cursor on created_at, id).
     index("garage_posts_buyer_created_idx").on(table.buyerUserId, table.createdAt, table.id),
@@ -1273,6 +1294,7 @@ export const garagePosts = pgTable(
     check("garage_posts_quantity", sql`${table.quantity} BETWEEN 1 AND 100000`),
     check("garage_posts_country", sql`${table.deliveryCountry} IN ('OM','AE','SA','QA','KW','BH')`),
     check("garage_posts_closed_at", sql`(${table.status} = 'open') = (${table.closedAt} IS NULL)`),
+    check("garage_posts_removed", sql`(${table.status} = 'removed') = (${table.removedReason} IS NOT NULL AND ${table.removedBy} IS NOT NULL)`),
   ],
 );
 export type GaragePostRow = typeof garagePosts.$inferSelect;

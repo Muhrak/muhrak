@@ -1497,6 +1497,32 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: Day 15 finished: admin Garage and the Muhrak AI switch.**
+  - **Admin "Garage"** (`/admin/garage`, sidebar): every buyer post (views
+    On the board / Removed / All, search by GP number or part name,
+    cursor pages, new index `garage_posts_created_idx`); post page with
+    every photo, details, the buyer (name, email, link to Users) and
+    **Remove post** (open posts only): reason (10-500 chars, the buyer sees
+    it) + the admin's password. One transaction: status `removed` (with
+    `removed_reason`, `removed_by`; check constraint), audit row
+    `garage.post_removed`, email to the buyer (new template
+    `garage-removed`). The post leaves the board and its page at once;
+    sellers can no longer reply or send a drafted reply. Never deleted.
+  - **Admin "Muhrak AI"** (`/admin/ai`, replaces "Coming soon"): the switch
+    (new table `ai_settings`, one row, starts ON), with password and reason,
+    audited (`ai.switched_on/off`), history of changes; this month's spend
+    against the cap (bar), photos read in 24 h and this month, per-user
+    limit, model and tier. AI runs only when the server setting
+    (AI_ENABLED + key) AND the switch are on; off is immediate (new requests
+    get the manual form; queued photos are not sent). The "Coming soon"
+    admin route is gone (nothing left in it).
+  - Migration `0028` (additive). API tests 641 pass (new: remove with
+    wrong password / twice / unknown, search, removed post off the board,
+    switch audit, switch off stops queued jobs). Local e2e 48/48 on a
+    separate test database (admin two-factor login, buyer/seller refused,
+    remove + email + audit, drafted reply refused, AI switch off/on in the
+    console, phone 390 px); test database dropped, no dev data touched.
+
 - **2 Dec: Garage reply is the seller's own first message** (developer
   request: the card appeared as if the buyer had sent it). "I have this
   part" now makes the request as the seller's DRAFT: Messages shows the

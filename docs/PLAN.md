@@ -258,9 +258,12 @@ Day 16) moved to "Phase 2".
 - **Aim:** one order goes from photo to completed, paid in cash.
   **Checkpoint 2: the full loop works.**
 
-### Day 15, Tue 1 Dec: admin
+### Day 15, Tue 1 Dec: admin (done 2 Dec)
 - No commission for now (developer decision, 29 Nov 2026).
-- Admin: AI on/off (in the audit log). **Users done 29 Nov** (search,
+- Admin: AI on/off (in the audit log). **Done 2 Dec** (`/admin/ai`: switch
+  with password and reason, audited, cost and use this month). **Garage:
+  admin removes a post, done 2 Dec** (`/admin/garage`, audited, buyer
+  emailed). **Users done 29 Nov** (search,
   suspend/reinstate, sign out, password reset link). **Orders done 29
   Nov** (list, detail, resolve problem reports, cancel, internal notes).
 - **Aim:** an admin can follow every order and act on problem reports.

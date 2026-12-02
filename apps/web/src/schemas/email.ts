@@ -92,6 +92,18 @@ export const emailJobSchema = z.discriminatedUnion("template", [
     }),
   }),
   z.object({
+    /** Garage (2 Dec 2026): an admin removed the buyer's post. */
+    template: z.literal("garage-removed"),
+    to: z.string().email(),
+    data: z.object({
+      fullName: z.string(),
+      postReference: z.string(),
+      partName: z.string(),
+      reason: z.string(),
+      garageUrl: z.string().url(),
+    }),
+  }),
+  z.object({
     /** A buyer sent the seller a quote request. */
     template: z.literal("rfq-new"),
     to: z.string().email(),

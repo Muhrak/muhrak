@@ -17,3 +17,5 @@ export * from "./chat";
 export * from "./quotation";
 export * from "./order";
 export * from "./garage";
+export * from "./admin-garage";
+export * from "./admin-ai";

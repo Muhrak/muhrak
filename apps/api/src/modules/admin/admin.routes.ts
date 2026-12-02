@@ -1,6 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import {
+  adminAiSwitchSchema,
+  adminGarageListQuerySchema,
+  adminRemoveGaragePostSchema,
+  type AdminAiSwitchInput,
+  type AdminGarageListQuery,
+  type AdminRemoveGaragePostInput,
   adminCancelOrderSchema,
   adminOrderListQuerySchema,
   adminOrderNoteSchema,
@@ -43,6 +49,8 @@ import {
   signOutUserForAdmin,
   suspendUser,
 } from "../auth";
+import { getAiStatusForAdmin, setAiSwitchForAdmin } from "../ai";
+import { getPostForAdmin, listPostsForAdmin, removePostForAdmin } from "../garage";
 import { addOrderNoteForAdmin, adminCancelOrder, getOrderForAdmin, getOrderStatsForAdmin, listOrdersForAdmin, resolveOrderProblem } from "../order";
 import { getUserDetailForAdmin } from "./admin.service";
 import {
@@ -253,4 +261,36 @@ adminRouter.post("/orders/:id/resolve", orderWriteLimit, validateParams(orderPar
 adminRouter.post("/orders/:id/notes", orderWriteLimit, validateParams(orderParams), validateBody(adminOrderNoteSchema), async (req, res) => {
   const { id } = orderParams.parse(req.params);
   res.json(await addOrderNoteForAdmin({ userId: req.auth!.userId, ip: clientIp(req) }, id, req.body as AdminOrderNoteInput));
+});
+
+// ---------------------------------------------------------------- Garage (2 Dec 2026, Day 15)
+
+/** Every buyer post; removing one asks for the password again and a reason (audited, buyer emailed). */
+const garageParams = z.object({ id: z.string().uuid() });
+const garageWriteLimit = limitByUser({ name: "admin-garage-write:user", max: 60, windowMs: 15 * MINUTE });
+
+adminRouter.get("/garage", readLimit, validateQuery(adminGarageListQuerySchema), async (_req, res) => {
+  res.json(await listPostsForAdmin(res.locals.query as AdminGarageListQuery));
+});
+
+adminRouter.get("/garage/:id", readLimit, validateParams(garageParams), async (req, res) => {
+  const { id } = garageParams.parse(req.params);
+  res.json({ post: await getPostForAdmin(id) });
+});
+
+adminRouter.post("/garage/:id/remove", garageWriteLimit, validateParams(garageParams), validateBody(adminRemoveGaragePostSchema), async (req, res) => {
+  const { id } = garageParams.parse(req.params);
+  res.json({ post: await removePostForAdmin({ userId: req.auth!.userId, ip: clientIp(req) }, id, req.body as AdminRemoveGaragePostInput) });
+});
+
+// ---------------------------------------------------------------- Muhrak AI switch (2 Dec 2026, Day 15)
+
+const aiWriteLimit = limitByUser({ name: "admin-ai-write:user", max: 20, windowMs: 15 * MINUTE });
+
+adminRouter.get("/ai", readLimit, async (_req, res) => {
+  res.json(await getAiStatusForAdmin());
+});
+
+adminRouter.post("/ai/switch", aiWriteLimit, validateBody(adminAiSwitchSchema), async (req, res) => {
+  res.json(await setAiSwitchForAdmin({ userId: req.auth!.userId, ip: clientIp(req) }, req.body as AdminAiSwitchInput));
 });

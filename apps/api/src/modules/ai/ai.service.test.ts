@@ -35,7 +35,12 @@ vi.mock("./ai.repository", () => ({
   markRunning: vi.fn(),
   addUsage: vi.fn(),
   finish: vi.fn(),
+  isSwitchedOn: vi.fn(async () => true),
+  setSwitch: vi.fn(),
+  countSince: vi.fn(async () => 0),
 }));
+vi.mock("../auth", () => ({ confirmPassword: vi.fn(), getUsersByIds: vi.fn(async () => []) }));
+vi.mock("../audit", () => ({ recordAudit: vi.fn(), listAuditForEntity: vi.fn(async () => []) }));
 vi.mock("../upload", () => ({ getOwnedPhotoForAi: vi.fn(), getOwnedPartPhotoLink: vi.fn(), readPhotoForAi: vi.fn() }));
 vi.mock("../catalog", () => ({ listCategories: vi.fn() }));
 vi.mock("../../shared/jobs", () => ({ enqueueJob: vi.fn(async () => true), wakeWorker: vi.fn() }));
@@ -47,6 +52,8 @@ const jobs = await import("../../shared/jobs");
 const { env } = await import("../../config/env");
 const { AiProviderError } = await import("./ai-provider");
 const service = await import("./ai.service");
+const { confirmPassword } = await import("../auth");
+const { recordAudit } = await import("../audit");
 const { notFound } = await import("../../shared/errors");
 
 const now = new Date("2026-11-16T10:00:00Z");
@@ -121,6 +128,13 @@ describe("requestIdentification", () => {
 
   it("is refused when AI is switched off, before touching the photo", async () => {
     env.AI_ENABLED = false;
+    await expect(service.requestIdentification(SELLER, UPLOAD, "product_photo", now)).rejects.toMatchObject({ status: 503, code: "ai_unavailable" });
+    expect(upload.getOwnedPhotoForAi).not.toHaveBeenCalled();
+    expect(repo.insert).not.toHaveBeenCalled();
+  });
+
+  it("is refused when an admin switched AI off (2 Dec 2026), before touching the photo", async () => {
+    vi.mocked(repo.isSwitchedOn).mockResolvedValueOnce(false);
     await expect(service.requestIdentification(SELLER, UPLOAD, "product_photo", now)).rejects.toMatchObject({ status: 503, code: "ai_unavailable" });
     expect(upload.getOwnedPhotoForAi).not.toHaveBeenCalled();
     expect(repo.insert).not.toHaveBeenCalled();
@@ -391,5 +405,43 @@ describe("runAiJob", () => {
 
   it("refuses a malformed job", async () => {
     await expect(service.runAiJob({ id: "job-2", payload: { identificationId: "nope" } })).rejects.toBeInstanceOf(service.PermanentAiJobError);
+  });
+});
+
+describe("admin switch (2 Dec 2026)", () => {
+  const ADMIN = "99999999-9999-4999-8999-999999999999";
+  const actor = { userId: ADMIN, ip: "127.0.0.1" };
+
+  it("a queued photo is not sent once an admin switched AI off (the user gets the manual form)", async () => {
+    vi.mocked(repo.isSwitchedOn).mockResolvedValueOnce(false);
+    await expect(service.runAiJob({ id: "job-1", payload: { identificationId: IDENT } })).rejects.toBeInstanceOf(service.PermanentAiJobError);
+    expect(provider.identifyPart).not.toHaveBeenCalled();
+    expect(vi.mocked(repo.finish).mock.calls[0]![1]).toMatchObject({ status: "failed" });
+  });
+
+  it("switching asks for the password first; a wrong one changes nothing", async () => {
+    vi.mocked(confirmPassword).mockRejectedValueOnce(Object.assign(new Error("wrong"), { status: 401 }));
+    await expect(service.setAiSwitchForAdmin(actor, { switchedOn: false, reason: "Budget check", password: "x" }, now)).rejects.toMatchObject({ status: 401 });
+    expect(repo.setSwitch).not.toHaveBeenCalled();
+    expect(recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("switching off writes the switch and the audit row together; the status says why it is off", async () => {
+    vi.mocked(repo.setSwitch).mockResolvedValue(true);
+    vi.mocked(repo.isSwitchedOn).mockResolvedValue(false);
+    const status = await service.setAiSwitchForAdmin(actor, { switchedOn: false, reason: "Budget check", password: "right" }, now);
+    expect(repo.setSwitch).toHaveBeenCalledWith({ tx: true }, { switchedOn: false, by: ADMIN, at: now });
+    expect(vi.mocked(recordAudit).mock.calls[0]).toEqual([
+      expect.objectContaining({ actorUserId: ADMIN, action: "ai.switched_off", entityType: "ai_settings", details: { reason: "Budget check" } }),
+      { tx: true },
+    ]);
+    expect(status).toMatchObject({ switchedOn: false, running: false, offReason: "Switched off by an admin" });
+    vi.mocked(repo.isSwitchedOn).mockResolvedValue(true);
+  });
+
+  it("switching to the position it already has records nothing", async () => {
+    vi.mocked(repo.setSwitch).mockResolvedValue(false);
+    await service.setAiSwitchForAdmin(actor, { switchedOn: true, reason: "Again", password: "right" }, now);
+    expect(recordAudit).not.toHaveBeenCalled();
   });
 });

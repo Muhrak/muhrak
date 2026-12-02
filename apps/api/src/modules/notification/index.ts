@@ -5,6 +5,7 @@ export {
   sendAccountExistsEmail,
   sendAccountReinstatedEmail,
   sendAccountSuspendedEmail,
+  sendGarageRemovedEmail,
   sendGarageReplyEmail,
   sendNewQuoteEmail,
   sendNewRfqEmail,

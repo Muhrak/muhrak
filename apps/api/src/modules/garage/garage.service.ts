@@ -10,11 +10,18 @@ import {
   type GarageListQuery,
   type GarageListResponse,
   type GccCountry,
+  type AdminGarageListQuery,
+  type AdminGarageListResponse,
+  type AdminGaragePost,
+  type AdminGaragePostSummary,
+  type AdminRemoveGaragePostInput,
 } from "../../schemas";
 import type { GaragePostRow } from "../../db/schema";
 import { badRequest, conflict, forbidden, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
-import { getSuspendedUserIds, getUsersByIds, isUserSuspended } from "../auth";
+import { recordAudit } from "../audit";
+import { confirmPassword, getSuspendedUserIds, getUsersByIds, isUserSuspended } from "../auth";
+import { sendGarageRemovedEmail } from "../notification";
 import { attachUploadsInTx, getDownloadLink } from "../upload";
 import * as repo from "./garage.repository";
 
@@ -43,6 +50,8 @@ export const GARAGE_PHOTO_LINK_SECONDS = 15 * 60;
 /** The one place that says which status changes are allowed, and who may make them. */
 export const GARAGE_TRANSITIONS = {
   close: { by: "buyer", from: ["open"], to: "closed" },
+  /** An admin takes a post down (2 Dec 2026): spam, scams, abuse. Audited; the buyer is emailed the reason. */
+  remove: { by: "admin", from: ["open"], to: "removed" },
   /** Counted on read (effective()): an open post past expires_at is expired. */
   expire: { by: "system", from: ["open"], to: "expired" },
 } as const satisfies Record<string, { by: "buyer" | "admin" | "system"; from: readonly GaragePostStatus[]; to: GaragePostStatus }>;
@@ -258,6 +267,113 @@ export async function getPostForReply(id: string, now = new Date()): Promise<
 export async function getPostReferences(ids: string[]): Promise<Map<string, string>> {
   const rows = await repo.findPosts([...new Set(ids)]);
   return new Map(rows.map((row) => [row.id, reference(row.number)]));
+}
+
+// ---------------------------------------------------------------- admin (2 Dec 2026, Day 15)
+
+/** The admin acting (for the audit log). */
+export interface AdminActor {
+  userId: string;
+  ip: string | null;
+}
+
+const ADMIN_NOT_FOUND = "Post not found";
+
+async function toAdminSummaries(rows: GaragePostRow[], now: Date): Promise<AdminGaragePostSummary[]> {
+  if (rows.length === 0) return [];
+  const [photos, users] = await Promise.all([repo.listPhotos(rows.map((row) => row.id)), getUsersByIds([...new Set(rows.map((row) => row.buyerUserId))])]);
+  const names = new Map(users.map((user) => [user.id, user.fullName]));
+  return Promise.all(
+    rows.map(async (row) => {
+      const first = photos.get(row.id)?.[0];
+      return {
+        id: row.id,
+        reference: reference(row.number),
+        status: effective(row, now).status,
+        partName: row.partName,
+        partNumber: row.partNumber,
+        quantity: row.quantity,
+        deliveryCity: row.deliveryCity,
+        deliveryCountryName: GCC_COUNTRY_NAMES[row.deliveryCountry as GccCountry] ?? row.deliveryCountry,
+        buyer: { id: row.buyerUserId, name: names.get(row.buyerUserId) ?? "Buyer" },
+        photoUrl: first ? await link(first, now) : null,
+        createdAt: row.createdAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+      };
+    }),
+  );
+}
+
+/** Every post for the admin (any status, any buyer), newest first. */
+export async function listPostsForAdmin(query: AdminGarageListQuery, now = new Date()): Promise<AdminGarageListResponse> {
+  const numberMatch = query.q ? /^(?:gp-?)?(\d{1,9})$/i.exec(query.q) : null;
+  const rows = await repo.listForAdmin({
+    view: query.view,
+    number: numberMatch ? Number(numberMatch[1]) : null,
+    words: query.q && !numberMatch ? query.q : null,
+    now,
+    cursor: decodeCursor(query.cursor),
+    limit: query.limit + 1,
+  });
+  const page = rows.slice(0, query.limit);
+  const last = page.at(-1);
+  return { items: await toAdminSummaries(page, now), nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null };
+}
+
+/** One post with everything an admin needs to judge it: every photo, the note, the buyer (name and email). */
+export async function getPostForAdmin(id: string, now = new Date()): Promise<AdminGaragePost> {
+  const row = await repo.findPost(id);
+  if (!row) throw notFound(ADMIN_NOT_FOUND);
+  const [summary] = await toAdminSummaries([row], now);
+  if (!summary) throw new Error("Garage admin mapping failed");
+  const uploads = (await repo.listPhotos([row.id])).get(row.id) ?? [];
+  const people = await getUsersByIds([row.buyerUserId, ...(row.removedBy ? [row.removedBy] : [])]);
+  const buyer = people.find((user) => user.id === row.buyerUserId);
+  const remover = row.removedBy ? people.find((user) => user.id === row.removedBy) : undefined;
+  return {
+    ...summary,
+    fitment: row.fitment,
+    condition: row.condition,
+    neededBy: row.neededBy,
+    note: row.note,
+    buyer: { id: row.buyerUserId, name: buyer?.fullName ?? "Buyer", email: buyer?.email ?? "" },
+    photoUrls: (await Promise.all(uploads.map((uploadId) => link(uploadId, now)))).filter((url): url is string => url !== null),
+    closedAt: effective(row, now).closedAt?.toISOString() ?? null,
+    removal:
+      row.status === "removed" && row.removedReason && row.closedAt
+        ? { reason: row.removedReason, by: remover?.fullName ?? "Admin", at: row.closedAt.toISOString() }
+        : null,
+  };
+}
+
+/**
+ * Remove a post (admin; password asked again). In one transaction: the post
+ * leaves the board at once (sellers can no longer reply or send a drafted
+ * reply), the audit row is written and the buyer is emailed the reason.
+ * Only an open post; the post itself is kept.
+ */
+export async function removePostForAdmin(actor: AdminActor, id: string, input: AdminRemoveGaragePostInput, now = new Date()): Promise<AdminGaragePost> {
+  await confirmPassword(actor.userId, input.password, "admin");
+  const current = await repo.findPost(id);
+  if (!current) throw notFound(ADMIN_NOT_FOUND);
+  const [buyer] = await getUsersByIds([current.buyerUserId]);
+  const removed = await repo.inTransaction(async (tx) => {
+    const row = await repo.removeAsAdmin(tx, { id, by: actor.userId, reason: input.reason, at: now });
+    if (!row) return undefined;
+    await recordAudit(
+      { actorUserId: actor.userId, action: "garage.post_removed", entityType: "garage_post", entityId: id, details: { reason: input.reason, reference: reference(row.number) }, ip: actor.ip },
+      tx,
+    );
+    if (buyer) {
+      await sendGarageRemovedEmail({ to: buyer.email, fullName: buyer.fullName, postReference: reference(row.number), partName: row.partName, reason: input.reason, postId: id }, tx);
+    }
+    return row;
+  });
+  if (!removed) {
+    throw conflict(current.status === "removed" ? "This post was already removed." : "Only an open post can be removed. This one is already closed.");
+  }
+  logger.warn({ garagePostId: id, adminId: actor.userId }, "Garage post removed by an admin");
+  return getPostForAdmin(id, now);
 }
 
 // ---------------------------------------------------------------- helpers
