@@ -7,9 +7,14 @@ import { cn } from "@/lib/utils";
  * title and description in its header and the content inside; lists and
  * details scroll on their own (developer rule, 21 Nov 2026).
  *
- * Heights: the Centre's main area has 30 px above and 28 px below on desktop
- * (56 px top bar + 24/28 px on phones); the Seller Centre is zoomed to 85%
- * on desktop, so its screen height is divided by 0.85.
+ * On laptops and desktops the panel IS the page sheet (developer request,
+ * 2 Dec 2026: one white rounded surface, no grey page around a second card):
+ * it cancels the Centre's page padding and fills the sheet edge to edge;
+ * the sheet gives the rounded corners and the shadow. On phones it stays a
+ * card on the grey page (56 px top bar + 24/28 px padding).
+ *
+ * Heights: the sheet is the window less 12 px above and below; the Seller
+ * Centre is zoomed to 85% on desktop, so its height is divided by 0.85.
  */
 export function WorkspacePanel({
   side,
@@ -28,11 +33,12 @@ export function WorkspacePanel({
     <section
       className={cn(
         "flex h-[calc(100dvh-108px)] min-h-[520px] flex-col overflow-hidden rounded-[24px] bg-panel shadow-raised",
-        // The page sheet sits 12 px inside the window top and bottom (2 Dec 2026): 24 px less than the window.
-        side === "seller" ? "lg:h-[calc((100dvh-24px)/0.85-58px)]" : "lg:h-[calc(100dvh-82px)]",
+        // Desktop: edge to edge in the sheet (the main area's padding is px-10, pt-[30px], pb-7).
+        "lg:-mx-10 lg:-mt-[30px] lg:-mb-7 lg:rounded-none lg:shadow-none",
+        side === "seller" ? "lg:h-[calc((100dvh-24px)/0.85)]" : "lg:h-[calc(100dvh-24px)]",
       )}
     >
-      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-5 py-3">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-5 py-3 lg:px-7 lg:py-4">
         <div className="flex min-w-0 flex-auto items-baseline gap-3">
           <h1 className="shrink-0 text-xl leading-[normal] font-medium tracking-[-0.01em] text-text-strong">{title}</h1>
           {description ? <p className="truncate text-[13px] text-text-muted max-sm:hidden">{description}</p> : null}

@@ -1497,6 +1497,12 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: tool screens are one surface** (developer request). Messenger,
+  Orders, Inquiries & RFQs, RFQ Inbox and Confirm order: on desktop the
+  `WorkspacePanel` fills the page sheet edge to edge (cancels the page
+  padding; the sheet gives the rounded corners and shadow), so there is no
+  grey page around a second white card. Phones keep the card on the grey page.
+
 - **2 Dec: Buyer and Seller Centres follow the admin UI rules** (developer
   request: one design across the platform).
   - Every status pill is the shared `Badge`: requests, orders and quotations
