@@ -1,5 +1,6 @@
 import { RFQ_NEEDED_BY_LABELS, UNIT_LABELS, type RfqStatus, type ProductUnit, type RfqNeededBy } from "@/schemas";
 import { cn } from "@/lib/utils";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 
 /** Pieces shared by the buyer "Inquiries & RFQs" and the seller "RFQ Inbox" pages. */
 
@@ -44,17 +45,12 @@ export function closesIn(expiresAt: string, now = Date.now()): string {
 
 type Tone = "new" | "neutral" | "done" | "closed";
 
-const TONES: Record<Tone, string> = {
-  new: "bg-success/16 text-text-strong",
-  neutral: "bg-black/6 text-text-strong",
-  // The side's colour: orange in the Seller Centre ("Replied", as in Figma), navy for buyers.
-  done: "bg-side-accent text-white",
-  closed: "bg-black/6 text-text-muted",
-};
+/** The request, order and quotation tones on the shared Badge (2 Dec 2026). "done" is the side's colour (Figma "Replied"). */
+const BADGE: Record<Tone, BadgeTone> = { new: "success", neutral: "neutral", done: "accent", closed: "muted" };
 
-/** Small status pill, as in Figma ("Waiting", "Replied", "Closed"). */
+/** Small status pill ("Waiting", "Replied", "Closed"): the shared Muhrak Badge. */
 export function RfqChip({ tone, children }: { tone: Tone; children: string }) {
-  return <span className={cn("shrink-0 rounded-full px-2 py-[3px] text-[11px] leading-[normal] font-medium whitespace-nowrap", TONES[tone])}>{children}</span>;
+  return <Badge tone={BADGE[tone]}>{children}</Badge>;
 }
 
 /** Status for the buyer (the person waiting for a price). */

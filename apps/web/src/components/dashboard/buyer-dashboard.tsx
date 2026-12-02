@@ -43,7 +43,7 @@ export function BuyerDashboard() {
     <div className="flex flex-1 flex-col gap-5 lg:h-[calc(100dvh-58px)] lg:max-h-[calc(100dvh-58px)] lg:min-h-[600px]">
       {/* Welcome card and Muhrak AI card side by side (developer request, 17 Nov 2026). */}
       <div className="grid shrink-0 gap-5 lg:grid-cols-2">
-        <section aria-label="Your account" className="flex flex-col justify-between gap-6 rounded-[24px] bg-panel px-5 py-6 sm:px-7">
+        <section aria-label="Your account" className="flex flex-col justify-between gap-6 rounded-[24px] bg-panel shadow-raised px-5 py-6 sm:px-7">
           <div className="flex min-w-0 flex-col gap-2.5 leading-[normal]">
             <h1 className="text-[24px] font-medium tracking-[-0.02em] break-words text-text-strong sm:text-[28px]">Welcome back, {user.fullName}</h1>
             <p className="truncate text-base text-text-muted">{user.email}</p>
@@ -130,9 +130,10 @@ function MuhrakAiCard() {
     <section aria-label="Muhrak AI" className="flex flex-col gap-5 rounded-[24px] bg-feature px-5 py-6 sm:px-7">
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          <p className="flex items-center gap-2 text-sm leading-[normal] text-sidebar-text">
-            <span className="rounded-full bg-buyer-gradient px-[7px] py-0.5 text-[10px] font-bold text-white">AI</span>
-            Muhrak AI
+          {/* The Muhrak AI identity (2 Dec 2026): the Muhrak mark and the wordmark, as on the Muhrak AI page. */}
+          <p className="flex items-center gap-2 leading-[normal]">
+            <span aria-hidden className="ai-mark block h-[16px] w-[19px]" />
+            <span className="font-[family-name:var(--font-manrope)] text-sm font-semibold text-sky-light">Muhrak AI</span>
           </p>
           <h2 className="text-[22px] leading-[normal] font-medium text-white sm:text-[28px]">Not sure what it’s called? Snap it.</h2>
         </div>

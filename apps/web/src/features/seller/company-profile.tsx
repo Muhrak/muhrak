@@ -7,7 +7,6 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { AccountBadge } from "@/components/dashboard/parts";
 import { useCurrentUser } from "@/features/auth/hooks";
 import { FormError } from "@/features/auth/field";
 import { applyApiError } from "@/features/auth/form-errors";
@@ -238,7 +237,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           noValidate
           onSubmit={onSubmit}
           aria-label="Company details"
-          className="flex min-w-0 flex-1 flex-col gap-[22px] rounded-[24px] bg-panel px-5 py-6 sm:px-[30px] sm:py-7"
+          className="flex min-w-0 flex-1 flex-col gap-[22px] rounded-[24px] bg-panel shadow-raised px-5 py-6 sm:px-[30px] sm:py-7"
         >
           <h2 className="text-xl leading-[normal] font-medium text-text-strong">Company details</h2>
           <FormError message={errors.root?.server?.message} />
@@ -409,7 +408,7 @@ function StorePreview({
 }) {
   const [error, setError] = useState<string>();
   return (
-    <section aria-label="Store preview" className="flex w-full shrink-0 flex-col overflow-hidden rounded-[24px] bg-panel lg:w-[400px]">
+    <section aria-label="Store preview" className="flex w-full shrink-0 flex-col overflow-hidden rounded-[24px] bg-panel shadow-raised lg:w-[400px]">
       <div className="flex flex-col gap-5 px-7 pt-7 pb-7">
         <div className="relative flex flex-col gap-3.5 pt-[94px]">
           <div className="absolute top-0 left-0 flex size-20 items-center justify-center overflow-hidden rounded-[20px] bg-seller-orange">
@@ -429,10 +428,8 @@ function StorePreview({
           />
           <div className="flex min-w-0 flex-col gap-1.5 leading-[normal]">
             <p className="text-2xl font-medium tracking-[-0.01em] break-words text-text-strong">{name}</p>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <AccountBadge label="Seller account" dotClass="bg-success" />
-              {location ? <p className="text-sm text-text-muted">{location}</p> : null}
-            </div>
+            {/* No "Seller account" chip: the sidebar already says it (developer rule, 2 Dec 2026). */}
+            {location ? <p className="text-sm text-text-muted">{location}</p> : null}
           </div>
         </div>
         {error ? (

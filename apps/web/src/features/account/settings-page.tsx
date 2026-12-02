@@ -40,7 +40,7 @@ export function SettingsPage({ side }: { side: MarketSide }) {
   // Laid out like the dashboard (developer request, 29 Nov 2026): white cards on the page background.
   return (
     <div className="flex flex-1 flex-col gap-5">
-      <section aria-label="Your account" className="flex flex-col gap-2.5 rounded-[24px] bg-panel px-5 py-6 leading-[normal] sm:px-7">
+      <section aria-label="Your account" className="flex flex-col gap-2.5 rounded-[24px] bg-panel shadow-raised px-5 py-6 leading-[normal] sm:px-7">
         <h1 className="text-[24px] font-medium tracking-[-0.02em] text-text-strong sm:text-[28px]">Settings</h1>
         <p className="text-base text-text-muted">
           {side === "buyer" ? "Buyer" : "Seller"} account · member since {memberSince}
@@ -58,7 +58,7 @@ export function SettingsPage({ side }: { side: MarketSide }) {
 /** A dashboard card: 24 px radius, white, title like "My requests". */
 function Section({ title, description, children, className }: { title: string; description: string; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={cn("flex flex-col gap-6 rounded-[24px] bg-panel px-6 py-[22px] sm:px-7 sm:py-7", className)}>
+    <section aria-label={title} className={cn("flex flex-col gap-6 rounded-[24px] bg-panel shadow-raised px-6 py-[22px] sm:px-7 sm:py-7", className)}>
       <div className="flex flex-col gap-1.5 leading-[normal]">
         <h2 className="text-xl font-medium tracking-[-0.01em] text-text-strong">{title}</h2>
         <p className="text-[15px] text-text-muted">{description}</p>

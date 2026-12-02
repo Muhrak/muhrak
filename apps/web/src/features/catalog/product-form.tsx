@@ -412,7 +412,7 @@ export function ProductForm({ product }: { product: Product | null }) {
         className="flex flex-col gap-5"
       >
         <fieldset disabled={archived} className="flex min-w-0 flex-col gap-5 disabled:opacity-70">
-          <section aria-label="Product" className="flex flex-col gap-5 rounded-[24px] bg-panel px-5 pt-7 pb-[30px] sm:px-[30px]">
+          <section aria-label="Product" className="flex flex-col gap-5 rounded-[24px] bg-panel shadow-raised px-5 pt-7 pb-[30px] sm:px-[30px]">
             <FormError message={errors.root?.server?.message} />
             <div className="flex flex-col gap-2">
               <p id="photos-label" className="text-sm leading-[normal] font-medium text-text-strong">
@@ -520,7 +520,7 @@ export function ProductForm({ product }: { product: Product | null }) {
             </FieldBlock>
           </section>
 
-          <section aria-labelledby="search-details" className="flex flex-col gap-5 rounded-[24px] bg-panel px-5 pt-7 pb-[30px] sm:px-[30px]">
+          <section aria-labelledby="search-details" className="flex flex-col gap-5 rounded-[24px] bg-panel shadow-raised px-5 pt-7 pb-[30px] sm:px-[30px]">
             <div className="flex flex-col gap-1 leading-[normal]">
               <h2 id="search-details" className="text-xl font-medium text-text-strong">
                 Details buyers search by

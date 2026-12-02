@@ -93,7 +93,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   }, [open]);
 
   return (
-    <div className="flex min-h-dvh flex-1 bg-surface lg:h-dvh lg:bg-sidebar-bg">
+    <div className="flex min-h-dvh flex-1 bg-surface lg:h-dvh lg:flex-none lg:overflow-hidden lg:bg-sidebar-bg">
       <aside className="sticky top-0 hidden h-dvh w-[280px] shrink-0 lg:block">
         <Sidebar />
       </aside>
@@ -116,7 +116,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       <div
         className={cn(
           "relative flex min-w-0 flex-1 flex-col bg-surface",
-          "lg:my-3 lg:mr-3 lg:overflow-y-auto lg:rounded-[30px]",
+          "lg:my-3 lg:mr-3 lg:overflow-y-auto lg:rounded-[30px] lg:[scrollbar-color:rgba(10,11,18,0.18)_transparent] lg:[scrollbar-width:thin]",
           // The sheet: lifted off the dark frame, with a faint light rim on its edge.
           "lg:shadow-[0_24px_60px_-18px_rgba(0,0,0,0.55),-14px_0_40px_-22px_rgba(0,0,0,0.6),inset_0_0_0_1px_rgba(255,255,255,0.7)]",
         )}

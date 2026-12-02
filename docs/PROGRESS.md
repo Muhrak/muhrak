@@ -1497,6 +1497,26 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: Buyer and Seller Centres follow the admin UI rules** (developer
+  request: one design across the platform).
+  - Every status pill is the shared `Badge`: requests, orders and quotations
+    (`RfqChip`: new = green, waiting = grey, replied/quoted = the side's
+    colour via the new `accent` tone, closed = `muted`), seller statuses
+    (`StatusChip`: products, verification), Garage post status.
+  - No "Seller account" chip on Company Profile (the sidebar says it);
+    `AccountBadge` removed.
+  - Same layered frame: the page is a raised sheet over the dark sidebar
+    frame, scrolling inside it (thin scrollbar); the frame is exactly the
+    window's height (`lg:flex-none`, fixed in the admin shell too: long
+    pages made the whole window scroll). Workspace heights (Messages, RFQ
+    inbox) adjusted for the 12 px sheet margin.
+  - Cards lifted with one shared `shadow-raised` utility (globals.css),
+    used by the admin console too.
+  - Muhrak AI identity everywhere: the seller's "Fill in from a photo" and
+    the buyer dashboard card use the Muhrak mark and the Manrope "Muhrak AI"
+    wordmark (no stock sparkle icon or "AI" gradient pill); while reading,
+    the mark turns and the text shimmers, as on the Muhrak AI page.
+
 - **2 Dec: admin console UI pass** (developer request).
   - **Shared `Badge`** (`components/ui/badge.tsx`): one status pill for the
     platform (success / warning / danger / info / neutral; soft tinted pill,

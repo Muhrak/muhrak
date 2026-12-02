@@ -23,16 +23,6 @@ export function PageHeader({ title, meta, badge, actions }: { title: string; met
   );
 }
 
-/** Dark pill with a dot: "Seller account" / "Buyer account". */
-export function AccountBadge({ label, dotClass }: { label: string; dotClass: string }) {
-  return (
-    <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-sidebar-bg py-1 pr-3 pl-2.5 text-[13px] leading-[normal] font-medium text-white">
-      <span aria-hidden className={cn("size-1.5 rounded-full", dotClass)} />
-      {label}
-    </span>
-  );
-}
-
 const pillBase = "flex h-[52px] items-center justify-center gap-2 rounded-full px-7 text-base leading-[normal] font-semibold whitespace-nowrap transition-opacity";
 
 /** `onDark`: white outline, for the black cards. */
@@ -69,7 +59,7 @@ export function StatCards({ stats, fit }: { stats: { label: string; value: numbe
   return (
     <div className="grid shrink-0 gap-5 sm:grid-cols-3">
       {stats.map((stat) => (
-        <div key={stat.label} className={cn("flex flex-col gap-1 rounded-[24px] bg-panel px-6 py-[22px] leading-[normal]", fit && "lg:py-[18px]")}>
+        <div key={stat.label} className={cn("flex flex-col gap-1 rounded-[24px] bg-panel shadow-raised px-6 py-[22px] leading-[normal]", fit && "lg:py-[18px]")}>
           <p className="text-[15px] font-medium text-text-body">{stat.label}</p>
           <p className={cn("text-[52px] font-light tracking-[-0.03em] text-text-strong", fit && "lg:text-[44px]")}>{stat.value}</p>
           <p className="text-sm text-text-subtle">{stat.note}</p>
@@ -97,7 +87,7 @@ export function EmptyPanel({
   fit?: boolean;
 }) {
   return (
-    <section aria-label={title} className={cn("flex min-h-[260px] flex-1 flex-col rounded-[24px] bg-panel px-6 py-[22px]", fit && "lg:min-h-0 lg:overflow-hidden")}>
+    <section aria-label={title} className={cn("flex min-h-[260px] flex-1 flex-col rounded-[24px] bg-panel shadow-raised px-6 py-[22px]", fit && "lg:min-h-0 lg:overflow-hidden")}>
       <div className="flex items-center gap-2">
         <h2 className="flex-1 text-xl leading-[normal] font-medium tracking-[-0.01em] text-text-strong">{title}</h2>
         <Link href={link.href} className={cn("flex items-center gap-1.5 rounded-sm text-[15px] leading-[normal] font-medium text-text-strong hover:underline", focusRing)}>
@@ -123,7 +113,7 @@ export function PanelRow({ children, fit }: { children: ReactNode; fit?: boolean
 /** A dashboard panel with rows (the filled version of EmptyPanel). */
 export function ListPanel({ title, link, children, fit }: { title: string; link: { href: string; label: string }; children: ReactNode; fit?: boolean }) {
   return (
-    <section aria-label={title} className={cn("flex min-h-[260px] flex-1 flex-col rounded-[24px] bg-panel px-6 py-[22px]", fit && "lg:min-h-0")}>
+    <section aria-label={title} className={cn("flex min-h-[260px] flex-1 flex-col rounded-[24px] bg-panel shadow-raised px-6 py-[22px]", fit && "lg:min-h-0")}>
       <div className="flex items-center gap-2">
         <h2 className="flex-1 text-xl leading-[normal] font-medium tracking-[-0.01em] text-text-strong">{title}</h2>
         <Link

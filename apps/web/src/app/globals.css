@@ -121,6 +121,14 @@
   background-image: linear-gradient(90deg, #ff8a3d 0%, #e0457f 50%, #7b2fd3 100%);
 }
 
+/* Cards raised a little off the page sheet (2 Dec 2026, every Centre and the admin console): hairline edge and a soft, short shadow. */
+@utility shadow-raised {
+  box-shadow:
+    0 0 0 1px rgba(10, 11, 18, 0.04),
+    0 1px 2px rgba(10, 11, 18, 0.04),
+    0 12px 28px -16px rgba(10, 11, 18, 0.18);
+}
+
 /*
  * Per-side palette. Buyer: Figma "Buyer Sidebar" / dashboard (navy).
  * Seller: Figma "06 · Seller Centre" (neutral black, orange #FF5A1F actions),

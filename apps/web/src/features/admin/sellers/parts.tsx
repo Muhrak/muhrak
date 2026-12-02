@@ -69,7 +69,7 @@ export function formatDate(iso: string) {
 }
 
 /** Cards raised a little off the admin page (2 Dec 2026): hairline edge and a soft, short shadow. */
-export const raised = "shadow-[0_0_0_1px_rgba(10,11,18,0.04),0_1px_2px_rgba(10,11,18,0.04),0_12px_28px_-16px_rgba(10,11,18,0.18)]";
+export const raised = "shadow-raised";
 
 export function Panel({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import type { AiSuggestion } from "@/schemas";
-import { Camera, ImageIcon, Loader2, Sparkles, Upload } from "lucide-react";
+import { Camera, ImageIcon, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { identifyPhoto } from "@/features/ai/api";
 import { focusRing } from "@/features/seller/parts";
@@ -123,12 +123,14 @@ export function AiFill({
   );
 
   return (
-    <section aria-labelledby="ai-fill-title" className="flex flex-col gap-5 rounded-[24px] bg-panel px-5 pt-7 pb-[30px] sm:px-[30px]">
+    <section aria-labelledby="ai-fill-title" className="flex flex-col gap-5 rounded-[24px] bg-panel shadow-raised px-5 pt-7 pb-[30px] sm:px-[30px]">
       <div className="flex items-start gap-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#0b0d17] text-white">
-          <Sparkles aria-hidden className="size-5" />
+        {/* The Muhrak AI identity (2 Dec 2026): the Muhrak mark and the wordmark, as on the Muhrak AI page. */}
+        <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-sky-blue/10">
+          <span className="ai-mark block h-[20px] w-[24px]" />
         </span>
         <div className="flex min-w-0 flex-col gap-1 leading-[normal]">
+          <span className="font-[family-name:var(--font-manrope)] text-[13px] font-semibold text-sky-blue">Muhrak AI</span>
           <h2 id="ai-fill-title" className="text-xl font-medium text-text-strong">
             Fill in from a photo
           </h2>
@@ -184,8 +186,8 @@ function Progress({ phase }: { phase: Exclude<Phase, { kind: "idle" }> }) {
         // eslint-disable-next-line @next/next/no-img-element -- local blob: preview, sized by CSS
         <img src={phase.previewUrl} alt="" className="size-12 shrink-0 rounded-[10px] border border-line object-cover" />
       ) : null}
-      <p className="min-w-0 flex-1 text-sm leading-normal text-text-strong">{text}</p>
-      {working ? <Loader2 aria-hidden className="size-5 shrink-0 animate-spin text-side-accent" /> : null}
+      {working ? <span aria-hidden className="ai-mark ai-mark-working block h-[18px] w-[21px] shrink-0" /> : null}
+      <p className={cn("min-w-0 flex-1 text-sm leading-normal", working ? "ai-shimmer" : "text-text-strong")}>{text}</p>
     </div>
   );
 }

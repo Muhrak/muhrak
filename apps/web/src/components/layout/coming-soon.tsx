@@ -7,7 +7,7 @@ export function ComingSoon({ side, title }: { side: PortalSide; title: string })
   return (
     <>
       <h1 className="text-[28px] leading-[normal] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">{title}</h1>
-      <section className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[24px] bg-panel px-6 py-16 text-center">
+      <section className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[24px] bg-panel shadow-raised px-6 py-16 text-center">
         <span className="mb-1 flex size-[52px] items-center justify-center rounded-full bg-surface text-text-body">
           <Icon name="clock" className="size-[22px]" />
         </span>

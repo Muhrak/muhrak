@@ -1,6 +1,7 @@
 import { ImageOff } from "lucide-react";
 import Link from "next/link";
 import { GARAGE_CONDITION_LABELS, GARAGE_STATUS_LABELS, type GaragePostCard, type GaragePostStatus } from "@/schemas";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { shortAge } from "@/features/rfq/parts";
 import { softCard, softFocus } from "@/features/storefront/soft";
 import { cn } from "@/lib/utils";
@@ -27,18 +28,14 @@ export function daysLeft(expiresAt: string, now = Date.now()): number {
   return Math.max(1, Math.ceil((new Date(expiresAt).getTime() - now) / 86_400_000));
 }
 
-const STATUS_TONES: Record<GaragePostStatus, string> = {
-  open: "bg-success/16 text-text-strong",
-  closed: "bg-black/6 text-text-muted",
-  expired: "bg-black/6 text-text-muted",
-  removed: "bg-destructive/10 text-destructive",
-};
+/** A post's status on the shared Muhrak Badge (2 Dec 2026). */
+const STATUS_TONES: Record<GaragePostStatus, BadgeTone> = { open: "success", closed: "muted", expired: "muted", removed: "danger" };
 
 export function StatusChip({ status, className }: { status: GaragePostStatus; className?: string }) {
   return (
-    <span className={cn("rounded-full px-2.5 py-1 text-[12px] leading-none font-medium whitespace-nowrap", STATUS_TONES[status], className)}>
+    <Badge tone={STATUS_TONES[status]} className={className}>
       {GARAGE_STATUS_LABELS[status]}
-    </span>
+    </Badge>
   );
 }
 

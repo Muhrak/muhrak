@@ -1,6 +1,7 @@
 import type { DocumentStatus, VerificationStatus } from "@/schemas";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 
 /**
  * Pieces of the Seller Centre "Company profile" and "Verification" frames,
@@ -56,32 +57,11 @@ export function describedBy(id: string, error?: string, hint?: string) {
   return error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 }
 
-/**
- * Status chip ("Approved", "Required"…). Light version: the tint from the
- * Figma frame with dark text and a coloured dot, so the label stays
- * readable on white (green text on white is too faint).
- */
-const TONES = {
-  success: { bg: "bg-success/16", dot: "bg-success" },
-  warning: { bg: "bg-seller-orange/12", dot: "bg-seller-orange" },
-  danger: { bg: "bg-destructive/12", dot: "bg-destructive" },
-  neutral: { bg: "bg-surface", dot: "bg-text-subtle" },
-} as const;
-
-export type Tone = keyof typeof TONES;
+/** Status chip ("Approved", "Required", "Live"…): the shared Muhrak Badge (2 Dec 2026). */
+export type Tone = Extract<BadgeTone, "success" | "warning" | "danger" | "neutral">;
 
 export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "flex shrink-0 items-center gap-1.5 rounded-full px-[9px] py-[3px] text-xs leading-[normal] font-medium whitespace-nowrap text-text-strong",
-        TONES[tone].bg,
-      )}
-    >
-      <span aria-hidden className={cn("size-1.5 rounded-full", TONES[tone].dot)} />
-      {children}
-    </span>
-  );
+  return <Badge tone={tone}>{children}</Badge>;
 }
 
 export const DOCUMENT_STATUS: Record<DocumentStatus, { label: string; tone: Tone }> = {

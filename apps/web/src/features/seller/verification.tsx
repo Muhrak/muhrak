@@ -142,7 +142,7 @@ function VerificationView({ account }: { account: SellerAccount }) {
       <StatusCard account={account} />
 
       <div className="flex flex-1 flex-col gap-5 lg:flex-row lg:items-stretch">
-        <section aria-label="Documents" className="flex min-w-0 flex-1 flex-col rounded-[24px] bg-panel px-5 py-[22px] sm:px-6">
+        <section aria-label="Documents" className="flex min-w-0 flex-1 flex-col rounded-[24px] bg-panel shadow-raised px-5 py-[22px] sm:px-6">
           <h2 className="pb-2.5 text-lg leading-[normal] font-medium text-text-strong">Documents</h2>
           <ul className="flex flex-col">
             {rows.map((type, index) => (
@@ -162,7 +162,7 @@ function VerificationView({ account }: { account: SellerAccount }) {
 
         <div className="flex w-full shrink-0 flex-col gap-5 lg:w-[360px]">
           {locked ? null : verified && !confirmedType ? (
-            <section aria-label="Update a document" className="flex flex-col gap-2 rounded-[24px] bg-panel px-6 py-[22px]">
+            <section aria-label="Update a document" className="flex flex-col gap-2 rounded-[24px] bg-panel shadow-raised px-6 py-[22px]">
               <h2 className="text-lg leading-[normal] font-medium text-text-strong">Update a document</h2>
               <p className="text-sm leading-normal text-text-muted">
                 Click Replace next to a document. Your company stays verified while Muhrak reviews the new file.
@@ -178,7 +178,7 @@ function VerificationView({ account }: { account: SellerAccount }) {
               onDone={verified ? () => setConfirmedType(null) : undefined}
             />
           )}
-          <section aria-label="Why verify" className="flex flex-1 flex-col gap-3 rounded-[24px] bg-panel px-6 py-[22px]">
+          <section aria-label="Why verify" className="flex flex-1 flex-col gap-3 rounded-[24px] bg-panel shadow-raised px-6 py-[22px]">
             <h2 className="text-lg leading-[normal] font-medium text-text-strong">Why verify</h2>
             <ul className="flex flex-col gap-3">
               {BENEFITS.map((benefit) => (
@@ -249,7 +249,7 @@ function StatusCard({ account }: { account: SellerAccount }) {
   return (
     <section
       aria-label="Verification status"
-      className="flex flex-col gap-[18px] rounded-[24px] bg-panel px-5 py-[22px] sm:flex-row sm:items-center sm:px-6"
+      className="flex flex-col gap-[18px] rounded-[24px] bg-panel shadow-raised px-5 py-[22px] sm:flex-row sm:items-center sm:px-6"
     >
       <span className={cn("flex size-[60px] shrink-0 items-center justify-center rounded-full", iconBg[view.tone])}>
         <Icon name={view.icon} className="size-7" />
@@ -492,7 +492,7 @@ function UploadPanel({
   }
 
   return (
-    <section aria-label={`Upload ${DOCUMENT_LABELS[type]}`} className="flex flex-col gap-3 rounded-[24px] bg-panel px-6 py-[22px]">
+    <section aria-label={`Upload ${DOCUMENT_LABELS[type]}`} className="flex flex-col gap-3 rounded-[24px] bg-panel shadow-raised px-6 py-[22px]">
       <div className="flex items-start gap-2">
         <h2 className="min-w-0 flex-1 text-lg leading-[normal] font-medium text-text-strong">
           {asUpdate ? "New file: " : replacing ? "Replace " : ""}

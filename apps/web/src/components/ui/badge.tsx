@@ -9,10 +9,11 @@ import { cn } from "@/lib/utils";
  * the text in ink (readable on any tone). Only Muhrak's palette colours.
  *
  * Tones: success (green), warning (Muhrak orange), danger (red), info
- * (Muhrak sky blue), neutral (grey). An icon can replace the dot.
+ * (Muhrak sky blue), neutral (grey), accent (the side's colour: Seller
+ * orange, Buyer navy), muted (closed, finished). An icon can replace the dot.
  */
 
-export type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral";
+export type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral" | "accent" | "muted";
 
 const TONES: Record<BadgeTone, { surface: string; dot: string }> = {
   success: { surface: "from-success/7 to-success/14 ring-success/22", dot: "bg-success ring-success/18" },
@@ -20,6 +21,10 @@ const TONES: Record<BadgeTone, { surface: string; dot: string }> = {
   danger: { surface: "from-destructive/6 to-destructive/12 ring-destructive/22", dot: "bg-destructive ring-destructive/16" },
   info: { surface: "from-sky-blue/7 to-sky-blue/14 ring-sky-blue/24", dot: "bg-sky-blue ring-sky-blue/18" },
   neutral: { surface: "from-black/[0.025] to-black/[0.055] ring-black/10", dot: "bg-text-subtle ring-black/8" },
+  // The current side's colour (Seller Centre orange, Buyer Centre navy): "Replied", "Quoted", "Confirmed".
+  accent: { surface: "from-side-accent/7 to-side-accent/14 ring-side-accent/24", dot: "bg-side-accent ring-side-accent/18" },
+  // Finished or closed: grey, with quieter text.
+  muted: { surface: "from-black/[0.02] to-black/[0.04] ring-black/8 text-text-muted", dot: "bg-black/20 ring-black/5" },
 };
 
 export function Badge({

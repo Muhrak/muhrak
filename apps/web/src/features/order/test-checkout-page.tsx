@@ -40,7 +40,7 @@ export function TestCheckoutPage() {
 
   return (
     <div className="flex min-h-[calc(100dvh-108px)] items-center justify-center lg:min-h-[calc(100dvh-58px)]">
-      <section className="flex w-full max-w-[440px] flex-col gap-5 rounded-[24px] bg-panel p-6 sm:p-8">
+      <section className="flex w-full max-w-[440px] flex-col gap-5 rounded-[24px] bg-panel shadow-raised p-6 sm:p-8">
         <div className="flex items-center gap-2.5">
           <span className="flex size-9 items-center justify-center rounded-full bg-[#fff4e5] text-[#b45309]">
             <FlaskConical aria-hidden className="size-[18px]" />

@@ -27,8 +27,9 @@ export function WorkspacePanel({
   return (
     <section
       className={cn(
-        "flex h-[calc(100dvh-108px)] min-h-[520px] flex-col overflow-hidden rounded-[24px] bg-panel",
-        side === "seller" ? "lg:h-[calc(100dvh/0.85-58px)]" : "lg:h-[calc(100dvh-58px)]",
+        "flex h-[calc(100dvh-108px)] min-h-[520px] flex-col overflow-hidden rounded-[24px] bg-panel shadow-raised",
+        // The page sheet sits 12 px inside the window top and bottom (2 Dec 2026): 24 px less than the window.
+        side === "seller" ? "lg:h-[calc((100dvh-24px)/0.85-58px)]" : "lg:h-[calc(100dvh-82px)]",
       )}
     >
       <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-5 py-3">

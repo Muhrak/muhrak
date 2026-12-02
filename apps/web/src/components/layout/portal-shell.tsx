@@ -11,9 +11,11 @@ import { LogoLoader } from "@/components/ui/logo-loader";
 import { ChatProvider } from "@/features/chat/chat-provider";
 
 /**
- * Buyer / Seller Centre frame: 256 px sidebar on the left, page on the
- * light grey surface. Below `lg` the sidebar becomes a slide-in drawer
- * opened from a top bar.
+ * Buyer / Seller Centre frame: 256 px sidebar on the left; on laptops and
+ * desktops the page is a raised sheet laid over the dark frame (rounded,
+ * soft shadow, a light rim), like the admin console (developer rule, 2 Dec
+ * 2026: one layered look across the platform). Below `lg` the sidebar
+ * becomes a slide-in drawer opened from a top bar.
  */
 export function PortalShell({ side, children }: { side: PortalSide; children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -29,7 +31,7 @@ export function PortalShell({ side, children }: { side: PortalSide; children: Re
   // One chat connection for the whole Centre (sidebar included): the Messenger and the new-message bell use it.
   return (
     <ChatProvider side={side}>
-      <div data-side={side} className="flex min-h-dvh flex-1 bg-surface font-portal text-text-strong">
+      <div data-side={side} className="flex min-h-dvh flex-1 bg-surface font-portal text-text-strong lg:h-dvh lg:flex-none lg:overflow-hidden lg:bg-sidebar-bg">
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 lg:block">
           <PortalSidebar side={side} />
         </aside>
@@ -51,7 +53,14 @@ export function PortalShell({ side, children }: { side: PortalSide; children: Re
           </div>
         ) : null}
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div
+          className={cn(
+            "relative flex min-w-0 flex-1 flex-col bg-surface",
+            "lg:my-3 lg:mr-3 lg:overflow-y-auto lg:rounded-[30px] lg:[scrollbar-color:rgba(10,11,18,0.18)_transparent] lg:[scrollbar-width:thin]",
+            // The sheet: lifted off the dark frame, with a faint light rim on its edge (same as the admin console).
+            "lg:shadow-[0_24px_60px_-18px_rgba(0,0,0,0.55),-14px_0_40px_-22px_rgba(0,0,0,0.6),inset_0_0_0_1px_rgba(255,255,255,0.7)]",
+          )}
+        >
           <header className="flex h-14 items-center justify-between bg-sidebar-bg px-4 lg:hidden">
             <Link href={LANDING_PATH[side]} aria-label="Muhrak home" className="flex">
               <Image src="/portal/muhrak-logo-white.svg" alt="Muhrak" width={120} height={22.9} />

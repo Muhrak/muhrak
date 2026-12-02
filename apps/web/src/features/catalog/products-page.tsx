@@ -118,7 +118,7 @@ export function ProductsPage() {
         </label>
       </div>
 
-      <section aria-label="Your products" className="flex flex-col gap-4 rounded-[24px] bg-panel px-4 py-[22px] sm:px-6">
+      <section aria-label="Your products" className="flex flex-col gap-4 rounded-[24px] bg-panel shadow-raised px-4 py-[22px] sm:px-6">
         <div className="flex flex-col gap-1 leading-[normal]">
           <p className="text-lg font-medium text-text-strong">
             {counts ? `${counts[filter]} ${counts[filter] === 1 ? "product" : "products"}` : "Products"}
