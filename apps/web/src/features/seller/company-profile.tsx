@@ -199,7 +199,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
         </div>
       </div>
 
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-stretch">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
         <StorePreview
           name={name}
           location={[city, country ? GCC_COUNTRY_NAMES[country] : ""].filter(Boolean).join(", ")}
@@ -237,7 +237,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           noValidate
           onSubmit={onSubmit}
           aria-label="Company details"
-          className="flex min-w-0 flex-1 flex-col gap-[22px] rounded-[24px] bg-panel shadow-raised px-5 py-6 sm:px-[30px] sm:py-7"
+          className="flex min-w-0 flex-1 flex-col gap-4 rounded-[24px] bg-panel shadow-raised px-5 py-5 sm:px-[30px] sm:py-6"
         >
           <h2 className="text-xl leading-[normal] font-medium text-text-strong">Company details</h2>
           <FormError message={errors.root?.server?.message} />
@@ -261,7 +261,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
             </p>
           ) : null}
 
-          <div className="flex flex-col gap-[18px] sm:flex-row">
+          <div className="flex flex-col gap-4 sm:flex-row">
             <FieldBlock id="companyName" label="Company name" error={errors.companyName?.message}>
               <input
                 id="companyName"
@@ -288,7 +288,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
             </FieldBlock>
           </div>
 
-          <div className="flex flex-col gap-[18px] sm:flex-row">
+          <div className="flex flex-col gap-4 sm:flex-row">
             <FieldBlock id="country" label="Country" error={errors.country?.message}>
               {underReview ? (
                 <>
@@ -330,7 +330,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
             </FieldBlock>
           </div>
 
-          <div className="flex flex-col gap-[18px] sm:flex-row">
+          <div className="flex flex-col gap-4 sm:flex-row">
             <FieldBlock id="website" label="Website" optional error={errors.website?.message}>
               <input
                 id="website"
@@ -375,7 +375,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
               placeholder="What you sell and where you deliver."
               aria-invalid={errors.about ? true : undefined}
               aria-describedby={describedBy("about", errors.about?.message)}
-              className={cn(inputClass, "h-[120px] resize-none py-3.5")}
+              className={cn(inputClass, "h-[92px] resize-none py-3")}
               {...register("about")}
             />
           </FieldBlock>

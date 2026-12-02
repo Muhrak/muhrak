@@ -1497,6 +1497,16 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: Seller Centre fits the screen** (developer request, same rules as
+  the buyer side). Measured every seller page at 1536x720, 1440x900 and
+  1366x650: Dashboard, Products, Verification, Payouts and the tool screens
+  already fit. **Add / Edit product** (468-851 px too tall) is now laid out
+  like a tool screen on wide screens: title bar with Cancel / Save / Publish
+  and the status line fixed, two columns below (AI fill, photos and basics |
+  description and "Details buyers search by") that scroll on their own when
+  needed; fits at all three sizes. **Company Profile**: tighter spacing,
+  fits at 1536x720 and 1440x900 (55 px over at 1366x650).
+
 - **2 Dec: buyer Settings fits the screen** (developer report: it scrolled
   inside the sheet). Title on the page (like Products) instead of its own
   card, tighter gaps and card padding: no scrolling at 1536x720 (the

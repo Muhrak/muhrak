@@ -327,9 +327,12 @@ export function ProductForm({ product }: { product: Product | null }) {
       : null;
   const statusError = status.error instanceof ApiError ? status.error.message : status.error ? "Something went wrong. Please try again." : undefined;
 
+  // Wide screens (developer rule, 2 Dec 2026): the page fits the sheet like the tool screens. The title bar with
+  // Save / Publish stays put; two columns below (photos and basics | description and search details) scroll on
+  // their own when needed. Seller Centre: main is zoomed to 85% and padded 30 + 28 px; the sheet is the window less 24 px.
   return (
-    <>
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:gap-3">
+    <div className="flex flex-col gap-5 xl:h-[calc((100dvh-24px)/0.85-58px)] xl:min-h-0">
+      <div className="flex shrink-0 flex-col gap-4 xl:flex-row xl:items-end xl:gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px]">
             <Link href="/seller/products" className={cn("rounded-sm text-text-muted hover:text-text-strong", focusRing)}>
@@ -379,7 +382,7 @@ export function ProductForm({ product }: { product: Product | null }) {
       </div>
 
       {stale ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[16px] bg-seller-orange/12 px-5 py-4 text-sm text-text-strong">
+        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 rounded-[16px] bg-seller-orange/12 px-5 py-4 text-sm text-text-strong">
           This product was changed in another window. Reload to get the latest version (your unsaved changes here will be lost).
           <button type="button" onClick={() => window.location.reload()} className={cn("font-semibold underline", focusRing)}>
             Reload
@@ -391,16 +394,12 @@ export function ProductForm({ product }: { product: Product | null }) {
         <StatusBar product={product} verified={verified} busy={busy} onAction={changeStatus} error={statusError} />
       ) : null}
       {!product && publishNote ? (
-        <p role="note" className="rounded-[16px] bg-panel px-5 py-4 text-sm leading-normal text-text-body">
+        <p role="note" className="shrink-0 rounded-[16px] bg-panel px-5 py-4 text-sm leading-normal text-text-body">
           {publishNote}{" "}
           <Link href="/seller/verification" className="font-semibold text-text-strong underline">
             Go to verification
           </Link>
         </p>
-      ) : null}
-
-      {!product && aiAvailable.data ? (
-        <AiFill onStart={clearAiFill} onPhoto={(item) => setPhotos((current) => [item, ...current])} onSuggestion={applySuggestion} />
       ) : null}
 
       <form
@@ -409,9 +408,14 @@ export function ProductForm({ product }: { product: Product | null }) {
         noValidate
         onSubmit={submit(false)}
         aria-label="Product details"
-        className="flex flex-col gap-5"
+        className="grid gap-5 xl:min-h-0 xl:flex-1 xl:grid-cols-2"
       >
-        <fieldset disabled={archived} className="flex min-w-0 flex-col gap-5 disabled:opacity-70">
+        {/* Left column: the AI fill, the photos and the basics. */}
+        <div className={columnClass}>
+          {!product && aiAvailable.data ? (
+            <AiFill onStart={clearAiFill} onPhoto={(item) => setPhotos((current) => [item, ...current])} onSuggestion={applySuggestion} />
+          ) : null}
+          <fieldset disabled={archived} className="flex min-w-0 flex-col gap-5 disabled:opacity-70">
           <section aria-label="Product" className="flex flex-col gap-5 rounded-[24px] bg-panel shadow-raised px-5 pt-7 pb-[30px] sm:px-[30px]">
             <FormError message={errors.root?.server?.message} />
             <div className="flex flex-col gap-2">
@@ -505,7 +509,14 @@ export function ProductForm({ product }: { product: Product | null }) {
                 />
               </FieldBlock>
             </Row>
+          </section>
+          </fieldset>
+        </div>
 
+        {/* Right column: what buyers read and search by. */}
+        <div className={columnClass}>
+          <fieldset disabled={archived} className="flex min-w-0 flex-col gap-5 disabled:opacity-70">
+          <section aria-label="Description" className="flex flex-col gap-5 rounded-[24px] bg-panel shadow-raised px-5 pt-7 pb-[30px] sm:px-[30px]">
             <FieldBlock id="description" label="Description" optional error={errors.description?.message} hint={aiHint("description")}>
               <textarea
                 id="description"
@@ -588,11 +599,19 @@ export function ProductForm({ product }: { product: Product | null }) {
             </Row>
             <FormError message={listError} />
           </section>
-        </fieldset>
+          </fieldset>
+        </div>
       </form>
-    </>
+    </div>
   );
 }
+
+/**
+ * A column of the product form. Wide screens: it scrolls on its own inside the page (thin scrollbar, a little room
+ * on the right for it, and room at the bottom so the cards' shadows are not cut).
+ */
+const columnClass =
+  "flex min-w-0 flex-col gap-5 xl:min-h-0 xl:overflow-y-auto xl:pr-1.5 xl:pb-1 xl:[scrollbar-color:rgba(10,11,18,0.18)_transparent] xl:[scrollbar-width:thin]";
 
 type AiTextField = "name" | "brand" | "description" | "partNumber" | "categoryId";
 type AiField = AiTextField | "otherPartNumbers" | "fitments";
@@ -644,7 +663,7 @@ function StatusBar({
 }) {
   const live = product.status === "published";
   return (
-    <section aria-label="Product status" className="flex flex-col gap-3 rounded-[16px] bg-panel px-5 py-4 sm:flex-row sm:items-center">
+    <section aria-label="Product status" className="flex shrink-0 flex-col gap-3 rounded-[16px] bg-panel shadow-raised px-5 py-4 sm:flex-row sm:items-center">
       <p className="min-w-0 flex-1 text-sm leading-normal text-text-body">
         {live
           ? "This product is live: buyers can find it. Changes you save go live at once."
