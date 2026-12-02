@@ -1497,6 +1497,11 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: buyer Settings fits the screen** (developer report: it scrolled
+  inside the sheet). Title on the page (like Products) instead of its own
+  card, tighter gaps and card padding: no scrolling at 1536x720 (the
+  developer's 125% zoom), 1440x900 and 1366x650.
+
 - **2 Dec: tool screens are one surface** (developer request). Messenger,
   Orders, Inquiries & RFQs, RFQ Inbox and Confirm order: on desktop the
   `WorkspacePanel` fills the page sheet edge to edge (cancels the page

@@ -38,15 +38,16 @@ export function SettingsPage({ side }: { side: MarketSide }) {
   if (!user) return <Spinner label="Loading your account" className="py-16" />;
   const memberSince = new Date(user.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   // Laid out like the dashboard (developer request, 29 Nov 2026): white cards on the page background.
+  // Fits the screen without scrolling (2 Dec 2026): the title sits on the page like Products, not in its own card.
   return (
-    <div className="flex flex-1 flex-col gap-5">
-      <section aria-label="Your account" className="flex flex-col gap-2.5 rounded-[24px] bg-panel shadow-raised px-5 py-6 leading-[normal] sm:px-7">
-        <h1 className="text-[24px] font-medium tracking-[-0.02em] text-text-strong sm:text-[28px]">Settings</h1>
-        <p className="text-base text-text-muted">
+    <div className="flex flex-1 flex-col gap-4">
+      <div className="flex flex-col gap-1.5 leading-[normal]">
+        <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[34px]">Settings</h1>
+        <p className="text-[15px] text-text-muted">
           {side === "buyer" ? "Buyer" : "Seller"} account · member since {memberSince}
         </p>
-      </section>
-      <div className="grid gap-5 lg:grid-cols-2">
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
         <ProfileSection side={side} user={user} />
         <PasswordSection side={side} />
       </div>
@@ -58,7 +59,7 @@ export function SettingsPage({ side }: { side: MarketSide }) {
 /** A dashboard card: 24 px radius, white, title like "My requests". */
 function Section({ title, description, children, className }: { title: string; description: string; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={cn("flex flex-col gap-6 rounded-[24px] bg-panel shadow-raised px-6 py-[22px] sm:px-7 sm:py-7", className)}>
+    <section aria-label={title} className={cn("flex flex-col gap-4 rounded-[24px] bg-panel shadow-raised px-6 py-5 sm:px-7", className)}>
       <div className="flex flex-col gap-1.5 leading-[normal]">
         <h2 className="text-xl font-medium tracking-[-0.01em] text-text-strong">{title}</h2>
         <p className="text-[15px] text-text-muted">{description}</p>
@@ -96,7 +97,7 @@ function ProfileSection({ side, user }: { side: MarketSide; user: PublicUser }) 
 
   return (
     <Section title="Profile" description="Sellers see this name on your requests and orders.">
-      <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
+      <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-3.5">
         <FieldBlock id="settings-name" label="Full name" error={errors.fullName?.message}>
           <input
             id="settings-name"
@@ -181,7 +182,7 @@ function PasswordSection({ side }: { side: MarketSide }) {
 
   return (
     <Section title="Password" description="Changing it signs you out on every other device.">
-      <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
+      <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-3.5">
         {field("currentPassword", "Current password", "current-password")}
         <div className="flex flex-col gap-4 sm:flex-row">
           {field("newPassword", "New password", "new-password", "At least 10 characters.")}
