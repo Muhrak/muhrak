@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { env } from "../../config/env";
-import { CHAT_ATTACHMENT, CHAT_QUEUE, type ChatTokenResponse, type FileLink, type Role } from "../../schemas";
+import { CHAT_ATTACHMENT, CHAT_QUEUE, CHAT_USER_ACCESS_JOB, type ChatTokenResponse, type FileLink, type Role } from "../../schemas";
 import type { JobRow } from "../../db/schema";
 import { AppError, notFound } from "../../shared/errors";
 import { enqueueJob, wakeWorker } from "../../shared/jobs";
@@ -183,10 +183,30 @@ export class PermanentChatJobError extends Error {
 
 const jobPayloadSchema = z.object({ rfqId: z.string().uuid() });
 const quoteCardPayloadSchema = z.object({ quoteId: z.string().uuid() });
+const userAccessPayloadSchema = z.object({ userId: z.string().uuid(), active: z.boolean() });
 
-/** Run one chat job: open a request's conversation, or post a quotation card (Day 11). */
+/**
+ * Suspended accounts are blocked in chat at once (Day 17), reinstated ones
+ * unblocked. Queued by the auth module in the suspension's transaction.
+ */
+async function setUserAccess(job: Pick<JobRow, "id" | "payload">): Promise<void> {
+  const payload = userAccessPayloadSchema.safeParse(job.payload);
+  if (!payload.success) throw new PermanentChatJobError(`Invalid chat job ${job.id}`);
+  const chat = getProvider();
+  if (!chat) throw new Error("Chat is not configured");
+  try {
+    await chat.setUserActive(payload.data.userId, payload.data.active);
+  } catch (error) {
+    if (error instanceof ChatProviderError && !error.retryable) throw new PermanentChatJobError(error.message);
+    throw error;
+  }
+  logger.info({ userId: payload.data.userId, active: payload.data.active }, "Chat access changed");
+}
+
+/** Run one chat job: open a request's conversation, post a quotation card (Day 11), or block/unblock a user (Day 17). */
 export async function runChatJob(job: Pick<JobRow, "id" | "payload"> & { name?: string }, now = new Date()): Promise<void> {
   if (job.name === "post-quote-card") return postQuoteCard(job);
+  if (job.name === CHAT_USER_ACCESS_JOB) return setUserAccess(job);
   return openRfqChat(job, now);
 }
 

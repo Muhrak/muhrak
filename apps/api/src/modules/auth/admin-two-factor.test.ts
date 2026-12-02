@@ -97,6 +97,7 @@ function admin(overrides: Partial<UserRow> = {}): UserRow {
     totpSecret: totp.sealTotpKey(key),
     totpLastStep: null,
     suspendedAt: null,
+    sessionsValidAfter: null,
     suspendedReason: null,
     suspendedBy: null,
     createdAt: new Date("2026-11-10T08:00:00Z"),

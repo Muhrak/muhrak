@@ -23,6 +23,12 @@ export interface ChatProvider {
   sendMessage(input: { channelId: string; userId: string; messageId?: string; text: string; attachments: Record<string, unknown>[] }): Promise<void>;
   /** A short-lived token that lets the browser connect as this user only. */
   createUserToken(userId: string, issuedAt: Date, expiresAt: Date): Promise<string>;
+  /**
+   * Block or unblock a user in chat (Day 17: suspension). A blocked user cannot
+   * connect or send, even with a token issued before. Their messages stay.
+   * A user who never used chat is a no-op.
+   */
+  setUserActive(userId: string, active: boolean): Promise<void>;
 }
 
 /** A failed call to the chat service. `retryable` for rate limits, outages and timeouts. */

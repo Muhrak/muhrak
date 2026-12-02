@@ -320,7 +320,7 @@ Added by the developer on 30 Nov 2026. The concept so far:
 
 ## Week 4: launch
 
-### Day 17, Thu 3 Dec: security pass
+### Day 17, Thu 3 Dec: security pass (done 2 Dec; see PROGRESS for what is left)
 - Security review of order and admin code; try to break each
   (wrong user, wrong side, tampered ids and amounts, replay, double
   submit, races).

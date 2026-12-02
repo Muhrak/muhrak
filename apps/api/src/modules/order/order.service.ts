@@ -25,7 +25,7 @@ import { env } from "../../config/env";
 import { badRequest, conflict, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { recordAudit } from "../audit";
-import { confirmPassword, getAdminContacts, getUsersByIds } from "../auth";
+import { confirmPassword, getAdminContacts, getUsersByIds, isUserSuspended } from "../auth";
 import { sendOrderUpdateEmail } from "../notification";
 import { acceptQuoteForOrder, getQuoteForOrder, getQuoteReferences, releaseQuoteForOrder, withdrawQuoteForOrder } from "../quotation";
 import { lockRfqForOrder } from "../rfq";
@@ -334,7 +334,14 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
 
   const quote = await getQuoteForOrder(input.quotationId, now);
   if (!quote || quote.buyerUserId !== buyerUserId) throw notFound(QUOTE_NOT_FOUND);
-  if (quote.status !== "active") throw conflict(await notOrderableMessage(quote.status, quote.id));
+  if (quote.status !== "active") {
+    // Day 17: a twin of this submit (double click) may have just placed the order and accepted the quotation.
+    const twin = await repo.findByKey(buyerUserId, input.orderKey);
+    if (twin) return { order: await sameForm(twin, input), created: false };
+    throw conflict(await notOrderableMessage(quote.status, quote.id));
+  }
+  // A suspended seller's quotation cannot be ordered (Day 17): they could not confirm or deliver it.
+  if (await isUserSuspended(quote.sellerUserId)) throw conflict("This seller is not available on Muhrak right now, so their quotation cannot be confirmed.");
 
   const [buyer] = (await getUsersByIds([buyerUserId])).filter((user) => user.role === "buyer");
   if (!buyer) throw notFound(QUOTE_NOT_FOUND);
@@ -354,12 +361,13 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
       // Locks the request row: a quotation being revised at the same moment waits for this (or this for it).
       const rfqStatus = await lockRfqForOrder(tx, { rfqId: quote.rfqId, buyerUserId });
       if (rfqStatus === undefined) throw notFound(QUOTE_NOT_FOUND);
-      if (rfqStatus !== "quoted") throw conflict("This request is closed, so its quotation can no longer be confirmed.");
 
-      // A twin of this submit finished while we waited for the lock: return it, change nothing.
+      // A twin of this submit finished while we waited for the lock: return it, change nothing
+      // (checked before the request's status, which the twin may just have changed).
       const twin = await repo.findByKey(buyerUserId, input.orderKey, tx);
       if (twin && twin.quotationId !== quote.id) throw new KeyRace();
       if (twin) return { row: twin, created: false };
+      if (rfqStatus !== "quoted") throw conflict("This request is closed, so its quotation can no longer be confirmed.");
 
       // Active and still valid -> accepted, in this transaction (fails if it was just revised, withdrawn or expired).
       if (!(await acceptQuoteForOrder(tx, { quotationId: quote.id, buyerUserId, at: now }))) return undefined;

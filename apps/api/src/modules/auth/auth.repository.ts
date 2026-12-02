@@ -73,11 +73,9 @@ export async function revokeRefreshToken(id: string): Promise<boolean> {
   return rows.length === 1;
 }
 
+/** Every session of the user ends: refresh tokens revoked, and access tokens issued until now refused. */
 export async function revokeAllRefreshTokensForUser(userId: string): Promise<void> {
-  await db
-    .update(refreshTokens)
-    .set({ revokedAt: new Date() })
-    .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+  await db.transaction((tx) => revokeAllRefreshTokensForUserTx(tx, userId));
 }
 
 export async function updateUserEmail(userId: string, email: string): Promise<void> {
@@ -245,10 +243,12 @@ export async function setSuspension(tx: Tx, userId: string, values: { suspendedA
 }
 
 export async function revokeAllRefreshTokensForUserTx(tx: Tx, userId: string): Promise<void> {
+  const now = new Date();
   await tx
     .update(refreshTokens)
-    .set({ revokedAt: new Date() })
+    .set({ revokedAt: now })
     .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+  await tx.update(users).set({ sessionsValidAfter: now }).where(eq(users.id, userId));
 }
 
 export interface UserListFilter {
@@ -326,6 +326,12 @@ export async function findSuspendedIds(ids: string[] | null): Promise<string[]> 
 }
 
 /** Is the account suspended now (primary-key read). */
+/** What every signed-in request checks: suspended, and since when sessions are valid. */
+export async function findAuthState(userId: string): Promise<{ suspendedAt: Date | null; sessionsValidAfter: Date | null } | undefined> {
+  const rows = await db.select({ suspendedAt: users.suspendedAt, sessionsValidAfter: users.sessionsValidAfter }).from(users).where(eq(users.id, userId)).limit(1);
+  return rows[0];
+}
+
 export async function findSuspendedAt(userId: string): Promise<Date | null> {
   const rows = await db.select({ at: users.suspendedAt }).from(users).where(eq(users.id, userId)).limit(1);
   return rows[0]?.at ?? null;

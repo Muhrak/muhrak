@@ -1,7 +1,9 @@
-import type { AdminUserListQuery, AdminUserStats, AccountStatus, ReinstateUserInput, SuspendUserInput } from "../../schemas";
+import { CHAT_QUEUE, CHAT_USER_ACCESS_JOB, type AdminUserListQuery, type AdminUserStats, type AccountStatus, type ReinstateUserInput, type SuspendUserInput } from "../../schemas";
+import { clearAuthStateCache, forgetAuthState, getAuthState } from "./session-state";
 import { env } from "../../config/env";
 import type { UserRow } from "../../db/schema";
 import { badRequest, conflict, notFound } from "../../shared/errors";
+import { enqueueJob, wakeWorker } from "../../shared/jobs";
 import { logger } from "../../shared/logger";
 import { recordAudit } from "../audit";
 import { sendAccountReinstatedEmail, sendAccountSuspendedEmail } from "../notification";
@@ -31,18 +33,9 @@ export interface AdminActor {
 
 // ---------------------------------------------------------------- suspended check (used on every request)
 
-/** How long a "not suspended" answer is reused. Suspending here clears it at once (one API copy). */
-const SUSPENDED_CACHE_MS = 30_000;
-const suspendedCache = new Map<string, { suspended: boolean; at: number }>();
-
-/** Is this account suspended? Cached briefly; one primary-key read otherwise. */
+/** Is this account suspended? Cached briefly (session-state.ts); one primary-key read otherwise. */
 export async function isUserSuspended(userId: string, now = Date.now()): Promise<boolean> {
-  const hit = suspendedCache.get(userId);
-  if (hit && now - hit.at < SUSPENDED_CACHE_MS) return hit.suspended;
-  const suspended = (await repo.findSuspendedAt(userId)) !== null;
-  if (suspendedCache.size > 50_000) suspendedCache.clear();
-  suspendedCache.set(userId, { suspended, at: now });
-  return suspended;
+  return (await getAuthState(userId, now)).suspended;
 }
 
 /** Suspended accounts among `ids` (all of them when null), for the public lists. */
@@ -122,8 +115,11 @@ export async function suspendUser(actor: AdminActor, userId: string, input: Susp
       tx,
     );
     await sendAccountSuspendedEmail({ to: user.email, fullName: user.fullName, reason: input.reason, dedupeKey: `${userId}-${now.getTime()}` }, tx);
+    // Blocked in chat too (Day 17), even with a chat token issued before.
+    await enqueueJob(CHAT_QUEUE, CHAT_USER_ACCESS_JOB, { userId, active: false }, { dedupeKey: `chat-access-${userId}-${now.getTime()}`, maxAttempts: 8, tx });
   });
-  suspendedCache.set(userId, { suspended: true, at: Date.now() });
+  wakeWorker();
+  forgetAuthState(userId);
   logger.info({ userId, adminId: actor.userId }, "Account suspended by an admin");
 }
 
@@ -143,8 +139,10 @@ export async function reinstateUser(actor: AdminActor, userId: string, input: Re
       { to: user.email, fullName: user.fullName, loginUrl: `${env.WEB_APP_URL}${LOGIN_PATH[user.role as "buyer" | "seller"]}`, dedupeKey: `${userId}-${now.getTime()}` },
       tx,
     );
+    await enqueueJob(CHAT_QUEUE, CHAT_USER_ACCESS_JOB, { userId, active: true }, { dedupeKey: `chat-access-${userId}-${now.getTime()}`, maxAttempts: 8, tx });
   });
-  suspendedCache.delete(userId);
+  wakeWorker();
+  forgetAuthState(userId);
   logger.info({ userId, adminId: actor.userId }, "Account reinstated by an admin");
 }
 
@@ -156,6 +154,7 @@ export async function signOutUserForAdmin(actor: AdminActor, userId: string): Pr
     await repo.revokeAllRefreshTokensForUserTx(tx, userId);
     await recordAudit({ actorUserId: actor.userId, action: "user.signed_out", entityType: "user", entityId: userId, details: {}, ip: actor.ip }, tx);
   });
+  forgetAuthState(userId);
 }
 
 /**
@@ -173,5 +172,5 @@ export async function sendPasswordResetForAdmin(actor: AdminActor, userId: strin
 
 /** For tests: forget cached answers. */
 export function clearSuspendedCache(): void {
-  suspendedCache.clear();
+  clearAuthStateCache();
 }

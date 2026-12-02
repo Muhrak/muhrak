@@ -109,7 +109,9 @@ export function createS3Storage(config: {
         Key: key,
         // Always the type we checked, never what the uploader claimed.
         ResponseContentType: file.contentType,
-        ResponseContentDisposition: `inline; filename="${file.fileName}"`,
+        // PDFs (seller documents) download instead of opening in the browser (Day 17): a PDF can carry scripts
+        // for the browser's viewer. Photos open inline (they were re-encoded by the API).
+        ResponseContentDisposition: `${file.contentType === "application/pdf" ? "attachment" : "inline"}; filename="${file.fileName}"`,
         ResponseCacheControl: "private, max-age=300",
       });
       return getSignedUrl(client, command, { expiresIn: expiresInSeconds });

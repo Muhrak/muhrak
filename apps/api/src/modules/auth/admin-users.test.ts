@@ -10,6 +10,7 @@ vi.hoisted(() => {
 });
 
 const TX = { tx: true };
+vi.mock("../../shared/jobs", () => ({ enqueueJob: vi.fn(async () => true), wakeWorker: vi.fn() }));
 vi.mock("./auth.repository", () => ({
   findUserById: vi.fn(),
   findUserByEmail: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock("./auth.repository", () => ({
   setSuspension: vi.fn(),
   revokeAllRefreshTokensForUserTx: vi.fn(),
   findSuspendedAt: vi.fn(),
+  findAuthState: vi.fn(async () => ({ suspendedAt: null, sessionsValidAfter: null })),
   findSuspendedIds: vi.fn(),
   listUsersForAdmin: vi.fn(),
   findLatestPasswordResetToken: vi.fn(),
@@ -51,6 +53,7 @@ function user(extra: Partial<UserRow> = {}): UserRow {
     passwordHash: "x",
     emailVerifiedAt: new Date(),
     suspendedAt: null,
+    sessionsValidAfter: null,
     suspendedReason: null,
     suspendedBy: null,
     totpSecret: null,
@@ -80,9 +83,13 @@ describe("suspendUser", () => {
     expect(repo.revokeAllRefreshTokensForUserTx).toHaveBeenCalledWith(TX, target.id);
     expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "user.suspended", entityId: target.id, actorUserId: ADMIN.userId, ip: "1.2.3.4" }), TX);
     expect(sendAccountSuspendedEmail).toHaveBeenCalledWith(expect.objectContaining({ to: target.email, reason: REASON }), TX);
-    // Blocked at once: the cached answer is "suspended" without another read.
+    // Day 17: blocked in chat too, queued in the same transaction.
+    const { enqueueJob } = await import("../../shared/jobs");
+    expect(enqueueJob).toHaveBeenCalledWith("chat", "chat-user-access", { userId: target.id, active: false }, expect.objectContaining({ tx: TX }));
+    // Blocked at once: the cached answer was forgotten, so the next check reads the new state.
+    vi.mocked(repo.findAuthState).mockResolvedValue({ suspendedAt: new Date(), sessionsValidAfter: new Date() });
     expect(await svc.isUserSuspended(target.id)).toBe(true);
-    expect(repo.findSuspendedAt).not.toHaveBeenCalled();
+    expect(repo.findAuthState).toHaveBeenCalledTimes(1);
   });
 
   it("wrong admin password: nothing happens", async () => {
@@ -128,9 +135,9 @@ describe("reinstateUser", () => {
     expect(repo.setSuspension).toHaveBeenCalledWith(TX, target.id, { suspendedAt: null, suspendedReason: null, suspendedBy: null });
     expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "user.reinstated" }), TX);
     expect(sendAccountReinstatedEmail).toHaveBeenCalledWith(expect.objectContaining({ to: target.email, loginUrl: "https://muhrak.example/seller/login" }), TX);
-    vi.mocked(repo.findSuspendedAt).mockResolvedValue(null);
+    vi.mocked(repo.findAuthState).mockResolvedValue({ suspendedAt: null, sessionsValidAfter: null });
     expect(await svc.isUserSuspended(target.id)).toBe(false);
-    expect(repo.findSuspendedAt).toHaveBeenCalledTimes(1);
+    expect(repo.findAuthState).toHaveBeenCalledTimes(1);
   });
 
   it("not suspended: 409", async () => {
@@ -205,10 +212,32 @@ describe("a suspended account is blocked everywhere", () => {
       });
       return passed;
     };
-    vi.mocked(repo.findSuspendedAt).mockResolvedValue(null);
+    vi.mocked(repo.findAuthState).mockResolvedValue({ suspendedAt: null, sessionsValidAfter: null });
     expect(await run()).toBeNull();
     vi.mocked(repo.lockMarketUser).mockResolvedValue(target);
     await svc.suspendUser(ADMIN, target.id, { reason: REASON, password: "pw" });
+    vi.mocked(repo.findAuthState).mockResolvedValue({ suspendedAt: new Date(), sessionsValidAfter: new Date() });
     expect(await run()).toMatchObject({ status: 401, code: "account_suspended" });
+  });
+
+  it("Day 17: an access token issued before the account's sessions were ended is refused; a newer one works", async () => {
+    const { requireAuth } = await import("./auth.middleware");
+    const { signAccessToken } = await import("./tokens");
+    const { clearAuthStateCache } = await import("./session-state");
+    const target = user({ role: "buyer" });
+    const old = await signAccessToken({ userId: target.id, role: "buyer" });
+    const run = async (token: string) => {
+      let passed: unknown = "not called";
+      await requireAuth({ headers: { authorization: `Bearer ${token}` } } as never, {} as never, (error?: unknown) => {
+        passed = error ?? null;
+      });
+      return passed;
+    };
+    clearAuthStateCache();
+    vi.mocked(repo.findAuthState).mockResolvedValue({ suspendedAt: null, sessionsValidAfter: new Date(Date.now() + 2000) });
+    expect(await run(old)).toMatchObject({ status: 401, message: "Session has ended" });
+    clearAuthStateCache();
+    vi.mocked(repo.findAuthState).mockResolvedValue({ suspendedAt: null, sessionsValidAfter: new Date(Date.now() - 5000) });
+    expect(await run(old)).toBeNull();
   });
 });

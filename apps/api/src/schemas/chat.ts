@@ -10,6 +10,8 @@ import { z } from "zod";
 
 /** Background job queue for opening conversations (src/worker). */
 export const CHAT_QUEUE = "chat";
+/** Chat job: block (suspension) or unblock (reinstatement) a user in chat. Payload { userId, active }. */
+export const CHAT_USER_ACCESS_JOB = "chat-user-access";
 
 /** Muhrak's own Stream channel type: only the API can create conversations (see the chat module). */
 export const CHAT_CHANNEL_TYPE = "rfq";

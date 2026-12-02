@@ -31,7 +31,7 @@ vi.mock("./order.repository", () => ({
   latestForBuyer: vi.fn(),
   findMany: vi.fn(),
 }));
-vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), getAdminContacts: vi.fn(async () => [{ email: "admin@example.test", fullName: "Muhrak Admin" }]) }));
+vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), isUserSuspended: vi.fn(async () => false), getAdminContacts: vi.fn(async () => [{ email: "admin@example.test", fullName: "Muhrak Admin" }]) }));
 vi.mock("../quotation", () => ({
   getQuoteForOrder: vi.fn(),
   getQuoteReferences: vi.fn(async () => new Map([["55555555-5555-4555-8555-555555555555", "QT-1001"]])),
@@ -43,7 +43,7 @@ vi.mock("../rfq", () => ({ lockRfqForOrder: vi.fn() }));
 vi.mock("../notification", () => ({ sendOrderUpdateEmail: vi.fn() }));
 
 const repo = await import("./order.repository");
-const { getUsersByIds } = await import("../auth");
+const { getUsersByIds, isUserSuspended } = await import("../auth");
 const { getQuoteForOrder, acceptQuoteForOrder, releaseQuoteForOrder, withdrawQuoteForOrder } = await import("../quotation");
 const { lockRfqForOrder } = await import("../rfq");
 const { sendOrderUpdateEmail } = await import("../notification");
@@ -205,6 +205,14 @@ describe("orderCreateSchema", () => {
 // ---------------------------------------------------------------- create
 
 describe("createOrder", () => {
+  it("Day 17: a suspended seller's quotation cannot be ordered (409, nothing written)", async () => {
+    vi.mocked(isUserSuspended).mockImplementation(async (id) => id === SELLER);
+    await expect(service.createOrder(BUYER, input(), now)).rejects.toMatchObject({ status: 409 });
+    expect(repo.insertOrder).not.toHaveBeenCalled();
+    expect(acceptQuoteForOrder).not.toHaveBeenCalled();
+    vi.mocked(isUserSuspended).mockResolvedValue(false);
+  });
+
   it("copies the quotation's amounts (no commission on a cash order), locks the request, accepts the quote and logs the event in ONE transaction", async () => {
     const { order, created } = await service.createOrder(BUYER, input(), now);
     expect(created).toBe(true);
@@ -265,6 +273,15 @@ describe("createOrder", () => {
   ])("a %s quotation cannot be ordered", async (status, message) => {
     vi.mocked(getQuoteForOrder).mockResolvedValue(quote({ status }) as never);
     await expect(service.createOrder(BUYER, input(), now)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(message) });
+    expect(repo.insertOrder).not.toHaveBeenCalled();
+  });
+
+  it("Day 17: a double click whose twin just accepted the quotation gets that order back, not an error", async () => {
+    vi.mocked(getQuoteForOrder).mockResolvedValue(quote({ status: "accepted" }) as never);
+    vi.mocked(repo.findByKey).mockResolvedValueOnce(undefined).mockResolvedValueOnce(orderRow());
+    const { order, created } = await service.createOrder(BUYER, input(), now);
+    expect(created).toBe(false);
+    expect(order.id).toBe(orderRow().id);
     expect(repo.insertOrder).not.toHaveBeenCalled();
   });
 

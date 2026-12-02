@@ -1,4 +1,5 @@
 import type { ChangePasswordInput, LoginInput, PublicUser, UpdateProfileInput, RegisterInput, ResetPasswordInput, Role, VerifyEmailCodeInput } from "../../schemas";
+import { endAllSessions } from "./session-state";
 import { env } from "../../config/env";
 import type { UserRow } from "../../db/schema";
 import { ACCOUNT_SUSPENDED, PASSWORD_INCORRECT, TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
@@ -322,7 +323,7 @@ export async function refresh(refreshToken: string, side: Role): Promise<IssuedS
     throw unauthorized("Session is not valid");
   }
   if (stored.revokedAt) {
-    await repo.revokeAllRefreshTokensForUser(stored.userId);
+    await endAllSessions(stored.userId);
     throw unauthorized("Session is not valid");
   }
   if (stored.expiresAt.getTime() <= Date.now()) {
@@ -375,7 +376,7 @@ export async function upsertAdminAccount(input: { email: string; fullName: strin
   if (existing) {
     await repo.updateUserPassword(existing.id, passwordHash);
     await repo.markUserEmailVerified(existing.id);
-    await repo.revokeAllRefreshTokensForUser(existing.id);
+    await endAllSessions(existing.id);
     return "updated";
   }
   // Admins are created by the developer on the server: verified from the start.
@@ -402,7 +403,7 @@ export async function changeAdminEmail(input: { currentEmail: string; newEmail: 
   }
   await repo.updateUserEmail(admin.id, input.newEmail);
   await repo.markUserEmailVerified(admin.id);
-  await repo.revokeAllRefreshTokensForUser(admin.id);
+  await endAllSessions(admin.id);
 }
 
 /**
@@ -429,7 +430,7 @@ export async function confirmAdminTwoFactorSetup(input: { email: string; key: st
     throw badRequest("That code does not match. Check the phone's clock and try again. Nothing was changed.");
   }
   await repo.setUserTotpSecret(admin.id, sealTotpKey(key));
-  await repo.revokeAllRefreshTokensForUser(admin.id);
+  await endAllSessions(admin.id);
 }
 
 // ---------------------------------------------------------------- password confirmation
@@ -495,7 +496,7 @@ export async function changePassword(userId: string, role: Role, input: ChangePa
   const user = await repo.findUserById(userId);
   if (!user || user.role !== role) throw notFound("User not found");
   await repo.updateUserPassword(userId, await hashPassword(input.newPassword));
-  await repo.revokeAllRefreshTokensForUser(userId);
+  await endAllSessions(userId);
   logger.info({ userId }, "Password changed from account settings; all sessions signed out");
   try {
     await sendPasswordChangedEmail({
@@ -514,7 +515,7 @@ export async function changePassword(userId: string, role: Role, input: ChangePa
 /** End every session of the account (this device too). */
 export async function signOutEverywhere(userId: string, role: Role): Promise<void> {
   if (!isMarketSide(role)) throw forbidden();
-  await repo.revokeAllRefreshTokensForUser(userId);
+  await endAllSessions(userId);
   logger.info({ userId }, "Signed out of every device");
 }
 
@@ -608,5 +609,5 @@ export async function resetPassword(input: ResetPasswordInput, now = new Date())
   // someone else signed up with (that account could never sign in).
   await repo.markUserEmailVerified(stored.userId, now);
   await repo.invalidateEmailVerificationTokensForUser(stored.userId);
-  await repo.revokeAllRefreshTokensForUser(stored.userId);
+  await endAllSessions(stored.userId);
 }

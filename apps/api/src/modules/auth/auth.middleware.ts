@@ -2,7 +2,7 @@ import type { RequestHandler } from "express";
 import type { Role } from "../../schemas";
 import { ACCOUNT_SUSPENDED } from "../../schemas";
 import { AppError, forbidden, unauthorized } from "../../shared/errors";
-import { isUserSuspended } from "./admin-users.service";
+import { getAuthState } from "./session-state";
 import { verifyAccessToken, type AccessTokenClaims } from "./tokens";
 
 declare global {
@@ -28,19 +28,24 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
     next(unauthorized("Session has expired"));
     return;
   }
-  // A suspended buyer or seller is refused at once, even with an access token issued before (admins cannot be suspended).
-  if (claims.role !== "admin") {
-    try {
-      if (await isUserSuspended(claims.userId)) {
-        next(new AppError(401, ACCOUNT_SUSPENDED, "This account is suspended."));
-        return;
-      }
-    } catch (error) {
-      next(error);
+  // Refused at once, even with an access token issued before: a suspended buyer or seller (admins cannot be
+  // suspended), and any token issued before the account's sessions were ended (Day 17: sign out everywhere,
+  // password change or reset, an admin's sign-out, suspension, a stolen refresh token).
+  try {
+    const state = await getAuthState(claims.userId);
+    if (claims.role !== "admin" && state.suspended) {
+      next(new AppError(401, ACCOUNT_SUSPENDED, "This account is suspended."));
       return;
     }
+    if (claims.issuedAt < state.validAfterSec) {
+      next(unauthorized("Session has ended"));
+      return;
+    }
+  } catch (error) {
+    next(error);
+    return;
   }
-  req.auth = claims;
+  req.auth = { userId: claims.userId, role: claims.role };
   next();
 };
 

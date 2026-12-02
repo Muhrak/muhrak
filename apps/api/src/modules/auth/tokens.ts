@@ -22,18 +22,23 @@ export async function signAccessToken(claims: AccessTokenClaims): Promise<string
     .sign(secret);
 }
 
+/** A checked access token: its claims and when it was issued (seconds). */
+export interface VerifiedAccessToken extends AccessTokenClaims {
+  issuedAt: number;
+}
+
 /** Returns the claims, or null if the token is missing, expired or forged. */
-export async function verifyAccessToken(token: string): Promise<AccessTokenClaims | null> {
+export async function verifyAccessToken(token: string): Promise<VerifiedAccessToken | null> {
   try {
     const { payload } = await jwtVerify(token, secret, {
       issuer: ISSUER,
       algorithms: ["HS256"],
     });
     const role = payload.role;
-    if (!payload.sub || (role !== "buyer" && role !== "seller" && role !== "admin")) {
+    if (!payload.sub || (role !== "buyer" && role !== "seller" && role !== "admin") || typeof payload.iat !== "number") {
       return null;
     }
-    return { userId: payload.sub, role };
+    return { userId: payload.sub, role, issuedAt: payload.iat };
   } catch {
     return null;
   }

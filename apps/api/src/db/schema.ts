@@ -40,6 +40,11 @@ export const users = pgTable("users", {
    * reinstated. The reasons and who did it are in the audit log too.
    */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  /**
+   * Access tokens issued before this moment are refused (Day 17, 2 Dec
+   * 2026): set whenever every session of the account is ended.
+   */
+  sessionsValidAfter: timestamp("sessions_valid_after", { withTimezone: true }),
   suspendedReason: text("suspended_reason"),
   suspendedBy: uuid("suspended_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

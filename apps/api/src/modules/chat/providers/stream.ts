@@ -1,4 +1,5 @@
 import { SignJWT } from "jose";
+import { logger } from "../../../shared/logger";
 import { CHAT_CHANNEL_TYPE } from "../../../schemas";
 import { ChatProviderError, SYSTEM_USER_ID, type ChatProvider, type ChatUser } from "../chat-provider";
 
@@ -29,6 +30,9 @@ const MEMBER_GRANTS = [
   "send-custom-event",
   "update-own-channel-member-custom-data",
 ];
+/** Stream's own channel types (unused by Muhrak): nobody may do anything in them. */
+const LOCKED_GRANTS = { user: [], channel_member: [], guest: [], anonymous: [] };
+
 /** Any signed-in user, outside membership: only edit or delete what they wrote themselves. */
 const USER_GRANTS = ["update-message-owner", "delete-message-owner", "delete-reaction-owner"];
 
@@ -93,6 +97,17 @@ export function createStreamProvider(config: { apiKey: string; secret: string })
         ...CHANNEL_TYPE_SETTINGS,
         grants: { user: USER_GRANTS, channel_member: MEMBER_GRANTS },
       });
+      // Day 17: Stream's built-in types (messaging, livestream, team, …) let any signed-in user create
+      // conversations, read some and upload files. Muhrak never uses them: no one may do anything there.
+      // Each one on its own, so one refusal cannot stop chat from starting.
+      for (const name of Object.keys(types.channel_types ?? {})) {
+        if (name === CHANNEL_TYPE_NAME) continue;
+        try {
+          await call("PUT", `/channeltypes/${encodeURIComponent(name)}`, { uploads: false, grants: LOCKED_GRANTS });
+        } catch (error) {
+          logger.warn({ channelType: name, err: { message: (error as Error).message } }, "Could not lock a built-in chat type");
+        }
+      }
       await this.upsertUsers([{ id: SYSTEM_USER_ID, name: "Muhrak" }]);
     },
 
@@ -115,6 +130,16 @@ export function createStreamProvider(config: { apiKey: string; secret: string })
         `/channels/${CHANNEL_TYPE_NAME}/${encodeURIComponent(channelId)}/message`,
         { message: { ...(messageId ? { id: messageId } : {}), text, user_id: userId, attachments } },
         messageId ? [4] : [],
+      );
+    },
+
+    async setUserActive(userId: string, active: boolean) {
+      // Code 16 = "user does not exist": they never used chat, so there is nothing to block.
+      await call(
+        "POST",
+        `/users/${encodeURIComponent(userId)}/${active ? "reactivate" : "deactivate"}`,
+        active ? { restore_messages: false } : { mark_messages_deleted: false },
+        [16],
       );
     },
 

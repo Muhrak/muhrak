@@ -1497,6 +1497,55 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: Day 17 security pass (Checkpoint 3).**
+  - **Fixed:**
+    - Ended sessions stop at once: new `users.sessions_valid_after`
+      (migration `0029`); every "end all sessions" (sign out everywhere,
+      password change/reset, admin sign-out, suspension, a reused (stolen)
+      refresh token, admin email/2FA changes) sets it, and every request
+      refuses access tokens issued before it (`auth/session-state.ts`,
+      checked in `requireAuth` with the suspension). Before: up to 15 min.
+    - A suspended seller's quotation can no longer be ordered (409).
+    - Suspension blocks the person in chat at once (Stream deactivate via a
+      queued `chat-user-access` job; reinstating reactivates).
+    - Double click on "Confirm order": a repeat that arrives after its twin
+      accepted the quotation now gets the same order back instead of a 409.
+    - Stream's built-in chat types (messaging, livestream, team, …) are
+      locked at chat setup: no permissions, no uploads (only Muhrak's `rfq`
+      type works). Applied to the dev Stream app; staging on next start.
+    - PDFs (seller documents) download instead of opening inline.
+    - Logs redact passwords, tokens, cookies and 2FA codes one level deep too.
+    - `shadcn` moved to devDependencies: web `pnpm audit --prod` clean
+      (API was already clean).
+  - **Checked:** route inventory (every route: auth + role, Zod params /
+    body / query, a rate limit). Attack e2e on a separate test database:
+    106/109 pass, the 3 misses were the test hitting the login IP limit
+    and a loop one short of the quotation limit (limits shown working in the
+    server log). Covered: CSRF origin, wrong side, forged / alg-none /
+    role-edited tokens, same answer for unknown email and wrong password,
+    refresh single use + theft detection + logout, sign out everywhere,
+    10 wrong-side/role routes, IDOR on requests, quotations, PDFs,
+    products, uploads, AI searches and orders (incl. the address), tampered
+    total/seller/status on an order, bad prices/shipping/quantities,
+    control characters, replays and parallel double submits (order,
+    quotation, request: one each), 5 parallel orders on one quotation (one
+    wins), confirm+decline race (one wins, one event), double receipt,
+    state machine refusals, webhook without signature, suspension
+    everywhere, malformed JSON, 413, page size / cursor tampering, no stack
+    traces or SQL in errors, security headers, CORS, rate limits on uploads,
+    orders, AI, chat photos and login. API tests 646.
+  - **Still open (not code, or later):**
+    - Database backups on Railway (dashboard) and a restore test (Day 18).
+    - S3 lifecycle rule to delete unfinished uploads (`pending/`) after a day.
+    - Rate-limit counters are in memory: fine for one API copy; move to a
+      shared store before running several copies.
+    - Access tokens carry whole seconds: a token issued in the same second
+      as "end all sessions" still passes (a 1-second window).
+    - Admin reads of personal data (user, order address) are not audited;
+      admin actions are.
+    - Password hashing uses Node's default scrypt cost; JWT_SECRET also
+      protects email codes and admin 2FA keys (separate secrets later).
+
 - **2 Dec: Day 15 finished: admin Garage and the Muhrak AI switch.**
   - **Admin "Garage"** (`/admin/garage`, sidebar): every buyer post (views
     On the board / Removed / All, search by GP number or part name,

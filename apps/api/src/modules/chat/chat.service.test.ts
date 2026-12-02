@@ -41,6 +41,7 @@ const chat = {
   openChannel: vi.fn(async () => {}),
   sendMessage: vi.fn(async () => {}),
   createUserToken: vi.fn(async (userId: string) => `token-for-${userId}`),
+  setUserActive: vi.fn(async () => {}),
 };
 
 const rfq = (overrides: Partial<{ chatOpenedAt: Date | null; isGarageReply: boolean; garageIntro: { message: string } | null }> = {}) => ({
@@ -155,6 +156,20 @@ describe("opening a conversation (background job)", () => {
     vi.mocked(rfqModule.getRfqForChat).mockResolvedValue(undefined);
     await expect(service.runChatJob({ id: "j1", payload: { rfqId: RFQ } }, now)).rejects.toBeInstanceOf(service.PermanentChatJobError);
     await expect(service.runChatJob({ id: "j1", payload: { rfqId: "not-a-uuid" } }, now)).rejects.toBeInstanceOf(service.PermanentChatJobError);
+  });
+});
+
+describe("chat access (Day 17, background job)", () => {
+  it("blocks a suspended user and unblocks a reinstated one", async () => {
+    await service.runChatJob({ id: "j9", name: "chat-user-access", payload: { userId: BUYER, active: false } }, now);
+    expect(chat.setUserActive).toHaveBeenCalledWith(BUYER, false);
+    await service.runChatJob({ id: "j10", name: "chat-user-access", payload: { userId: BUYER, active: true } }, now);
+    expect(chat.setUserActive).toHaveBeenCalledWith(BUYER, true);
+  });
+
+  it("a bad payload stops the job (no retry)", async () => {
+    await expect(service.runChatJob({ id: "j11", name: "chat-user-access", payload: { userId: "x", active: "no" } }, now)).rejects.toBeInstanceOf(service.PermanentChatJobError);
+    expect(chat.setUserActive).not.toHaveBeenCalled();
   });
 });
 

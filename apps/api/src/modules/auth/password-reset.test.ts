@@ -45,6 +45,7 @@ const seller: UserRow = {
   totpSecret: null,
   totpLastStep: null,
   suspendedAt: null,
+  sessionsValidAfter: null,
   suspendedReason: null,
   suspendedBy: null,
 };
