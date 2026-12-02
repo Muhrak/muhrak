@@ -10,10 +10,11 @@ import { focusRing } from "@/features/seller/parts";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useBuyerRfq, useBuyerRfqs, useCancelRfq } from "./api";
-import { BuyerPhotos, buyerStatus, closesIn, DetailTiles, neededByLabel, quantityLabel, RfqChip, sentAgo } from "./parts";
+import { BuyerPhotos, buyerStatus, closesIn, DetailTiles, neededByLabel, quantityLabel, sentAgo, statusIcon } from "./parts";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { RfqQuotes } from "@/features/quotation/quote-view";
+import { StatusIcon } from "@/components/ui/status-icon";
 
 /**
  * /buyer/requests: Figma "Buyer – Inquiries & RFQs (Dark)" (304:12),
@@ -155,7 +156,7 @@ function RequestRow({ rfq, active, onOpen }: { rfq: BuyerRfq; active: boolean; o
           RFQ · Sent {sentAgo(rfq.createdAt)} · {rfq.seller.companyName}
         </span>
       </span>
-      <RfqChip tone={status.tone}>{status.label}</RfqChip>
+      <StatusIcon status={statusIcon(status)} />
     </button>
   );
 }
@@ -190,7 +191,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
       <header className="flex flex-col gap-2.5 leading-[normal]">
         <span className="flex">
-          <RfqChip tone={status.tone}>{status.label}</RfqChip>
+          <StatusIcon status={statusIcon(status)} withLabel />
         </span>
         <h2 className="text-xl font-medium tracking-[-0.01em] break-words text-text-strong sm:text-[22px]">{title(rfq)}</h2>
         <p className="text-[13px] text-text-subtle">

@@ -22,7 +22,8 @@ import { cn } from "@/lib/utils";
 
 export type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral" | "accent" | "muted";
 
-const TONES: Record<BadgeTone, { surface: string; dot: string }> = {
+/** Exported for the icon-only status mark (components/ui/status-icon.tsx), so both share the tones. */
+export const BADGE_TONES: Record<BadgeTone, { surface: string; dot: string }> = {
   success: { surface: "from-success/7 to-success/14 ring-success/22", dot: "bg-success ring-success/18" },
   warning: { surface: "from-admin-orange/6 to-admin-orange/13 ring-admin-orange/24", dot: "bg-admin-orange ring-admin-orange/18" },
   danger: { surface: "from-destructive/6 to-destructive/12 ring-destructive/22", dot: "bg-destructive ring-destructive/16" },
@@ -48,7 +49,7 @@ export function Badge({
   size?: "sm" | "md";
   className?: string;
 }) {
-  const style = TONES[tone];
+  const style = BADGE_TONES[tone];
   return (
     <span
       className={cn(

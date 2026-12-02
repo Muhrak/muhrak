@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { formatMoney, ORDER_LIMITS, orderDeclineSchema, orderProblemSchema, orderRefuseSchema, type Order } from "@/schemas";
 import type { PortalSide } from "@/features/auth/paths";
-import { RfqChip } from "@/features/rfq/parts";
+import { RfqChip, statusIcon } from "@/features/rfq/parts";
 import { focusRing } from "@/features/seller/parts";
 import { WorkspacePanel, WorkspaceSplit } from "@/components/layout/workspace";
 import { Spinner } from "@/components/ui/spinner";
@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { startPayment, useBuyerStep, useCancelOrder, useConfirmOrder, useDeclineOrder, useOrder, useOrders, useSellerStep } from "./api";
 import { OrderAmounts, orderDate, orderDateTime, orderStatus } from "./parts";
+import { StatusIcon } from "@/components/ui/status-icon";
 
 /**
  * Orders for the buyer and the seller: one full-height panel like the
@@ -109,7 +110,7 @@ function OrderRow({ side, order, active, onOpen }: { side: PortalSide; order: Or
           {formatMoney(order.total)} · {orderDate(order.createdAt)}
         </span>
       </span>
-      <RfqChip tone={status.tone}>{status.label}</RfqChip>
+      {side === "buyer" ? <StatusIcon status={statusIcon(status)} /> : <RfqChip tone={status.tone}>{status.label}</RfqChip>}
     </button>
   );
 }
@@ -140,7 +141,7 @@ function OrderDetail({ side, id, checking, onBack }: { side: PortalSide; id: str
 
       <header className="flex flex-col gap-2.5 leading-[normal]">
         <span className="flex">
-          <RfqChip tone={status.tone}>{status.label}</RfqChip>
+          {side === "buyer" ? <StatusIcon status={statusIcon(status)} withLabel /> : <RfqChip tone={status.tone}>{status.label}</RfqChip>}
         </span>
         <h2 className="text-xl font-medium tracking-[-0.01em] text-text-strong sm:text-[22px]">Order {order.reference}</h2>
         <p className="text-[13px] text-text-subtle">

@@ -1,7 +1,8 @@
-import { ImageOff } from "lucide-react";
+import { CircleCheck, ImageOff, Radio, ShieldX, TimerOff, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { GARAGE_CONDITION_LABELS, GARAGE_STATUS_LABELS, type GaragePostCard, type GaragePostStatus } from "@/schemas";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import type { BadgeTone } from "@/components/ui/badge";
+import { StatusIcon } from "@/components/ui/status-icon";
 import { shortAge } from "@/features/rfq/parts";
 import { softCard, softFocus } from "@/features/storefront/soft";
 import { cn } from "@/lib/utils";
@@ -28,15 +29,15 @@ export function daysLeft(expiresAt: string, now = Date.now()): number {
   return Math.max(1, Math.ceil((new Date(expiresAt).getTime() - now) / 86_400_000));
 }
 
-/** A post's status on the shared Muhrak Badge (2 Dec 2026). */
+/**
+ * A post's status (2 Dec 2026): on the buyer's Garage the icon, with the
+ * words on hover and on the post itself (`withLabel`).
+ */
 const STATUS_TONES: Record<GaragePostStatus, BadgeTone> = { open: "success", closed: "muted", expired: "muted", removed: "danger" };
+const STATUS_ICONS: Record<GaragePostStatus, LucideIcon> = { open: Radio, closed: CircleCheck, expired: TimerOff, removed: ShieldX };
 
-export function StatusChip({ status, className }: { status: GaragePostStatus; className?: string }) {
-  return (
-    <Badge tone={STATUS_TONES[status]} className={className}>
-      {GARAGE_STATUS_LABELS[status]}
-    </Badge>
-  );
+export function StatusChip({ status, withLabel = false, className }: { status: GaragePostStatus; withLabel?: boolean; className?: string }) {
+  return <StatusIcon status={{ label: GARAGE_STATUS_LABELS[status], tone: STATUS_TONES[status], icon: STATUS_ICONS[status] }} withLabel={withLabel} tip="right" className={className} />;
 }
 
 /** The buyer's photo of the part, cover-fitted in a pale frame (a short-lived private link). */
@@ -68,7 +69,7 @@ export function PostCardView({ post, showStatus = false, basePath = "/garage" }:
         {post.photoCount > 1 ? (
           <span className="absolute right-3 bottom-3 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white">{post.photoCount} photos</span>
         ) : null}
-        {showStatus ? <StatusChip status={post.status} className="absolute top-3 left-3 bg-white" /> : null}
+        {showStatus ? <StatusChip status={post.status} className="absolute top-3 left-3" /> : null}
       </span>
       <span className="flex flex-1 flex-col gap-1.5 px-2 pt-4 pb-2">
         <span className="line-clamp-2 text-base leading-tight font-medium break-words text-ink group-hover:underline">{post.partName}</span>

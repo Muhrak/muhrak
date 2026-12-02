@@ -7,8 +7,9 @@ import { useOrders } from "@/features/order/api";
 import { orderDate, orderStatus } from "@/features/order/parts";
 import { useBuyerRfqsPreview } from "@/features/rfq/api";
 import { formatMoney, type OrderStatus } from "@/schemas";
-import { buyerStatus, quantityLabel, RfqChip } from "@/features/rfq/parts";
+import { buyerStatus, quantityLabel, statusIcon } from "@/features/rfq/parts";
 import { EmptyPanel, ListPanel, ListRow, OutlinePillLink, PanelRow, SolidPillLink, StatCards } from "./parts";
+import { StatusIcon } from "@/components/ui/status-icon";
 
 /**
  * Figma "Buyer – Dashboard" converted to the light theme of
@@ -79,7 +80,7 @@ export function BuyerDashboard() {
                   photo={rfq.product?.photoUrl ?? null}
                   title={rfq.partName}
                   meta={`${rfq.reference} · ${rfq.seller.companyName} · ${quantityLabel(rfq.quantity, rfq.unit)}`}
-                  side={<RfqChip tone={status.tone}>{status.label}</RfqChip>}
+                  side={<StatusIcon status={statusIcon(status)} />}
                 />
               );
             })}
@@ -105,7 +106,7 @@ export function BuyerDashboard() {
                   photo={null}
                   title={`${order.reference} · ${order.seller.companyName}`}
                   meta={`${formatMoney(order.total)} · ${orderDate(order.createdAt)}`}
-                  side={<RfqChip tone={status.tone}>{status.label}</RfqChip>}
+                  side={<StatusIcon status={statusIcon(status)} />}
                 />
               );
             })}

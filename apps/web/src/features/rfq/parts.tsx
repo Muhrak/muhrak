@@ -1,6 +1,8 @@
 import { RFQ_NEEDED_BY_LABELS, UNIT_LABELS, type RfqStatus, type ProductUnit, type RfqNeededBy } from "@/schemas";
 import { cn } from "@/lib/utils";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Ban, CircleX, Hourglass, ReceiptText, TimerOff, type LucideIcon } from "lucide-react";
+import type { StatusIconInfo } from "@/components/ui/status-icon";
 
 /** Pieces shared by the buyer "Inquiries & RFQs" and the seller "RFQ Inbox" pages. */
 
@@ -48,24 +50,34 @@ type Tone = "new" | "neutral" | "done" | "closed";
 /** The request, order and quotation tones on the shared Badge (2 Dec 2026). "done" is the side's colour (Figma "Replied"). */
 const BADGE: Record<Tone, BadgeTone> = { new: "success", neutral: "neutral", done: "accent", closed: "muted" };
 
+/** A status with its icon (Buyer Centre shows icons, 2 Dec 2026), for `StatusIcon`. */
+export function statusIcon(status: { label: string; tone: Tone; icon: LucideIcon; mark?: BadgeTone }): StatusIconInfo {
+  return { label: status.label, tone: status.mark ?? BADGE[status.tone], icon: status.icon };
+}
+
 /** Small status pill ("Waiting", "Replied", "Closed"): the shared Muhrak Badge. */
 export function RfqChip({ tone, children }: { tone: Tone; children: string }) {
   return <Badge tone={BADGE[tone]}>{children}</Badge>;
 }
 
 /** Status for the buyer (the person waiting for a price). */
-export function buyerStatus(status: RfqStatus): { label: string; tone: Tone } {
+/**
+ * The buyer's request status. `mark` is the icon's colour, one meaning per
+ * colour across the Buyer Centre: green = your turn or done well, blue = with
+ * the seller, red = refused, grey = closed.
+ */
+export function buyerStatus(status: RfqStatus): { label: string; tone: Tone; icon: LucideIcon; mark: BadgeTone } {
   switch (status) {
     case "open":
-      return { label: "Waiting", tone: "neutral" };
+      return { label: "Waiting", tone: "neutral", icon: Hourglass, mark: "info" };
     case "quoted":
-      return { label: "Quoted", tone: "done" };
+      return { label: "Quoted", tone: "done", icon: ReceiptText, mark: "success" };
     case "declined":
-      return { label: "Declined", tone: "closed" };
+      return { label: "Declined", tone: "closed", icon: CircleX, mark: "danger" };
     case "cancelled":
-      return { label: "Cancelled", tone: "closed" };
+      return { label: "Cancelled", tone: "closed", icon: Ban, mark: "muted" };
     case "expired":
-      return { label: "Expired", tone: "closed" };
+      return { label: "Expired", tone: "closed", icon: TimerOff, mark: "muted" };
   }
 }
 

@@ -1497,6 +1497,26 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: status icons instead of labels, Buyer Centre first** (developer
+  request). New `components/ui/status-icon.tsx`: in lists a round 30 px mark
+  with one icon per status; the words show at once on hover, or when the row
+  has keyboard focus, and are read out by screen readers (`role="img"` +
+  `aria-label`). On a detail page (`withLabel`) the Badge keeps the words
+  next to the same icon, so the buyer learns each icon. One colour meaning
+  everywhere: **green** = your turn / done (Quoted, To pay, Delivered ·
+  confirm, Completed, Valid, Accepted, Garage Open), **blue** = with the
+  seller (Waiting, Waiting for the seller, Confirmed, Paid, Packed, On its
+  way), **red** = refused (Declined, Refused at delivery, Removed by Muhrak),
+  **grey** = closed (Cancelled, Expired, Refunded, Replaced, Withdrawn,
+  Garage Closed). Icons: requests Hourglass / ReceiptText / CircleX / Ban /
+  TimerOff; orders Hourglass, ThumbsUp, Wallet, BadgeCheck, Package, Truck,
+  PackageCheck, CheckCheck, PackageX, Ban, RotateCcw; quotations FileCheck,
+  Handshake, RefreshCw, TimerOff, Undo2; Garage Radio, CircleCheck, TimerOff,
+  ShieldX. Used on the buyer dashboard, Inquiries & RFQs, Orders, the
+  quotation card, Messenger cards and Garage "My posts". Seller and admin
+  still show labels (next, if the developer wants them too). Checked on a
+  test database with every status at 1440x900 and on a phone.
+
 - **2 Dec: Settings moved to the account menu** (developer request, both
   sides). The buyer sidebar no longer lists Settings; the profile card's menu
   (name, email, Settings, message notifications, Log out) opens

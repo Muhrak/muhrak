@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatMoney, QUOTE_STATUS_LABELS, type Quote, type QuoteStatus } from "@/schemas";
 import type { PortalSide } from "@/features/auth/paths";
-import { RfqChip } from "@/features/rfq/parts";
+import { RfqChip, statusIcon } from "@/features/rfq/parts";
 import { focusRing } from "@/features/seller/parts";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { downloadQuotePdf, useRfqQuotes, useWithdrawQuote } from "./api";
+import { FileCheck, Handshake, RefreshCw, TimerOff, Undo2, type LucideIcon } from "lucide-react";
+import { StatusIcon } from "@/components/ui/status-icon";
 
 /**
  * A request's quotations (Day 11), for its buyer and its seller. The newest
@@ -21,8 +23,14 @@ import { downloadQuotePdf, useRfqQuotes, useWithdrawQuote } from "./api";
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Muscat" });
 export const quoteDate = (iso: string) => dateFormat.format(new Date(iso));
 
-export function quoteStatus(status: QuoteStatus): { label: string; tone: "new" | "closed" } {
-  return { label: status === "active" ? "Valid" : status === "superseded" ? "Replaced" : QUOTE_STATUS_LABELS[status], tone: status === "active" || status === "accepted" ? "new" : "closed" };
+const QUOTE_ICON: Record<QuoteStatus, LucideIcon> = { active: FileCheck, accepted: Handshake, superseded: RefreshCw, expired: TimerOff, withdrawn: Undo2 };
+
+export function quoteStatus(status: QuoteStatus): { label: string; tone: "new" | "closed"; icon: LucideIcon } {
+  return {
+    label: status === "active" ? "Valid" : status === "superseded" ? "Replaced" : QUOTE_STATUS_LABELS[status],
+    tone: status === "active" || status === "accepted" ? "new" : "closed",
+    icon: QUOTE_ICON[status],
+  };
 }
 
 export function itemCountLabel(quote: Pick<Quote, "items">): string {
@@ -66,7 +74,7 @@ export function RfqQuotes({ side, rfqId }: { side: PortalSide; rfqId: string }) 
                     {quoteDate(quote.createdAt)} · {itemCountLabel(quote)} · {formatMoney(quote.total)}
                   </span>
                   <span className="flex-1" />
-                  <RfqChip tone={quoteStatus(quote.status).tone}>{quoteStatus(quote.status).label}</RfqChip>
+                  {side === "buyer" ? <StatusIcon status={statusIcon(quoteStatus(quote.status))} /> : <RfqChip tone={quoteStatus(quote.status).tone}>{quoteStatus(quote.status).label}</RfqChip>}
                   <PdfButton side={side} quote={quote} compact />
                 </li>
               ))}
@@ -86,7 +94,7 @@ function QuoteDetails({ side, quote }: { side: PortalSide; quote: Quote }) {
         <div className="flex min-w-0 flex-1 flex-col gap-1 leading-[normal]">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[17px] font-medium text-text-strong">
             <span className="whitespace-nowrap">Quotation {quote.reference}</span>
-            <RfqChip tone={status.tone}>{status.label}</RfqChip>
+            {side === "buyer" ? <StatusIcon status={statusIcon(status)} withLabel /> : <RfqChip tone={status.tone}>{status.label}</RfqChip>}
           </p>
           <p className="text-[13px] text-text-muted">
             {side === "buyer" ? `From ${quote.seller.companyName} · ` : ""}Sent {quoteDate(quote.createdAt)} ·{" "}

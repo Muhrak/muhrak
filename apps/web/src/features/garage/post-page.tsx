@@ -119,7 +119,7 @@ function PostView({ post, side, owner, back }: { post: GaragePost; side: Side; o
           eyebrow={
             <>
               <span>Wanted · {post.reference}</span>
-              {owner ? <StatusChip status={post.status} /> : null}
+              {owner ? <StatusChip status={post.status} withLabel /> : null}
             </>
           }
           title={post.partName}

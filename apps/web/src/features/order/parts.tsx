@@ -2,6 +2,8 @@
 
 import { formatMoney, type Order, type OrderStatus } from "@/schemas";
 import type { PortalSide } from "@/features/auth/paths";
+import type { BadgeTone } from "@/components/ui/badge";
+import { Ban, BadgeCheck, CheckCheck, Hourglass, Package, PackageCheck, PackageX, RotateCcw, ThumbsUp, Truck, Wallet, type LucideIcon } from "lucide-react";
 
 /** Order screens (Day 12): small shared pieces. Every number comes from the API. */
 
@@ -13,30 +15,30 @@ export const orderDate = (iso: string) => dateFormat.format(new Date(iso));
 export const orderDateTime = (iso: string) => dateTimeFormat.format(new Date(iso));
 
 /** What each side needs to hear about the status. */
-export function orderStatus(status: OrderStatus, side: PortalSide): { label: string; tone: Tone } {
+export function orderStatus(status: OrderStatus, side: PortalSide): { label: string; tone: Tone; icon: LucideIcon; mark: BadgeTone } {
   switch (status) {
     case "placed":
-      return { label: side === "seller" ? "New · to confirm" : "Waiting for the seller", tone: side === "seller" ? "new" : "neutral" };
+      return { label: side === "seller" ? "New · to confirm" : "Waiting for the seller", tone: side === "seller" ? "new" : "neutral", icon: Hourglass, mark: "info" };
     case "confirmed":
-      return { label: side === "seller" ? "Confirmed · to pack" : "Confirmed", tone: "done" };
+      return { label: side === "seller" ? "Confirmed · to pack" : "Confirmed", tone: "done", icon: ThumbsUp, mark: "info" };
     case "refused":
-      return { label: "Refused at delivery", tone: "closed" };
+      return { label: "Refused at delivery", tone: "closed", icon: PackageX, mark: "danger" };
     case "awaiting_payment":
-      return { label: side === "buyer" ? "To pay" : "Awaiting payment", tone: side === "buyer" ? "new" : "neutral" };
+      return { label: side === "buyer" ? "To pay" : "Awaiting payment", tone: side === "buyer" ? "new" : "neutral", icon: Wallet, mark: "success" };
     case "paid":
-      return { label: side === "seller" ? "Paid · to pack" : "Paid", tone: "done" };
+      return { label: side === "seller" ? "Paid · to pack" : "Paid", tone: "done", icon: BadgeCheck, mark: "info" };
     case "packed":
-      return { label: side === "seller" ? "Packed · to ship" : "Packed", tone: "done" };
+      return { label: side === "seller" ? "Packed · to ship" : "Packed", tone: "done", icon: Package, mark: "info" };
     case "shipped":
-      return { label: side === "seller" ? "Shipped · to deliver" : "On its way", tone: side === "seller" ? "new" : "done" };
+      return { label: side === "seller" ? "Shipped · to deliver" : "On its way", tone: side === "seller" ? "new" : "done", icon: Truck, mark: "info" };
     case "delivered":
-      return { label: side === "buyer" ? "Delivered · confirm" : "Delivered", tone: side === "buyer" ? "new" : "done" };
+      return { label: side === "buyer" ? "Delivered · confirm" : "Delivered", tone: side === "buyer" ? "new" : "done", icon: PackageCheck, mark: "success" };
     case "completed":
-      return { label: "Completed", tone: "closed" };
+      return { label: "Completed", tone: "closed", icon: CheckCheck, mark: "success" };
     case "cancelled":
-      return { label: "Cancelled", tone: "closed" };
+      return { label: "Cancelled", tone: "closed", icon: Ban, mark: "muted" };
     case "refunded":
-      return { label: "Refunded", tone: "closed" };
+      return { label: "Refunded", tone: "closed", icon: RotateCcw, mark: "muted" };
   }
 }
 

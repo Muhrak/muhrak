@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FileText, ImagePlus, Loader2, MessagesSquare, Search, SendHorizontal, ShieldAlert } from "lucide-react";
+import { ArrowLeft, FileText, ImagePlus, Loader2, MessagesSquare, Search, SendHorizontal, ShieldAlert, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -16,7 +16,9 @@ import { useSession } from "@/features/auth/session";
 import { useQuote } from "@/features/quotation/api";
 import { itemCountLabel, quoteDate, quoteStatus } from "@/features/quotation/quote-view";
 import { useBuyerRfq, useSellerRfq, useSendGarageIntro } from "@/features/rfq/api";
-import { buyerStatus, neededByLabel, quantityLabel, RfqChip, sellerStatus, shortAge, Thumb } from "@/features/rfq/parts";
+import { buyerStatus, neededByLabel, quantityLabel, RfqChip, sellerStatus, shortAge, statusIcon, Thumb } from "@/features/rfq/parts";
+import { StatusIcon } from "@/components/ui/status-icon";
+import type { BadgeTone } from "@/components/ui/badge";
 import { focusRing } from "@/features/seller/parts";
 import { acceptFor, checkFile } from "@/features/upload/upload-file";
 import { ApiError } from "@/lib/api";
@@ -815,7 +817,7 @@ function QuoteCard({ side, rfqId, quoteId, at }: { side: PortalSide; rfqId: stri
         `${itemCountLabel(quote)} · Total ${formatMoney(quote.total)}`,
         quote.status === "active" ? `Valid until ${quoteDate(quote.validUntil)} · Delivery ${quote.deliveryDays} days` : `Delivery ${quote.deliveryDays} days`,
       ]}
-      status={quoteStatus(quote.status)}
+      status={side === "buyer" ? quoteStatus(quote.status) : { label: quoteStatus(quote.status).label, tone: quoteStatus(quote.status).tone }}
       at={at}
     />
   );
@@ -835,7 +837,7 @@ function CardView({
   icon?: ReactNode;
   title: string;
   lines: string[];
-  status: { label: string; tone: Parameters<typeof RfqChip>[0]["tone"] };
+  status: { label: string; tone: Parameters<typeof RfqChip>[0]["tone"]; icon?: LucideIcon; mark?: BadgeTone };
   at: string;
 }) {
   return (
@@ -850,7 +852,8 @@ function CardView({
             </span>
           ))}
         </span>
-        <RfqChip tone={status.tone}>{status.label}</RfqChip>
+        {/* Buyer cards carry an icon (Buyer Centre status icons, 2 Dec 2026); seller cards keep the label. */}
+        {status.icon ? <StatusIcon status={statusIcon({ ...status, icon: status.icon })} /> : <RfqChip tone={status.tone}>{status.label}</RfqChip>}
       </Link>
       <span className="text-[11px] text-text-subtle">{at}</span>
     </div>
