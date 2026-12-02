@@ -23,6 +23,7 @@ import { acceptFor, checkFile, uploadFile } from "@/features/upload/upload-file"
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { startIdentification, useAiAvailable, useBuyerIdentification, useBuyerIdentificationPhotos } from "./api";
+import { useBackdropClose } from "@/components/ui/use-backdrop-close";
 
 /**
  * /ai: Muhrak AI (Day 8; redesigned 18 Nov 2026 from the developer's
@@ -756,6 +757,7 @@ function PhotoTray({
 /** A photo full size, with previous / next for the others (arrow keys too); Escape or a click outside closes. */
 function PhotoViewer({ urls, start, onClose }: { urls: string[]; start: number; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose(ref);
   const [index, setIndex] = useState(start);
   const count = urls.length;
   const go = (step: number) => setIndex((current) => (current + step + count) % count);
@@ -771,9 +773,8 @@ function PhotoViewer({ urls, start, onClose }: { urls: string[]; start: number; 
     <dialog
       ref={ref}
       onClose={onClose}
-      onClick={(event) => {
-        if (event.target === ref.current) ref.current?.close();
-      }}
+      // The scrim closes only on a real click outside the card (useBackdropClose).
+      {...backdrop}
       onKeyDown={(event) => {
         if (count > 1 && event.key === "ArrowRight") go(1);
         if (count > 1 && event.key === "ArrowLeft") go(-1);
@@ -1071,6 +1072,7 @@ function EditDetailsDialog({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose(ref);
   const form = useForm<EditValues>({ resolver: zodResolver(editSchema), defaultValues: details });
   const errors = form.formState.errors;
   const fields: { key: "name" | "partNumber" | "machine"; label: string; placeholder: string; max: number }[] = [
@@ -1088,10 +1090,8 @@ function EditDetailsDialog({
     <dialog
       ref={ref}
       onClose={onClose}
-      onClick={(event) => {
-        // A click on the scrim (outside the card) closes, like Escape.
-        if (event.target === ref.current) ref.current?.close();
-      }}
+      // The scrim closes only on a real click outside the card (useBackdropClose).
+      {...backdrop}
       aria-labelledby="edit-details-title"
       className="m-auto max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-[520px] overflow-y-auto rounded-[28px] bg-white p-0 font-ai text-ink shadow-[0_30px_80px_rgba(10,11,18,0.18)] backdrop:bg-[rgba(10,11,18,0.4)] backdrop:backdrop-blur-[2px]"
     >

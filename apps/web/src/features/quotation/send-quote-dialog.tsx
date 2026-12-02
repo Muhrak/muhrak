@@ -12,6 +12,7 @@ import { useSellerAccount } from "@/features/seller/api";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useSendQuote } from "./api";
+import { useBackdropClose } from "@/components/ui/use-backdrop-close";
 
 /**
  * Seller "Send quote" (Day 11), laid out after the developer's reference
@@ -98,6 +99,7 @@ function defaults(rfq: SellerRfq, from: Quote | undefined): FormValues {
 
 export function SendQuoteDialog({ rfq, revising, onClose }: { rfq: SellerRfq; revising?: Quote; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose(ref);
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
@@ -106,9 +108,8 @@ export function SendQuoteDialog({ rfq, revising, onClose }: { rfq: SellerRfq; re
     <dialog
       ref={ref}
       onClose={onClose}
-      onClick={(event) => {
-        if (event.target === ref.current) ref.current?.close();
-      }}
+      // The scrim closes only on a real click outside the card (useBackdropClose).
+      {...backdrop}
       aria-label={revising ? "Send a revised quotation" : "Send a quotation"}
       className="m-auto max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-[760px] overflow-y-auto rounded-[24px] border border-black/8 bg-panel p-0 text-text-strong shadow-[0_30px_80px_rgba(10,11,18,0.18)] backdrop:bg-[rgba(10,11,18,0.45)] backdrop:backdrop-blur-[2px]"
     >

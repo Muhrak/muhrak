@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { focusRing } from "./parts";
+import { useBackdropClose } from "@/components/ui/use-backdrop-close";
 
 /**
  * A modal "are you sure" for the Seller Centre (native <dialog>: focus is
@@ -22,6 +23,7 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose(ref);
   const confirmed = useRef(false);
   useEffect(() => {
     const dialog = ref.current;
@@ -32,9 +34,8 @@ export function ConfirmDialog({
       ref={ref}
       aria-label={title}
       onClose={() => (confirmed.current ? onConfirm() : onCancel())}
-      onClick={(event) => {
-        if (event.target === ref.current) ref.current?.close();
-      }}
+      // The scrim closes only on a real click outside the card (useBackdropClose).
+      {...backdrop}
       className="m-auto w-[calc(100vw-32px)] max-w-[460px] rounded-[24px] border border-black/8 bg-panel p-0 text-text-strong shadow-[0_30px_80px_rgba(10,11,18,0.18)] backdrop:bg-[rgba(10,11,18,0.45)]"
     >
       <div className="flex flex-col gap-4 p-6">

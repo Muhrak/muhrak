@@ -22,6 +22,7 @@ import { priceLabel } from "@/features/catalog/parts";
 import { cn } from "@/lib/utils";
 import { useCreateRfq } from "./api";
 import { neededByLabel, quantityLabel } from "./parts";
+import { useBackdropClose } from "@/components/ui/use-backdrop-close";
 
 /**
  * Quote request for ONE product of ONE seller (developer decision,
@@ -76,6 +77,7 @@ export interface QuotePhoto {
 
 export function QuoteRequestDialog({ result, photo, onClose }: { result: QuoteTarget; photo?: QuotePhoto; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose(ref);
   const [sent, setSent] = useState<BuyerRfq | null>(null);
 
   // No close() on unmount: that fires "close" -> onClose, which would undo a
@@ -90,10 +92,8 @@ export function QuoteRequestDialog({ result, photo, onClose }: { result: QuoteTa
     <dialog
       ref={ref}
       onClose={onClose}
-      onClick={(event) => {
-        // Click on the scrim (outside the card) closes, like Escape.
-        if (event.target === ref.current) ref.current?.close();
-      }}
+      // The scrim closes only on a real click outside the card (useBackdropClose).
+      {...backdrop}
       aria-label={sent ? "Request sent" : "Request a quote"}
       className="m-auto max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-[640px] overflow-y-auto rounded-[24px] border border-black/8 bg-white p-0 text-ink shadow-[0_30px_80px_rgba(10,11,18,0.18)] backdrop:bg-[rgba(10,11,18,0.45)] backdrop:backdrop-blur-[2px]"
     >
