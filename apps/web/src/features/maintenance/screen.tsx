@@ -51,7 +51,7 @@ function Content({ message, endsAt, tone, small }: { message: string; endsAt: st
         {message}
       </p>
       {back ? (
-        <Badge tone={tone === "seller" ? "warning" : "info"} size={small ? "sm" : "md"} icon={<Clock />} className={small ? "mt-4" : "mt-7"}>
+        <Badge tone={tone === "seller" ? "warning" : "info"} size="md" icon={<Clock />} className={small ? "mt-4" : "mt-7"}>
           {back}
         </Badge>
       ) : null}

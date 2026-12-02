@@ -202,7 +202,7 @@ function ProductTable({
         <p className={cn(head, "w-[150px]")}>Category</p>
         <p className={cn(head, "w-[130px] text-right")}>Price</p>
         <p className={cn(head, "w-[80px] text-right")}>Stock</p>
-        <p className={cn(head, "w-[110px]")}>Status</p>
+        <p className={cn(head, "w-[150px]")}>Status</p>
         <span className="w-8" />
       </div>
       <ul>
@@ -224,7 +224,7 @@ function ProductTable({
             <p className="hidden w-[150px] truncate text-sm text-text-muted md:block">{item.categoryName}</p>
             <p className="hidden w-[130px] text-right text-sm whitespace-nowrap text-text-strong md:block">{priceLabel(item.price)}</p>
             <p className="hidden w-[80px] text-right text-sm text-text-strong md:block">{stockLabel(item.stockQuantity, item.unit)}</p>
-            <div className="w-auto md:w-[110px]">
+            <div className="w-auto md:w-[150px]">
               <ProductStatusChip status={item.status} stock={item.stockQuantity} />
             </div>
             <RowMenu item={item} busy={busy} onAction={onAction} />

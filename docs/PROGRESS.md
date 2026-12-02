@@ -1497,6 +1497,27 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **2 Dec: fix: a click on a Muhrak AI result "went back to the search"**
+  (developer report, some machines only). Cause: every modal `<dialog>` closed
+  on any click whose target was the dialog element. That also fires when a
+  press starts INSIDE the card and the release ends outside (selecting text in
+  a field, a small drag), on the dialog's scrollbar, and for a quick second
+  click, so the quote form closed itself and the results showed again.
+  Reproduced locally (press in the form, release outside: dialog closed).
+  New `components/ui/use-backdrop-close.ts`: closes only when the press AND
+  the release are both outside the card's box, never in the first 300 ms.
+  Used by every such dialog: buyer quote request, Muhrak AI photo viewer and
+  Edit details, seller Send quotation, seller confirm dialog. (Admin dialogs
+  already closed on a press that starts on the backdrop.) Checked in the dev
+  and production builds: single click, double click, drag-out keep the dialog
+  open; a real backdrop click still closes it.
+- **2 Dec: all status badges strictly the same size** (developer rule):
+  `Badge` "sm" is exactly 150 x 22 px, centred; 150 px fits the longest
+  status label measured in the browser ("Waiting for the seller", 148 px);
+  longer text is cut with "…". The maintenance "Back by" sentence uses "md".
+  Products table status column widened to 150 px (the badge overlapped the
+  row menu).
+
 - **2 Dec: Seller Centre fits the screen** (developer request, same rules as
   the buyer side). Measured every seller page at 1536x720, 1440x900 and
   1366x650: Dashboard, Products, Verification, Payouts and the tool screens

@@ -11,6 +11,13 @@ import { cn } from "@/lib/utils";
  * Tones: success (green), warning (Muhrak orange), danger (red), info
  * (Muhrak sky blue), neutral (grey), accent (the side's colour: Seller
  * orange, Buyer navy), muted (closed, finished). An icon can replace the dot.
+ *
+ * Size (developer rule, 2 Dec 2026: every badge strictly the same length and
+ * width): status badges ("sm") are all exactly 150 x 22 px, dot and text
+ * centred. 150 px fits the longest status label measured on the platform
+ * ("Waiting for the seller", 148 px); a longer one is cut with "…" instead of
+ * stretching the badge. "md" is for a sentence (the maintenance page's
+ * "Back by … Gulf time"), not a status, and keeps its own width.
  */
 
 export type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral" | "accent" | "muted";
@@ -45,9 +52,9 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex w-fit shrink-0 items-center rounded-full bg-linear-to-b leading-none font-medium whitespace-nowrap text-text-strong ring-1 ring-inset",
+        "inline-flex shrink-0 items-center rounded-full bg-linear-to-b leading-none font-medium whitespace-nowrap text-text-strong ring-1 ring-inset",
         "shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_1px_2px_rgba(10,11,18,0.05)]",
-        size === "sm" ? "h-[22px] gap-[7px] pr-2.5 pl-2 text-[12px] [&_svg]:size-3" : "h-7 gap-2 pr-3 pl-2.5 text-[13px] [&_svg]:size-3.5",
+        size === "sm" ? "h-[22px] w-[150px] justify-center gap-[7px] px-2 text-[12px] [&_svg]:size-3" : "h-7 gap-2 pr-3 pl-2.5 text-[13px] [&_svg]:size-3.5",
         style.surface,
         className,
       )}
@@ -59,7 +66,7 @@ export function Badge({
       ) : (
         <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full ring-[3px]", style.dot)} />
       )}
-      {children}
+      <span className="min-w-0 truncate">{children}</span>
     </span>
   );
 }
