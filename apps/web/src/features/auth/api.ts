@@ -11,6 +11,21 @@ import {
 } from "@/schemas";
 import { apiRequest, apiRequestNoContent } from "@/lib/api";
 import { authedRequest } from "./authed-request";
+
+let googleReturn: Promise<AuthResponse> | null = null;
+
+/**
+ * Back from Google (/buyer/login?google=done): the API has set the buyer
+ * side's refresh cookie; one refresh gives this tab the session. Shared by
+ * concurrent callers (React may run the effect twice), so the single-use
+ * refresh token is never sent twice.
+ */
+export function completeGoogleSignIn(): Promise<AuthResponse> {
+  googleReturn ??= apiRequest("/v1/auth/refresh", authResponseSchema, { method: "POST", body: { role: "buyer" } }).finally(() => {
+    googleReturn = null;
+  });
+  return googleReturn;
+}
 import type { AuthSide } from "./paths";
 
 /**

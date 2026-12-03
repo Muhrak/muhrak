@@ -160,3 +160,22 @@ export const meResponseSchema = z.object({
   user: publicUserSchema,
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
+
+// ---------------------------------------------------------------- Continue with Google (buyers, 3 Dec 2026)
+
+/**
+ * Why a Google sign-in ended on the login page instead of the account
+ * (`/buyer/login?google_error=<code>`). The web app shows a message per code.
+ */
+export const GOOGLE_SIGN_IN_ERRORS = ["unavailable", "cancelled", "expired", "wrong_side", "suspended", "failed"] as const;
+export type GoogleSignInErrorCode = (typeof GOOGLE_SIGN_IN_ERRORS)[number];
+
+/** GET /v1/auth/google/start?next=/path: where to go after signing in (checked again by the web app). */
+export const googleStartQuerySchema = z.object({ next: z.string().max(500).optional() });
+
+/** GET /v1/auth/google/callback: what Google sends back (a code, or an error such as access_denied). */
+export const googleCallbackQuerySchema = z.object({
+  code: z.string().min(1).max(2048).optional(),
+  state: z.string().min(1).max(200).optional(),
+  error: z.string().max(100).optional(),
+});

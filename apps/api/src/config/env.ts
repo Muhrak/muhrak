@@ -106,6 +106,21 @@ const envSchema = z.object({
     .optional()
     .transform((value) => value?.trim() || undefined)
     .refine((value) => value === undefined || value.length >= 32, "STREAM_API_SECRET looks too short"),
+  /**
+   * "Continue with Google" for buyers (3 Dec 2026). Both empty = the button
+   * leads back to the login page with "not available". The secret never
+   * leaves the server.
+   */
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined)
+    .refine((value) => value === undefined || /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(value), "GOOGLE_CLIENT_ID looks wrong"),
+  GOOGLE_CLIENT_SECRET: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined)
+    .refine((value) => value === undefined || value.length >= 20, "GOOGLE_CLIENT_SECRET looks too short"),
   GEMINI_API_KEY: z
     .string()
     .optional()

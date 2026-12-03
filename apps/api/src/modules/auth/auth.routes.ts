@@ -2,6 +2,8 @@ import { Router, type Response } from "express";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
+  googleCallbackQuerySchema,
+  googleStartQuerySchema,
   loginSchema,
   registerSchema,
   resendVerificationSchema,
@@ -25,9 +27,11 @@ import { forbidden, unauthorized } from "../../shared/errors";
 import { validateBody } from "../../shared/http";
 import { logger } from "../../shared/logger";
 import { clientIp, limitByIp, limitByUser, type Limit } from "../../shared/rate-limit";
-import { clearRefreshCookie, readRefreshCookie, requireSideOrigin, requireTrustedOrigin, setRefreshCookie } from "./auth.cookies";
+import { env } from "../../config/env";
+import { clearRefreshCookie, readCookie, readRefreshCookie, requireSideOrigin, requireTrustedOrigin, setRefreshCookie } from "./auth.cookies";
 import { requireAuth, requireRole } from "./auth.middleware";
 import * as authService from "./auth.service";
+import { finishGoogleSignIn, GOOGLE_FLOW_TTL_MS, GoogleSignInError, startGoogleSignIn } from "./google.service";
 
 /**
  * Routes layer: HTTP only. Read the request, call the service, send the
@@ -55,6 +59,7 @@ const LIMITS = {
   me: { name: "me:ip", max: 300, windowMs: 15 * MINUTE },
   account: { name: "account:ip", max: 60, windowMs: 15 * MINUTE },
   accountUser: { name: "account:user", max: 30, windowMs: 15 * MINUTE },
+  google: { name: "google:ip", max: 30, windowMs: 15 * MINUTE },
 } satisfies Record<string, Limit>;
 
 /** Put the refresh token in its cookie and send the rest. */
@@ -240,3 +245,55 @@ authRouter.post(
     res.status(204).end();
   },
 );
+
+// ---------------------------------------------------------------- Continue with Google (buyers, 3 Dec 2026)
+
+/**
+ * Browser navigations, not fetches: both answer with a redirect. The flow
+ * cookie is SameSite=Lax because Google sends the browser back with a
+ * top-level GET from its own site (Strict would not be sent). It holds
+ * nothing that grants access by itself, lives 10 minutes, and is cleared
+ * on the way back. See google.service.ts.
+ */
+const GOOGLE_FLOW_COOKIE = "muhrak_google_flow";
+const googleCookieOptions = { httpOnly: true, secure: true, sameSite: "lax" as const, path: `${env.AUTH_COOKIE_PATH}/google` };
+const BUYER_LOGIN_URL = `${env.WEB_APP_URL}/buyer/login`;
+
+function noStore(res: Response) {
+  res.set("Cache-Control", "no-store");
+  res.set("Referrer-Policy", "no-referrer");
+}
+
+authRouter.get("/google/start", limitByIp(LIMITS.google), (req, res) => {
+  noStore(res);
+  const query = googleStartQuerySchema.safeParse(req.query);
+  try {
+    const { url, flowCookie } = startGoogleSignIn(query.success ? query.data.next : undefined);
+    res.cookie(GOOGLE_FLOW_COOKIE, flowCookie, { ...googleCookieOptions, maxAge: GOOGLE_FLOW_TTL_MS });
+    res.redirect(302, url);
+  } catch (error) {
+    if (!(error instanceof GoogleSignInError)) throw error;
+    res.redirect(302, `${BUYER_LOGIN_URL}?google_error=${error.code}`);
+  }
+});
+
+authRouter.get("/google/callback", limitByIp(LIMITS.google), async (req, res) => {
+  noStore(res);
+  const flowCookie = readCookie(req, GOOGLE_FLOW_COOKIE);
+  res.clearCookie(GOOGLE_FLOW_COOKIE, googleCookieOptions);
+  const query = googleCallbackQuerySchema.safeParse(req.query);
+  try {
+    if (!query.success) throw new GoogleSignInError("expired", "Google callback query is not valid");
+    const { session, next } = await finishGoogleSignIn({ ...query.data, flowCookie });
+    setRefreshCookie(res, "buyer", session.refreshToken, session.refreshExpiresAt);
+    res.redirect(302, `${BUYER_LOGIN_URL}?google=done${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+  } catch (error) {
+    const code = error instanceof GoogleSignInError ? error.code : "failed";
+    if (error instanceof GoogleSignInError) {
+      logger.info({ ip: clientIp(req), code, reason: error.message }, "Google sign-in refused");
+    } else {
+      logger.error({ err: error }, "Google sign-in failed");
+    }
+    res.redirect(302, `${BUYER_LOGIN_URL}?google_error=${code}`);
+  }
+});

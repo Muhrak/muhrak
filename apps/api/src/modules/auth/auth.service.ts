@@ -62,8 +62,11 @@ export function sessionExpiry(role: Role, sessionStartedAt: Date, now = new Date
   return new Date(Math.min(idle, hardEnd));
 }
 
-/** A new token pair. `sessionStartedAt` is the login time (kept through refreshes). */
-async function issueTokens(user: UserRow, sessionStartedAt = new Date()): Promise<IssuedSession> {
+/**
+ * A new token pair. `sessionStartedAt` is the login time (kept through
+ * refreshes). Exported for google.service.ts (same module), not in index.ts.
+ */
+export async function issueTokens(user: UserRow, sessionStartedAt = new Date()): Promise<IssuedSession> {
   const refreshToken = generateRefreshToken();
   const refreshExpiresAt = sessionExpiry(user.role, sessionStartedAt);
   await repo.insertRefreshToken({

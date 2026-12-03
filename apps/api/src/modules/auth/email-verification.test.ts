@@ -58,6 +58,7 @@ function user(overrides: Partial<UserRow> = {}): UserRow {
     updatedAt: now,
     totpSecret: null,
     totpLastStep: null,
+    googleSub: null,
     suspendedAt: null,
     sessionsValidAfter: null,
     suspendedReason: null,

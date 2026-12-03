@@ -31,6 +31,7 @@ const account = (overrides: Partial<UserRow>): UserRow => ({
   updatedAt: at,
   totpSecret: null,
   totpLastStep: null,
+  googleSub: null,
   suspendedAt: null,
   sessionsValidAfter: null,
   suspendedReason: null,

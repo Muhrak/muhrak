@@ -1497,6 +1497,29 @@ Still open (Day 4 admin):
 
 ## Next up, see `docs/PLAN.md`
 
+- **3 Dec: "Continue with Google" for buyers** (developer request; seller
+  side has none, developer agreed: sellers use a work email). API
+  `GET /v1/auth/google/start` and `/callback` (`modules/auth/google.service.ts`,
+  `providers/google.ts`, plain fetch, no new package): OpenID Connect code
+  flow with PKCE, `state` and `nonce` in a 10-minute HMAC-signed httpOnly
+  SameSite=Lax cookie; Google must say the email is verified; ID token
+  claims checked (issuer, audience, expiry, nonce). New buyer: created
+  verified, with a password nobody knows ("Forgot password" sets one).
+  Existing buyer: Google linked (`users.google_sub`, unique, migration
+  0030). Existing UNVERIFIED buyer: linked, verified, old password replaced
+  and sessions ended (blocks pre-registration takeover). Seller email:
+  refused "wrong side"; admin email, suspended account, another Google
+  account already linked, tampered/expired state, replayed token: refused.
+  The callback sets the buyer refresh cookie and sends the browser to
+  `/buyer/login?google=done&next=...`, which picks the session up like any
+  login. The placeholder Google button is gone from the seller login and
+  sign-up. 19 new tests (API 665). Checked locally: redirect to Google
+  with the right scopes/PKCE, every error message, the session pickup
+  (landed on `next` signed in), seller pages without the button.
+  **Developer:** replace the client secret (it was pasted in chat), put the
+  new one in `apps/api/.env` and on Railway; add the staging and production
+  redirect URIs (docs/DEPLOY.md).
+
 - **2 Dec: Cancelled is red; Garage card mark; phone menu fix** (developer
   requests). Cancelled (requests, orders, "Cancelled by buyer", admin
   orders) now shows in red; everything else keeps its colour. The status

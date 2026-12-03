@@ -78,6 +78,29 @@ export async function revokeAllRefreshTokensForUser(userId: string): Promise<voi
   await db.transaction((tx) => revokeAllRefreshTokensForUserTx(tx, userId));
 }
 
+export async function findUserByGoogleSub(googleSub: string): Promise<UserRow | undefined> {
+  const rows = await db.select().from(users).where(eq(users.googleSub, googleSub)).limit(1);
+  return rows[0];
+}
+
+/**
+ * Link a Google account to a user that has none yet (conditional: a second
+ * link at the same moment changes nothing and returns undefined). `extra`
+ * may verify the email and replace the password in the same write.
+ */
+export async function linkGoogleAccount(
+  userId: string,
+  googleSub: string,
+  extra: { emailVerifiedAt?: Date; passwordHash?: string } = {},
+): Promise<UserRow | undefined> {
+  const rows = await db
+    .update(users)
+    .set({ googleSub, ...extra, updatedAt: new Date() })
+    .where(and(eq(users.id, userId), isNull(users.googleSub)))
+    .returning();
+  return rows[0];
+}
+
 export async function updateUserEmail(userId: string, email: string): Promise<void> {
   await db.update(users).set({ email, updatedAt: new Date() }).where(eq(users.id, userId));
 }

@@ -32,6 +32,12 @@ export const users = pgTable("users", {
    * without it cannot log in.
    */
   totpSecret: text("totp_secret"),
+  /**
+   * Buyers only (3 Dec 2026): the Google account ("sub", stable even if the
+   * Gmail address changes) linked by "Continue with Google". Unique, so one
+   * Google account belongs to one Muhrak account.
+   */
+  googleSub: text("google_sub").unique(),
   /** The 30-second step of the last accepted code, so a code works only once. */
   totpLastStep: bigint("totp_last_step", { mode: "number" }),
   /**

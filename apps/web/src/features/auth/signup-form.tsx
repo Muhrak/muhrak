@@ -4,14 +4,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { registerSchema, type RegisterInput } from "@/schemas";
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useForm, type FieldValues, type Path, type UseFormSetError } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { register as registerAccount } from "./api";
-import { OrDivider, primaryButtonClass, SocialButtons } from "./auth-shell";
-import { Field, FormError, FormNotice, PasswordField } from "./field";
+import { GoogleButton, OrDivider, primaryButtonClass } from "./auth-shell";
+import { Field, FormError, PasswordField } from "./field";
 import { applyApiError } from "./form-errors";
 import { SignedOutOnly } from "./guards";
 import { LOGIN_PATH } from "./paths";
@@ -39,7 +39,6 @@ const companySchema = credentials.extend({
  * seller type, so the design's "Parts seller / Manufacturer" switch is left out.
  */
 export function SignupForm(props: { side: "buyer"; accountType: AccountType } | { side: "seller" }) {
-  const [notice, setNotice] = useState<string>();
   const seller = props.side === "seller";
   return (
     <SignedOutOnly side={props.side}>
@@ -49,15 +48,19 @@ export function SignupForm(props: { side: "buyer"; accountType: AccountType } | 
             <AccountTypeTabs current={props.accountType} />
           </div>
         ) : null}
-        <SocialButtons onUnavailable={(provider) => setNotice(`${provider} sign-up is coming soon. Use your email for now.`)} />
-        <div className="mt-5">
-          <OrDivider />
-        </div>
-        <div className="mt-5">
+        {seller ? null : (
+          <>
+            <GoogleButton />
+            <div className="mt-5">
+              <OrDivider />
+            </div>
+          </>
+        )}
+        <div className={seller ? undefined : "mt-5"}>
           {props.side === "buyer" && props.accountType === "individual" ? (
-            <IndividualForm notice={notice} />
+            <IndividualForm />
           ) : (
-            <CompanyForm notice={notice} role={props.side} />
+            <CompanyForm role={props.side} />
           )}
         </div>
         <p className="mt-6 text-center text-sm leading-[normal] text-ink-tertiary">
@@ -109,7 +112,7 @@ function useRegister<T extends FieldValues>(setError: UseFormSetError<T>, nameFi
   });
 }
 
-function IndividualForm({ notice }: { notice?: string }) {
+function IndividualForm() {
   const {
     register,
     handleSubmit,
@@ -168,7 +171,6 @@ function IndividualForm({ notice }: { notice?: string }) {
           error={errors.password?.message}
           {...register("password")}
         />
-        <FormNotice message={notice} />
         <FormError message={errors.root?.server?.message} />
       </div>
       <Button type="submit" disabled={mutation.isPending} className={cn("mt-7", primaryButtonClass)}>
@@ -179,7 +181,7 @@ function IndividualForm({ notice }: { notice?: string }) {
   );
 }
 
-function CompanyForm({ notice, role }: { notice?: string; role: "buyer" | "seller" }) {
+function CompanyForm({ role }: { role: "buyer" | "seller" }) {
   const seller = role === "seller";
   const {
     register,
@@ -247,7 +249,6 @@ function CompanyForm({ notice, role }: { notice?: string; role: "buyer" | "selle
           error={errors.password?.message}
           {...register("password")}
         />
-        <FormNotice message={notice} />
         <FormError message={errors.root?.server?.message} />
       </div>
       <Button type="submit" disabled={mutation.isPending} className={cn("mt-7", primaryButtonClass)}>

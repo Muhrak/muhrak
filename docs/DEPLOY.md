@@ -278,3 +278,20 @@ admin out everywhere.
 To move an admin to another email (same account, password and audit
 history; signs them out everywhere), run the script with `change-email`:
 `./node_modules/.bin/tsx src/scripts/admin.ts change-email`.
+
+## Continue with Google (buyers, 3 Dec 2026)
+
+- Google Cloud project "Muhrak" > Google Auth Platform: audience External,
+  published ("In production"); scopes `openid`, `email`, `profile` only.
+- Client "Muhrak Web" (Web application). For every environment add:
+  - Authorised JavaScript origin: the web origin (e.g. `https://muhrak.vercel.app`)
+  - Authorised redirect URI: `<WEB_APP_URL>/api/v1/auth/google/callback`
+    (the web app's own origin, through its `/api` proxy, so the buyer
+    cookie is first-party).
+- API variables (Railway `muhrak`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+  `WEB_APP_URL` must be the web origin users sign in on (it builds the
+  redirect URI). No web (Vercel) variable is needed.
+- Without both variables the button leads back to the login page with
+  "Google sign-in is not available".
+- Seller and admin sides have no Google sign-in (developer decision).
+

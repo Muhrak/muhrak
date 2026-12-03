@@ -96,6 +96,7 @@ function admin(overrides: Partial<UserRow> = {}): UserRow {
     emailVerifiedAt: new Date("2026-11-10T08:00:00Z"),
     totpSecret: totp.sealTotpKey(key),
     totpLastStep: null,
+    googleSub: null,
     suspendedAt: null,
     sessionsValidAfter: null,
     suspendedReason: null,

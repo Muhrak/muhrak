@@ -127,19 +127,20 @@ export function OrDivider() {
 }
 
 /**
- * Google button (Apple removed, developer request 1 Dec 2026). Social
- * sign-in is not built yet, so a click reports that instead.
+ * "Continue with Google", buyers only (3 Dec 2026; the seller side signs in
+ * with a work email). A plain link: the API sends the browser to Google and
+ * back to /buyer/login?google=done. `next` is where to go afterwards.
  */
-export function SocialButtons({ onUnavailable }: { onUnavailable: (provider: string) => void }) {
+export function GoogleButton({ next }: { next?: string | null }) {
+  const href = `/api/v1/auth/google/start${next ? `?next=${encodeURIComponent(next)}` : ""}`;
   return (
-    <button
-      type="button"
-      onClick={() => onUnavailable("Google")}
+    <a
+      href={href}
       className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-black/22 text-sm leading-[normal] font-medium text-ink transition-colors outline-none hover:bg-black/4 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <Image src="/auth/google.svg" alt="" width={16} height={16} />
       Continue with Google
-    </button>
+    </a>
   );
 }
 
