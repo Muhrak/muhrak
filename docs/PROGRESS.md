@@ -1433,6 +1433,15 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   no sign-up or reset here and lost access goes to the platform owner.
   No change to the API or the login rules.
 
+### Admin "Muhrak AI" page redesigned (Sun 6 Dec, developer request)
+- In the console's own style, like Orders: the standard page header (no
+  Muhrak AI logo, AI font, glow or turning AI mark), a status panel (icon
+  mark, "AI is on/off", the switch button; the server-off warning), four
+  number tiles (spent this month with a thin bar against the cap, photos
+  in the last 24 hours, photos this month, limit per user), then Setup and
+  Changes side by side (each change with an on/off icon mark, who, reason
+  and time). The switch rules are unchanged (password + reason, audited).
+
 ## Decisions and rules (the developer set these; do not change without asking)
 
 Design:

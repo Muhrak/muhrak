@@ -4,20 +4,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminAiStatusSchema, type AdminAiStatus, type AdminAiSwitchInput } from "@/schemas";
 import { CircleAlert, Power, PowerOff } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import Image from "next/image";
 import { PageLoader } from "@/components/ui/logo-loader";
+import { StatusIcon } from "@/components/ui/status-icon";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { adminRequest } from "../api";
 import { ConfirmDialog } from "../confirm-dialog";
 import { formatDateTime } from "../orders/parts";
-import { focusRing, Panel } from "../sellers/parts";
-import { StatusIcon } from "@/components/ui/status-icon";
+import { AdminPageHeader } from "../page-header";
+import { focusRing, Panel, raised } from "../sellers/parts";
 
 /**
  * Admin "Muhrak AI" (2 Dec 2026, Day 15): switch photo recognition on or off
  * (password and reason, audited) and see what it costs this month. Off takes
  * effect at once; buyers and sellers then fill in the details themselves.
+ *
+ * Redesigned 6 Dec 2026 (developer request) in the console's own style, like
+ * Orders: the standard page header, a status panel with the switch, number
+ * tiles, then setup and the change log. No AI font, glow or turning mark.
  */
 
 const KEY = ["admin", "ai"] as const;
@@ -39,31 +43,11 @@ function usd(micro: number): string {
   return `US$${(micro / 1_000_000).toFixed(2)}`;
 }
 
-/**
- * Dressed like the buyer's Muhrak AI page (developer request, 2 Dec 2026):
- * the Muhrak logo, a divider and "Muhrak AI" in the Muhrak blue (Manrope),
- * the AI font, its soft blue glow and the Muhrak mark that turns while AI runs.
- */
 export function AiPage() {
   const status = useAiStatus();
   return (
-    <div className="relative isolate flex flex-col gap-5 font-ai">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-10 right-0 -z-10 h-[360px] w-[min(720px,100%)] bg-[radial-gradient(50%_55%_at_80%_30%,rgba(132,201,232,0.30),transparent_70%),radial-gradient(40%_50%_at_45%_10%,rgba(87,127,186,0.16),transparent_70%)]"
-      />
-      <header className="flex flex-col gap-4">
-        <h1 className="sr-only">Muhrak AI</h1>
-        <div className="flex items-center gap-3">
-          <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={128} height={24.44} />
-          <span aria-hidden className="h-5 w-px bg-black/12" />
-          <span className="font-[family-name:var(--font-manrope)] text-[15px] font-semibold whitespace-nowrap text-sky-blue">Muhrak AI</span>
-        </div>
-        <div className="flex flex-col gap-2">
-          <p className="font-ai-serif text-[24px] leading-[1.25] tracking-[-0.01em] text-[#8b8d96] sm:text-[30px]">Photo recognition for buyers and sellers.</p>
-          <p className="text-[15px] text-ink-tertiary">Switch it off at any time; everyone then fills in the details themselves.</p>
-        </div>
-      </header>
+    <>
+      <AdminPageHeader title="Muhrak AI" description="Photo recognition for buyers and sellers. When it is off, everyone fills in the details themselves." />
       {status.isPending ? (
         <PageLoader />
       ) : status.isError ? (
@@ -73,7 +57,7 @@ export function AiPage() {
       ) : (
         <AiView status={status.data} />
       )}
-    </div>
+    </>
   );
 }
 
@@ -83,19 +67,18 @@ function AiView({ status }: { status: AdminAiStatus }) {
   const toast = useToast();
   const turnOn = !status.switchedOn;
   const share = status.monthlyBudgetMicroUsd > 0 ? Math.min(1, status.spentThisMonthMicroUsd / status.monthlyBudgetMicroUsd) : 0;
+  const nearCap = share >= 0.7;
 
   return (
     <>
-      <Panel label="Switch" className="gap-4">
+      <Panel label="AI status" className="gap-4">
         <div className="flex flex-wrap items-center gap-4">
-          <span aria-hidden className={cn("flex size-14 shrink-0 items-center justify-center rounded-[18px]", status.running ? "bg-sky-blue/10" : "bg-black/[0.04]")}>
-            <span className={cn("ai-mark block h-[22px] w-[26px]", status.running ? "ai-mark-working" : "opacity-40 grayscale")} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-xl font-medium text-text-strong">{status.running ? "AI is running" : "AI is off"}</h2>
-              <StatusIcon status={status.running ? { label: "On for users", tone: "info", icon: Power } : { label: "Off for users", tone: "warning", icon: PowerOff }} withLabel />
-            </div>
+          <StatusIcon
+            status={status.running ? { label: "On for users", tone: "success", icon: Power } : { label: "Off for users", tone: "warning", icon: PowerOff }}
+            tip="right"
+          />
+          <div className="flex min-w-0 flex-1 flex-col gap-1 leading-[normal]">
+            <h2 className="text-xl font-medium text-text-strong">{status.running ? "AI is on" : "AI is off"}</h2>
             <p className="text-sm text-text-muted">
               {status.running ? "Buyers and sellers can fill in a part from a photo." : (status.offReason ?? "Buyers and sellers fill in the details themselves.")}
             </p>
@@ -107,8 +90,8 @@ function AiView({ status }: { status: AdminAiStatus }) {
               setAsking(true);
             }}
             className={cn(
-              "h-10 rounded-full px-5 text-sm font-medium",
-              turnOn ? "bg-sky-blue text-white hover:opacity-90" : "border-[1.5px] border-destructive text-destructive hover:bg-destructive/8",
+              "h-11 rounded-full px-6 text-sm font-semibold",
+              turnOn ? "bg-sidebar-bg text-white hover:opacity-90" : "border-[1.5px] border-destructive text-destructive hover:bg-destructive/8",
               focusRing,
             )}
           >
@@ -123,58 +106,64 @@ function AiView({ status }: { status: AdminAiStatus }) {
         ) : null}
       </Panel>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel label="This month" className="gap-4">
-          <h2 className="text-lg font-medium text-text-strong">This month</h2>
-          <div className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="text-text-muted">Spent of the monthly cap</span>
-              <span className="text-text-strong tabular-nums">
-                {usd(status.spentThisMonthMicroUsd)} of {usd(status.monthlyBudgetMicroUsd)}
-              </span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label="Budget used">
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <Tile label="Spent this month" value={usd(status.spentThisMonthMicroUsd)} alert={nearCap}>
+          <div className="mt-1 flex flex-col gap-1.5">
+            <div
+              className="h-1.5 overflow-hidden rounded-full bg-surface"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(share * 100)}
+              aria-label="Monthly cap used"
+            >
               <div
-                className={cn("h-full rounded-full", share >= 0.9 ? "bg-destructive" : share >= 0.7 ? "bg-admin-orange" : "bg-linear-to-r from-sky-light to-sky-blue")}
-                style={{ width: `${share * 100}%` }}
+                className={cn("h-full rounded-full", share >= 0.9 ? "bg-destructive" : nearCap ? "bg-admin-orange" : "bg-sidebar-bg")}
+                style={{ width: `${share > 0 ? Math.max(share * 100, 2) : 0}%` }}
               />
             </div>
-            <p className="text-xs text-text-subtle">When the cap is reached AI stops by itself until next month.</p>
+            <p className="text-[13px] text-text-subtle">of the {usd(status.monthlyBudgetMicroUsd)} cap. AI stops by itself at the cap.</p>
           </div>
-          <div className="flex flex-col">
-            <Fact label="Photos read in the last 24 hours">{status.identificationsToday.toLocaleString("en-US")}</Fact>
-            <Fact label="Photos read this month">{status.identificationsThisMonth.toLocaleString("en-US")}</Fact>
-            <Fact label="Limit per user per day">{status.dailyLimitPerUser.toLocaleString("en-US")}</Fact>
-          </div>
-        </Panel>
+        </Tile>
+        <Tile label="Photos, last 24 hours" value={status.identificationsToday.toLocaleString("en-US")} note="Read by the AI" />
+        <Tile label="Photos this month" value={status.identificationsThisMonth.toLocaleString("en-US")} note="Since the 1st" />
+        <Tile label="Limit per user" value={status.dailyLimitPerUser.toLocaleString("en-US")} note="Photos per day" />
+      </div>
 
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Panel label="Setup" className="gap-1">
-          <h2 className="mb-2 text-lg font-medium text-text-strong">Setup</h2>
+          <h2 className="mb-2 text-lg leading-[normal] font-medium text-text-strong">Setup</h2>
           <Fact label="Model">{status.model}</Fact>
           <Fact label="Who can use it">{status.tier === "paid" ? "Everyone" : "Test accounts only (free tier)"}</Fact>
           <Fact label="Server allows AI">{status.serverReady ? "Yes" : "No"}</Fact>
           <Fact label="Admin switch">{status.switchedOn ? "On" : "Off"}</Fact>
         </Panel>
-      </div>
 
-      <Panel label="Changes" className="gap-3">
-        <h2 className="text-lg font-medium text-text-strong">Changes</h2>
-        {status.history.length === 0 ? (
-          <p className="text-sm text-text-muted">No changes yet.</p>
-        ) : (
-          <ul className="flex flex-col">
-            {status.history.map((entry) => (
-              <li key={entry.at} className="flex flex-col gap-1 border-t border-line py-3 first:border-t-0">
-                <p className="text-sm text-text-strong">
-                  <span className="font-medium">{entry.switchedOn ? "Switched on" : "Switched off"}</span> by {entry.by}
-                  <span className="text-text-subtle"> · {formatDateTime(entry.at)}</span>
-                </p>
-                {entry.reason ? <p className="text-sm break-words text-text-body">{entry.reason}</p> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
+        <Panel label="Changes" className="gap-1">
+          <h2 className="mb-2 text-lg leading-[normal] font-medium text-text-strong">Changes</h2>
+          {status.history.length === 0 ? (
+            <p className="py-2.5 text-sm text-text-muted">No changes yet.</p>
+          ) : (
+            <ul className="flex flex-col">
+              {status.history.map((entry) => (
+                <li key={entry.at} className="flex items-start gap-3 border-t border-line py-3 first:border-t-0">
+                  <StatusIcon
+                    status={entry.switchedOn ? { label: "Switched on", tone: "success", icon: Power } : { label: "Switched off", tone: "warning", icon: PowerOff }}
+                    tip="right"
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5 leading-snug">
+                    <p className="text-sm text-text-strong">
+                      <span className="font-medium">{entry.switchedOn ? "Switched on" : "Switched off"}</span> by {entry.by}
+                    </p>
+                    {entry.reason ? <p className="text-sm break-words text-text-body">{entry.reason}</p> : null}
+                  </div>
+                  <span className="shrink-0 pt-px text-[13px] text-text-subtle tabular-nums">{formatDateTime(entry.at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
 
       {asking ? (
         <ConfirmDialog
@@ -207,6 +196,20 @@ function AiView({ status }: { status: AdminAiStatus }) {
         />
       ) : null}
     </>
+  );
+}
+
+/** A number tile, the same as the Orders KPIs. */
+function Tile({ label, value, note, alert = false, children }: { label: string; value: string; note?: string; alert?: boolean; children?: ReactNode }) {
+  return (
+    <div className={cn(raised, "flex flex-col gap-1.5 rounded-[24px] bg-panel px-[26px] py-[22px] leading-[normal]")}>
+      <p className="flex items-center gap-1.5 text-[15px] text-text-body">
+        {label}
+        {alert ? <CircleAlert aria-hidden className="size-4 text-admin-orange" /> : null}
+      </p>
+      <p className={cn("text-[40px] font-light tracking-[-0.02em] tabular-nums", alert ? "text-admin-orange" : "text-text-strong")}>{value}</p>
+      {children ?? <p className="min-h-4 text-[13px] text-text-subtle">{note}</p>}
+    </div>
   );
 }
 
