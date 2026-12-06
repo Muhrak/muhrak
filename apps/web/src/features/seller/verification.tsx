@@ -15,13 +15,13 @@ import { acceptFor, checkFile, describeRules, uploadFile } from "@/features/uplo
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { getDocumentLink, useSellerAccount, useSubmitDocument, useSubmitForReview } from "./api";
-import { DOCUMENT_STATUS, focusRing, inputClass, StatusChip, type Tone, VERIFICATION_STATUS } from "./parts";
+import { DOCUMENT_STATUS, focusRing, initials, inputClass, StatusChip, type Tone, VERIFICATION_STATUS } from "./parts";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { COVER_SECTION_ID } from "./cover-photo";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { FileCheck, FileUp, FileWarning, Hourglass } from "lucide-react";
-import { LogoTile, VerifiedMark } from "@/features/storefront/soft";
+import { VerifiedMark } from "@/features/storefront/soft";
 
 /**
  * Figma "Seller – Verification" (396:6512), dark frame converted to the
@@ -268,12 +268,15 @@ function StatusCard({ account }: { account: SellerAccount }) {
     >
       {/* Verified (developer request, 6 Dec 2026): the company's own logo and the blue verified mark, as buyers see them; no status icons. */}
       {verified && profile ? (
-        <LogoTile
-          name={profile.companyName}
-          logoUrl={profile.logo?.url ?? null}
-          className="size-[60px] rounded-[16px] bg-white ring-1 ring-black/8 [&_img]:p-1.5"
-          initialsClass="text-[22px]"
-        />
+        // Same as the Company profile logo: fills a rounded square, no frame (developer request, 6 Dec 2026).
+        <span className="flex size-[60px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-seller-orange">
+          {profile.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URL
+            <img src={profile.logo.url} alt={`${profile.companyName} logo`} className="size-full object-cover" referrerPolicy="no-referrer" />
+          ) : (
+            <span className="text-[20px] leading-[normal] font-semibold text-white">{initials(profile.companyName)}</span>
+          )}
+        </span>
       ) : (
         <span className={cn("flex size-[60px] shrink-0 items-center justify-center rounded-full", iconBg[view.tone])}>
           <Icon name={view.icon} className="size-7" />
