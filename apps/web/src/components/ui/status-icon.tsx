@@ -50,7 +50,7 @@ export function StatusIcon({
   const Icon = status.icon;
   if (withLabel) {
     return (
-      <Badge tone={status.tone} icon={<Icon className={ICON_COLOUR[status.tone]} strokeWidth={2} />} className={className}>
+      <Badge tone={status.tone} icon={<Icon strokeWidth={2} />} className={className}>
         {status.label}
       </Badge>
     );

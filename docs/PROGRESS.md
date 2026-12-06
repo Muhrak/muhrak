@@ -1476,6 +1476,13 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - Same day, follow-up (developer request): the status icon in lists is only
   the icon (22 px) in its tone's colour, with no round, tint or edge. On
   photos (Garage cards) the frosted glass ring stays so the icon can be seen.
+- Same day, follow-up (developer request): status badges and inline alerts
+  share one stamped look (`STAMP` / `STAMP_INK` in `components/ui/badge.tsx`):
+  border in the tone's colour, a thin second line inside it, a faint wash of
+  the same colour, and the icon and words in that colour. Badges have spaced
+  capitals and are 176 x 24 px, all the same size; alerts keep sentence case,
+  with details under the message in body grey. Production build checked:
+  all stamp classes are generated.
 
 ## Decisions and rules (the developer set these; do not change without asking)
 
