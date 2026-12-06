@@ -106,13 +106,18 @@ describe("getDirectory", () => {
     );
   });
 
-  it("filters parts sellers or manufacturers only (6 Dec 2026), within the category", async () => {
-    await getDirectory({ sort: "name", page: 1, kind: "manufacturer" }, now);
+  it("filters parts sellers or manufacturers only (6 Dec 2026), counts and category tabs included", async () => {
+    const manufacturersPage = await getDirectory({ sort: "name", page: 1, kind: "manufacturer" }, now);
     expect(seller.listVerifiedSellersPage).toHaveBeenLastCalledWith(expect.objectContaining({ ids: [B] }));
-    await getDirectory({ sort: "name", page: 1, kind: "seller" }, now);
+    expect(catalog.countSellersPerCategory).toHaveBeenLastCalledWith([B]);
+    expect(manufacturersPage.allCount).toBe(1);
+    await getDirectory({ sort: "name", page: 1, kind: "seller", q: "bush" }, now);
     expect(seller.listVerifiedSellersPage).toHaveBeenLastCalledWith(expect.objectContaining({ ids: [A] }));
-    // Category A only, manufacturers only: nobody (an empty list, never "everyone").
+    expect(catalog.sellersMatchingProductText).toHaveBeenLastCalledWith("bush", [A]);
+    // A category among manufacturers only: the category lookup gets manufacturers only.
+    vi.mocked(catalog.sellersPublishingInCategory).mockResolvedValueOnce([]);
     await getDirectory({ sort: "name", page: 1, kind: "manufacturer", category: CATEGORY }, now);
+    expect(catalog.sellersPublishingInCategory).toHaveBeenLastCalledWith(CATEGORY, [B]);
     expect(seller.listVerifiedSellersPage).toHaveBeenLastCalledWith(expect.objectContaining({ ids: [] }));
   });
 

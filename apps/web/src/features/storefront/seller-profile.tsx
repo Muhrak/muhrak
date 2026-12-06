@@ -96,10 +96,11 @@ function Profile({ seller }: { seller: PublicSeller }) {
   return (
     <main className="flex flex-1 flex-col bg-white text-ink">
       <SoftHero>
-        <SiteNav side="buyer" current="Sellers" />
+        {/* A manufacturer's store sits under Manufacturers (6 Dec 2026). */}
+        <SiteNav side="buyer" current={seller.isManufacturer ? "Manufacturers" : "Sellers"} />
         <div className="mx-auto w-full max-w-[1100px] px-4 pt-6 pb-14 font-ai sm:px-8 lg:pt-12 lg:pb-20">
-          <Link href="/sellers" className={cn("inline-flex items-center gap-1.5 rounded-sm text-sm text-ink-tertiary hover:text-ink", softFocus)}>
-            <span aria-hidden>←</span> All sellers
+          <Link href={seller.isManufacturer ? "/manufacturers" : "/sellers"} className={cn("inline-flex items-center gap-1.5 rounded-sm text-sm text-ink-tertiary hover:text-ink", softFocus)}>
+            <span aria-hidden>←</span> {seller.isManufacturer ? "All manufacturers" : "All sellers"}
           </Link>
           {/* Identity card. */}
           <section aria-label={seller.companyName} className={cn("mt-5 flex flex-col gap-7 p-6 sm:p-9", softCard)}>

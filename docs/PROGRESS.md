@@ -1546,7 +1546,15 @@ meeting.
   request + chat, `BuyerRfq.seller.isManufacturer`, the email to the
   manufacturer says "New inquiry" and links to Messages.
 - Storefront: `isManufacturer` on directory cards, store page, product page
-  and part search; `GET /v1/sellers?kind=seller|manufacturer` filter.
+  and part search; `GET /v1/sellers?kind=seller|manufacturer` (counts,
+  category tabs and search over that kind only).
+- **Manufacturers page** (developer request, same day): `/manufacturers` in
+  the buyer nav and footer, the same page as Sellers
+  (`SellersDirectory kind="manufacturer"`); `/sellers` now lists parts
+  sellers only. Store and product pages stay at `/sellers/[id]`, with the
+  nav on "Manufacturers" and "All manufacturers" as the back link. The UI-only
+  sample cards show on both pages ("Sample Manufacturer N"): remove both
+  before production.
 - Admin: "Manufacturer" on the seller lists and review page.
 - Web: sign-up switch; Seller Centre menu for manufacturers is Dashboard,
   Messages, Products, Company Profile, Verification (RFQ Inbox and Orders

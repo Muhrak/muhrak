@@ -418,6 +418,7 @@ const FOOTER_COLUMNS: { title: string; links: FooterLink[] }[] = [
     title: "Buy",
     links: [
       { label: "Sellers", href: "/sellers" },
+      { label: "Manufacturers", href: "/manufacturers" },
       { label: "Muhrak AI", href: "/ai" },
       { label: "Garage", href: "/garage" },
     ],

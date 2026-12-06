@@ -49,17 +49,17 @@ export function ProductPage({ sellerId, productId }: { sellerId: string; product
     );
   }
   return (
-    <Shell>
+    <Shell current={query.data.seller.isManufacturer ? "Manufacturers" : "Sellers"}>
       <Product data={query.data} />
     </Shell>
   );
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, current = "Sellers" }: { children: ReactNode; current?: string }) {
   return (
     <main className="flex flex-1 flex-col bg-white text-ink">
       <SoftHero>
-        <SiteNav side="buyer" current="Sellers" />
+        <SiteNav side="buyer" current={current} />
       </SoftHero>
       {children}
       <Footer side="buyer" soft />

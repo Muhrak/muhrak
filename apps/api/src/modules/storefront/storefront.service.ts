@@ -51,20 +51,18 @@ export function cardSummary(about: string): string {
 }
 
 export async function getDirectory(query: SellerDirectoryQuery, now = new Date()): Promise<SellerDirectoryResponse> {
-  const verifiedIds = await listVerifiedSellerIds();
+  const [allVerifiedIds, manufacturerIds] = await Promise.all([listVerifiedSellerIds(), listManufacturerIds()]);
+  // Parts sellers or manufacturers only (6 Dec 2026: the Sellers and Manufacturers pages):
+  // every count, tab and match below is over that kind alone.
+  const manufacturers = new Set(manufacturerIds);
+  const verifiedIds = query.kind ? allVerifiedIds.filter((id) => manufacturers.has(id) === (query.kind === "manufacturer")) : allVerifiedIds;
   const text = query.q?.trim() || null;
-  const [categories, inCategory, matchingProducts, manufacturerIds] = await Promise.all([
+  const [categories, inCategory, matchingProducts] = await Promise.all([
     countSellersPerCategory(verifiedIds),
     query.category ? sellersPublishingInCategory(query.category, verifiedIds) : Promise.resolve(null),
     text ? sellersMatchingProductText(text, verifiedIds) : Promise.resolve([]),
-    listManufacturerIds(),
   ]);
-
-  // Parts sellers or manufacturers only (6 Dec 2026): narrow the candidates before paging.
-  const manufacturers = new Set(manufacturerIds);
-  const candidates = query.kind
-    ? (inCategory ?? verifiedIds).filter((id) => manufacturers.has(id) === (query.kind === "manufacturer"))
-    : inCategory;
+  const candidates = inCategory ?? (query.kind ? verifiedIds : null);
 
   const page = await listVerifiedSellersPage({
     ids: candidates,

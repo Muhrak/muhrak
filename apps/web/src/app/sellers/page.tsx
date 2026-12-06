@@ -4,13 +4,13 @@ import { SellersDirectory } from "@/features/storefront/sellers-directory";
 
 export const metadata: Metadata = {
   title: "Sellers · Muhrak",
-  description: "Verified spare parts sellers in Oman: manufacturers, distributors and parts suppliers.",
+  description: "Verified spare parts sellers in Oman.",
 };
 
 export default function SellersPage() {
   return (
     <Suspense fallback={null}>
-      <SellersDirectory />
+      <SellersDirectory kind="seller" />
     </Suspense>
   );
 }
