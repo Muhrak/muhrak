@@ -1432,6 +1432,12 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   try as before); Caps Lock warning on the password; a note that there is
   no sign-up or reset here and lost access goes to the platform owner.
   No change to the API or the login rules.
+- Same day, follow-up (developer request): the whole page in the admin
+  black. The panel shows only the logo and "Admin Console", centred (no
+  highlights list); the form has no description, no placeholder, no code
+  hint and no staff-only note. Dark fields (email, password with show/hide,
+  six dark code boxes), white "Log In" button. The `highlights` prop was
+  removed from AuthShell; Caps Lock warning kept.
 
 ### Admin "Muhrak AI" page redesigned (Sun 6 Dec, developer request)
 - In the console's own style, like Orders: the standard page header (no

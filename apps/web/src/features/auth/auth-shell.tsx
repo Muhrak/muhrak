@@ -5,18 +5,19 @@ import { MobileGlow } from "@/components/landing/mobile-glow";
 import { cn } from "@/lib/utils";
 
 interface AuthShellProps {
-  /** Large heading on the left panel. */
-  panelTitle: string;
-  panelDescription: string;
+  /** Large heading on the left panel (the admin panel shows only the logo). */
+  panelTitle?: string;
+  panelDescription?: string;
   /** Optional onboarding steps under the panel text. The first step is the current one. */
   steps?: readonly string[];
   /** Form heading (the page's h1). */
   title: string;
-  description: string;
-  /** Panel colours: buyer = blue landing palette; seller = seller orange palette (Figma "Seller – Sign up"). Same hero texture. Admin = dark panel with the Admin Console gradient. */
+  description?: string;
+  /**
+   * Panel colours: buyer = blue landing palette; seller = seller orange palette (Figma "Seller – Sign up"). Same hero texture.
+   * Admin (6 Dec 2026): the whole page dark (the admin sidebar's black), the panel with the Admin Console gradient and only the logo.
+   */
   side?: "buyer" | "seller" | "admin";
-  /** Optional short points under the panel text, each with an icon (the admin login lists how access is protected). */
-  highlights?: readonly { icon: ReactNode; title: string; text: string }[];
   children: ReactNode;
 }
 
@@ -25,10 +26,10 @@ interface AuthShellProps {
  * a white panel with the aurora on the left, the form centred on the right.
  * Below `lg` the panel is hidden and the form takes the full width.
  */
-export function AuthShell({ panelTitle, panelDescription, steps, highlights, title, description, side = "buyer", children }: AuthShellProps) {
+export function AuthShell({ panelTitle, panelDescription, steps, title, description, side = "buyer", children }: AuthShellProps) {
   const admin = side === "admin";
   return (
-    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[640fr_784fr] lg:py-4 lg:pl-4">
+    <div className={cn("grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[640fr_784fr] lg:py-4 lg:pl-4", admin && "bg-sidebar-bg text-white")}>
       <aside
         className={cn(
           "relative hidden overflow-hidden rounded-[24px] border bg-canvas lg:sticky lg:top-4 lg:grid lg:h-[calc(100dvh-2rem)] lg:grid-rows-[minmax(96px,429px)_auto_1fr]",
@@ -37,34 +38,10 @@ export function AuthShell({ panelTitle, panelDescription, steps, highlights, tit
       >
         {admin ? <AdminTexture /> : <HeroTexture side={side} />}
 
-        <div className="relative row-start-2 flex flex-col items-center px-6 text-center">
-          {admin ? <AdminMark tone="light" /> : <MuhrakLogo />}
-          <p className={cn("mt-7 text-[40px] leading-[normal] tracking-[-0.02em]", admin ? "text-white" : "text-ink")}>{panelTitle}</p>
-          <p className={cn("mt-3.5 w-[330px] text-base leading-normal", admin ? "text-white/65" : "text-ink-secondary")}>{panelDescription}</p>
-          {highlights ? (
-            <ul className="mt-9 flex w-[340px] flex-col gap-2.5 text-left">
-              {highlights.map((item) => (
-                <li
-                  key={item.title}
-                  className={cn(
-                    "flex items-start gap-3 rounded-[14px] px-4 py-3.5 leading-[normal]",
-                    admin ? "bg-white/[0.06] ring-1 ring-white/8 ring-inset backdrop-blur-sm" : "bg-black/4",
-                  )}
-                >
-                  <span
-                    aria-hidden
-                    className={cn("flex size-8 shrink-0 items-center justify-center rounded-full [&_svg]:size-4", admin ? "bg-white/10 text-white" : "bg-black/8 text-ink")}
-                  >
-                    {item.icon}
-                  </span>
-                  <span className="flex flex-col gap-1">
-                    <span className={cn("text-sm font-medium", admin ? "text-white" : "text-ink")}>{item.title}</span>
-                    <span className={cn("text-[13px] leading-snug", admin ? "text-white/60" : "text-ink-secondary")}>{item.text}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+        <div className={cn("relative flex flex-col items-center px-6 text-center", admin ? "row-span-3 justify-center" : "row-start-2")}>
+          {admin ? <AdminMark tone="light" size="large" /> : <MuhrakLogo />}
+          {panelTitle ? <p className="mt-7 text-[40px] leading-[normal] tracking-[-0.02em] text-ink">{panelTitle}</p> : null}
+          {panelDescription ? <p className="mt-3.5 w-[330px] text-base leading-normal text-ink-secondary">{panelDescription}</p> : null}
           {steps ? (
             <ol className="mt-9 flex w-[320px] flex-col gap-2.5 text-left">
               {steps.map((step, index) => {
@@ -99,9 +76,9 @@ export function AuthShell({ panelTitle, panelDescription, steps, highlights, tit
         {/* Phones (panel hidden): the same top band as the mobile landing hero, in this side palette. */}
         {admin ? <AdminMobileGlow /> : <MobileGlow edge="top" className="h-[300px]" palette={side} />}
         <div className="relative flex w-full max-w-[420px] flex-col items-center">
-          <div className="mb-8 lg:hidden">{admin ? <AdminMark tone="dark" /> : <MuhrakLogo />}</div>
-          <h1 className="text-center text-[32px] leading-[normal] tracking-[-0.02em] text-ink">{title}</h1>
-          <p className="mt-2.5 text-center text-sm leading-[normal] text-ink-tertiary">{description}</p>
+          <div className="mb-8 lg:hidden">{admin ? <AdminMark tone="light" /> : <MuhrakLogo />}</div>
+          <h1 className={cn("text-center text-[32px] leading-[normal] tracking-[-0.02em]", admin ? "text-white" : "text-ink")}>{title}</h1>
+          {description ? <p className="mt-2.5 text-center text-sm leading-[normal] text-ink-tertiary">{description}</p> : null}
           <div className="mt-7 w-full">{children}</div>
         </div>
       </main>
@@ -186,11 +163,18 @@ function AdminMobileGlow() {
  * Muhrak logo with the "Admin Console" label in the admin gradient. Not a link:
  * the staff login never sends anyone to the public site.
  */
-function AdminMark({ tone }: { tone: "light" | "dark" }) {
+function AdminMark({ tone, size = "normal" }: { tone: "light" | "dark"; size?: "normal" | "large" }) {
+  const large = size === "large";
   return (
-    <div className="flex flex-col items-center gap-2">
-      <Image src={tone === "light" ? "/portal/muhrak-logo-white.svg" : "/auth/muhrak-logo.svg"} alt="Muhrak" width={156} height={30} priority />
-      <p className="bg-admin-gradient bg-clip-text text-sm leading-[normal] font-extrabold text-transparent italic">Admin Console</p>
+    <div className={cn("flex flex-col items-center", large ? "gap-3" : "gap-2")}>
+      <Image
+        src={tone === "light" ? "/portal/muhrak-logo-white.svg" : "/auth/muhrak-logo.svg"}
+        alt="Muhrak"
+        width={large ? 234 : 156}
+        height={large ? 45 : 30}
+        priority
+      />
+      <p className={cn("bg-admin-gradient bg-clip-text leading-[normal] font-extrabold text-transparent italic", large ? "text-xl" : "text-sm")}>Admin Console</p>
     </div>
   );
 }

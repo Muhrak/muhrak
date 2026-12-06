@@ -2,16 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { LockKeyhole } from "lucide-react";
-import { useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { useState, type ChangeEvent, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { login } from "@/features/auth/api";
-import { primaryButtonClass } from "@/features/auth/auth-shell";
-import { Field, FormError, PasswordField } from "@/features/auth/field";
 import { SignedOutOnly } from "@/features/auth/guards";
 import { saveSession } from "@/features/auth/session";
 
@@ -28,18 +25,25 @@ const formSchema = z.object({
     .pipe(z.string().regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app")),
 });
 
+/** Dark fields on the admin black (6 Dec 2026). */
+const darkInput =
+  "h-12 w-full rounded-[12px] border border-white/12 bg-white/[0.05] px-4 text-[15px] text-white outline-none placeholder:text-white/35 transition-colors hover:border-white/20 focus-visible:border-white/40 focus-visible:ring-3 focus-visible:ring-white/15 aria-invalid:border-red-400 [&:-webkit-autofill]:[-webkit-text-fill-color:#fff] [&:-webkit-autofill]:shadow-[inset_0_0_0_100px_#1b1b22]";
+const errorText = "text-[13px] leading-[normal] text-red-400";
+
 /**
- * Admin login (/admin/login), in the same layout as the buyer and seller
- * logins (developer request, 6 Dec 2026). The API accepts only admin
- * accounts on this side (403 for a buyer or seller), and the failed-login
- * limits apply as everywhere else. The admin session is separate from the
- * buyer and seller sessions in the same browser (own cookie, own note, own
- * token). There is no sign-up and no "forgot password": admins are created
- * and reset from the command line.
+ * Admin login (/admin/login). The API accepts only admin accounts on this
+ * side (403 for a buyer or seller), and the failed-login limits apply as
+ * everywhere else. The admin session is separate from the buyer and seller
+ * sessions in the same browser (own cookie, own note, own token).
+ * There is no sign-up and no "forgot password": admins are created and
+ * reset from the command line.
  *
  * Two-factor login (22 Nov 2026): the password AND the 6-digit code from
  * the admin's authenticator app (set up with `pnpm admin 2fa`). Each code
  * works once; wrong codes count as failed logins.
+ *
+ * 6 Dec 2026 (developer requests): the buyer/seller login layout, all in
+ * the admin black, no helper texts; the code as six boxes; a Caps Lock warning.
  */
 export function LoginForm() {
   return (
@@ -64,6 +68,7 @@ function LoginFormBody() {
   } = useForm({ resolver: zodResolver(formSchema), defaultValues: { email: "", password: "", totpCode: "" } });
   const code = useWatch({ control, name: "totpCode" }) ?? "";
   const [capsLock, setCapsLock] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const mutation = useMutation({
     mutationFn: (values: z.infer<typeof formSchema>) => login({ ...values, role: "admin" }),
     // SignedOutOnly then sends the admin on (to `next` if it is an /admin/ page).
@@ -83,44 +88,79 @@ function LoginFormBody() {
   }
 
   return (
-    <div className="flex flex-col">
-      <form method="post" noValidate onSubmit={handleSubmit((values) => mutation.mutate(values))} className="flex flex-col">
-        <div className="flex flex-col gap-[18px]">
-          <Field id="email" label="Work email" type="email" autoComplete="username" placeholder="eg. name@muhrak.com" error={errors.email?.message} {...register("email")} />
-          <PasswordField
-            id="password"
-            label="Password"
-            autoComplete="current-password"
-            placeholder="Enter your password"
-            error={errors.password?.message}
-            hint={capsLock ? "Caps Lock is on." : undefined}
-            onKeyDown={watchCapsLock}
-            onKeyUp={watchCapsLock}
-            {...register("password", { onBlur: () => setCapsLock(false) })}
-          />
-          <CodeBoxes code={code} error={errors.totpCode?.message} field={register("totpCode")} />
-          <FormError message={serverError} />
-        </div>
+    <form method="post" noValidate onSubmit={handleSubmit((values) => mutation.mutate(values))} className="flex flex-col">
+      <div className="flex flex-col gap-[18px]">
+        <DarkField id="email" label="Email" error={errors.email?.message}>
+          <input id="email" type="email" autoComplete="username" aria-invalid={errors.email ? true : undefined} className={darkInput} {...register("email")} />
+        </DarkField>
 
-        <Button type="submit" disabled={mutation.isPending || mutation.isSuccess} className={`mt-7 ${primaryButtonClass}`}>
-          {mutation.isPending || mutation.isSuccess ? "Checking…" : "Log In"}
-        </Button>
-      </form>
+        <DarkField id="password" label="Password" error={errors.password?.message} note={capsLock ? "Caps Lock is on." : undefined}>
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              aria-invalid={errors.password ? true : undefined}
+              onKeyDown={watchCapsLock}
+              onKeyUp={watchCapsLock}
+              className={cn(darkInput, "pr-12")}
+              {...register("password", { onBlur: () => setCapsLock(false) })}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute top-1/2 right-2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-white/55 outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-white/20"
+            >
+              {showPassword ? <EyeOff aria-hidden className="size-[18px]" /> : <Eye aria-hidden className="size-[18px]" />}
+            </button>
+          </div>
+        </DarkField>
 
-      <div className="mt-6 flex items-start gap-2.5 rounded-[14px] bg-black/[0.035] px-4 py-3 text-[13px] leading-snug text-ink-tertiary">
-        <LockKeyhole aria-hidden className="mt-px size-4 shrink-0 text-ink-secondary" />
-        <p>
-          For Muhrak staff only. There is no sign-up or password reset here: if you lost your password or authenticator, ask the platform owner to reset
-          your access.
-        </p>
+        <CodeBoxes code={code} error={errors.totpCode?.message} field={register("totpCode")} />
+
+        {serverError ? (
+          <p role="alert" className="rounded-[12px] bg-red-500/12 px-4 py-3 text-sm text-red-300">
+            {serverError}
+          </p>
+        ) : null}
       </div>
+
+      <button
+        type="submit"
+        disabled={mutation.isPending || mutation.isSuccess}
+        className="mt-7 flex h-[50px] w-full items-center justify-center rounded-full bg-white text-[15px] font-medium text-sidebar-bg transition-opacity outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-white/30 disabled:pointer-events-none disabled:opacity-60"
+      >
+        {mutation.isPending || mutation.isSuccess ? "Checking…" : "Log In"}
+      </button>
+    </form>
+  );
+}
+
+/** Label, field and an error (or a short note such as Caps Lock), on the dark page. */
+function DarkField({ id, label, error, note, children }: { id: string; label: string; error?: string; note?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-sm leading-[normal] font-medium text-white/85">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className={errorText}>
+          {error}
+        </p>
+      ) : note ? (
+        <p role="status" className="text-[13px] leading-[normal] text-amber-300">
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 /**
- * The authenticator code as six boxes (6 Dec 2026). One real input lies on
- * top, invisible, so typing, pasting "123 456" and the phone's one-time-code
+ * The authenticator code as six boxes. One real input lies on top,
+ * invisible, so typing, pasting "123 456" and the phone's one-time-code
  * autofill all work; the boxes only show the digits and where the next one goes.
  */
 function CodeBoxes({ code, error, field }: { code: string; error?: string; field: UseFormRegisterReturn<"totpCode"> }) {
@@ -133,9 +173,19 @@ function CodeBoxes({ code, error, field }: { code: string; error?: string; field
     void field.onChange(event);
   }
 
+  const inputProps: ComponentProps<"input"> = {
+    id: "totpCode",
+    type: "text",
+    inputMode: "numeric",
+    autoComplete: "one-time-code",
+    maxLength: CODE_LENGTH + 2,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? "totpCode-error" : undefined,
+  };
+
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor="totpCode" className="text-sm leading-[normal] font-medium text-ink">
+      <label htmlFor="totpCode" className="text-sm leading-[normal] font-medium text-white/85">
         Authenticator code
       </label>
       <div className="relative">
@@ -146,24 +196,18 @@ function CodeBoxes({ code, error, field }: { code: string; error?: string; field
               <span
                 key={index}
                 className={cn(
-                  "flex h-[52px] items-center justify-center rounded-[12px] border bg-white text-[20px] font-medium text-ink tabular-nums transition-colors",
-                  error ? "border-destructive" : active ? "border-ink ring-3 ring-ring/30" : digits[index] ? "border-black/30" : "border-black/14",
+                  "flex h-[52px] items-center justify-center rounded-[12px] border bg-white/[0.05] text-[20px] font-medium text-white tabular-nums transition-colors",
+                  error ? "border-red-400" : active ? "border-white/50 ring-3 ring-white/15" : digits[index] ? "border-white/25" : "border-white/12",
                   index === 2 && "mr-1.5",
                 )}
               >
-                {digits[index] ?? (active ? <span className="h-5 w-px animate-pulse bg-ink" /> : "")}
+                {digits[index] ?? (active ? <span className="h-5 w-px animate-pulse bg-white" /> : "")}
               </span>
             );
           })}
         </div>
         <input
-          id="totpCode"
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={CODE_LENGTH + 2}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "totpCode-error" : "totpCode-hint"}
+          {...inputProps}
           {...field}
           onChange={onChange}
           onFocus={() => setFocused(true)}
@@ -175,14 +219,10 @@ function CodeBoxes({ code, error, field }: { code: string; error?: string; field
         />
       </div>
       {error ? (
-        <p id="totpCode-error" className="text-[13px] leading-[normal] text-destructive">
+        <p id="totpCode-error" className={errorText}>
           {error}
         </p>
-      ) : (
-        <p id="totpCode-hint" className="text-[13px] leading-[normal] text-ink-tertiary">
-          From the authenticator app on your phone. A new code every 30 seconds.
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }
