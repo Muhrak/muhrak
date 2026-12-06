@@ -18,7 +18,6 @@ import { getDocumentLink, useSellerAccount, useSubmitDocument, useSubmitForRevie
 import { DOCUMENT_STATUS, focusRing, initials, inputClass, StatusChip, type Tone, VERIFICATION_STATUS } from "./parts";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
-import { COVER_SECTION_ID } from "./cover-photo";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { FileCheck, FileUp, FileWarning, Hourglass } from "lucide-react";
 import { VerifiedMark } from "@/features/storefront/soft";
@@ -298,11 +297,6 @@ function StatusCard({ account }: { account: SellerAccount }) {
         {!profile ? (
           <Link href="/seller/company-profile" className={cn("mt-1 w-fit rounded-sm text-sm font-medium text-text-strong underline", focusRing)}>
             Complete company profile
-          </Link>
-        ) : verification.coverMissing ? (
-          // The cover lives with the logo on Company profile (6 Dec 2026); it is still needed to submit.
-          <Link href={`/seller/company-profile#${COVER_SECTION_ID}`} className={cn("mt-1 w-fit rounded-sm text-sm font-medium text-text-strong underline", focusRing)}>
-            Add your store cover photo
           </Link>
         ) : null}
       </div>

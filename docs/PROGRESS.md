@@ -1394,7 +1394,8 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   logo" / "Add cover photo"; framing happens in that cover area
   (`StoreCoverEditor`, `#store-cover`). The cover saves on its own, not
   with "Save changes". Not on Verification, which is about documents. Verification still needs it:
-  the status card says so and links there while it is missing.
+  the status card text mentions it while it is missing (no link; developer
+  request, 6 Dec 2026).
 - **Icon-only badges (developer rule, 6 Dec 2026):** the Verification
   page's long pills (location "Oman", status, document and update
   states) and the cover's Required/Added are now icon marks
