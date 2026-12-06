@@ -1417,6 +1417,22 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - Buyer landing: the "How Muhrak works" chip above "What's in it for you?"
   now reads "Why buy on Muhrak" (developer request).
 
+### Admin login redesigned (Sun 6 Dec, developer request)
+- `/admin/login` now uses the buyer/seller login layout (`AuthShell`,
+  new `side="admin"`): site font, light canvas, form on the right; the left
+  panel is the admin sidebar's near-black with a soft light in the Admin
+  Console gradient, a faint grid and dome edge, the white logo with the
+  "Admin Console" label (not a link to the public site). Phones: the form
+  with an admin-gradient glow on top.
+- Admin-purpose details: the panel lists how access is protected (password
+  + authenticator code, separate admin session with blocked repeated tries,
+  every action in the audit log; `highlights` prop on AuthShell); the
+  authenticator code is six boxes over one invisible input (typing, pasting
+  "123 456" and one-time-code autofill work; the code is cleared after each
+  try as before); Caps Lock warning on the password; a note that there is
+  no sign-up or reset here and lost access goes to the platform owner.
+  No change to the API or the login rules.
+
 ## Decisions and rules (the developer set these; do not change without asking)
 
 Design:

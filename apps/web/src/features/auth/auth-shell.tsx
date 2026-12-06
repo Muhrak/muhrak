@@ -13,8 +13,10 @@ interface AuthShellProps {
   /** Form heading (the page's h1). */
   title: string;
   description: string;
-  /** Panel colours: buyer = blue landing palette; seller = seller orange palette (Figma "Seller – Sign up"). Same hero texture. */
-  side?: "buyer" | "seller";
+  /** Panel colours: buyer = blue landing palette; seller = seller orange palette (Figma "Seller – Sign up"). Same hero texture. Admin = dark panel with the Admin Console gradient. */
+  side?: "buyer" | "seller" | "admin";
+  /** Optional short points under the panel text, each with an icon (the admin login lists how access is protected). */
+  highlights?: readonly { icon: ReactNode; title: string; text: string }[];
   children: ReactNode;
 }
 
@@ -23,21 +25,46 @@ interface AuthShellProps {
  * a white panel with the aurora on the left, the form centred on the right.
  * Below `lg` the panel is hidden and the form takes the full width.
  */
-export function AuthShell({ panelTitle, panelDescription, steps, title, description, side = "buyer", children }: AuthShellProps) {
+export function AuthShell({ panelTitle, panelDescription, steps, highlights, title, description, side = "buyer", children }: AuthShellProps) {
+  const admin = side === "admin";
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[640fr_784fr] lg:py-4 lg:pl-4">
       <aside
         className={cn(
           "relative hidden overflow-hidden rounded-[24px] border bg-canvas lg:sticky lg:top-4 lg:grid lg:h-[calc(100dvh-2rem)] lg:grid-rows-[minmax(96px,429px)_auto_1fr]",
-          side === "buyer" ? "border-glass-edge" : "border-black/6",
+          side === "buyer" ? "border-glass-edge" : admin ? "border-white/6 bg-sidebar-bg" : "border-black/6",
         )}
       >
-        <HeroTexture side={side} />
+        {admin ? <AdminTexture /> : <HeroTexture side={side} />}
 
         <div className="relative row-start-2 flex flex-col items-center px-6 text-center">
-          <MuhrakLogo />
-          <p className="mt-7 text-[40px] leading-[normal] tracking-[-0.02em] text-ink">{panelTitle}</p>
-          <p className="mt-3.5 w-[330px] text-base leading-normal text-ink-secondary">{panelDescription}</p>
+          {admin ? <AdminMark tone="light" /> : <MuhrakLogo />}
+          <p className={cn("mt-7 text-[40px] leading-[normal] tracking-[-0.02em]", admin ? "text-white" : "text-ink")}>{panelTitle}</p>
+          <p className={cn("mt-3.5 w-[330px] text-base leading-normal", admin ? "text-white/65" : "text-ink-secondary")}>{panelDescription}</p>
+          {highlights ? (
+            <ul className="mt-9 flex w-[340px] flex-col gap-2.5 text-left">
+              {highlights.map((item) => (
+                <li
+                  key={item.title}
+                  className={cn(
+                    "flex items-start gap-3 rounded-[14px] px-4 py-3.5 leading-[normal]",
+                    admin ? "bg-white/[0.06] ring-1 ring-white/8 ring-inset backdrop-blur-sm" : "bg-black/4",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn("flex size-8 shrink-0 items-center justify-center rounded-full [&_svg]:size-4", admin ? "bg-white/10 text-white" : "bg-black/8 text-ink")}
+                  >
+                    {item.icon}
+                  </span>
+                  <span className="flex flex-col gap-1">
+                    <span className={cn("text-sm font-medium", admin ? "text-white" : "text-ink")}>{item.title}</span>
+                    <span className={cn("text-[13px] leading-snug", admin ? "text-white/60" : "text-ink-secondary")}>{item.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {steps ? (
             <ol className="mt-9 flex w-[320px] flex-col gap-2.5 text-left">
               {steps.map((step, index) => {
@@ -70,11 +97,9 @@ export function AuthShell({ panelTitle, panelDescription, steps, title, descript
 
       <main className="relative flex items-center justify-center overflow-hidden px-4 py-12">
         {/* Phones (panel hidden): the same top band as the mobile landing hero, in this side palette. */}
-        <MobileGlow edge="top" className="h-[300px]" palette={side} />
+        {admin ? <AdminMobileGlow /> : <MobileGlow edge="top" className="h-[300px]" palette={side} />}
         <div className="relative flex w-full max-w-[420px] flex-col items-center">
-          <div className="mb-8 lg:hidden">
-            <MuhrakLogo />
-          </div>
+          <div className="mb-8 lg:hidden">{admin ? <AdminMark tone="dark" /> : <MuhrakLogo />}</div>
           <h1 className="text-center text-[32px] leading-[normal] tracking-[-0.02em] text-ink">{title}</h1>
           <p className="mt-2.5 text-center text-sm leading-[normal] text-ink-tertiary">{description}</p>
           <div className="mt-7 w-full">{children}</div>
@@ -103,6 +128,69 @@ function HeroTexture({ side }: { side: "buyer" | "seller" }) {
       <Image
         src={side === "seller" ? "/auth/seller-hero-aurora.svg" : "/landing/hero-aurora.svg"} alt="" width={2480} height={1180} priority className="absolute max-w-none" style={heroLayer(-520, -610, 2480, 1180)} />
       <Image src="/landing/hero-dome.svg" alt="" width={1970} height={1420} priority className="absolute max-w-none" style={heroLayer(-265, -40, 1970, 1420)} />
+    </div>
+  );
+}
+
+/**
+ * Admin panel background (6 Dec 2026): the admin sidebar's near-black with a
+ * soft light in the Admin Console gradient (orange, pink, purple) rising from
+ * the bottom, a faint dome edge and a fine grid, so the staff login is clearly
+ * not the buyer or seller one. Gradients only, no images.
+ */
+function AdminTexture() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div
+        className="absolute inset-0 opacity-[0.07]"
+        style={{
+          backgroundImage: "linear-gradient(rgba(255,255,255,0.9) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.9) 1px, transparent 1px)",
+          backgroundSize: "44px 44px",
+          maskImage: "radial-gradient(70% 55% at 50% 35%, black 0%, transparent 75%)",
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background: [
+            "radial-gradient(55% 38% at 18% 100%, rgba(255,138,61,0.55) 0%, rgba(255,138,61,0) 70%)",
+            "radial-gradient(50% 40% at 55% 104%, rgba(224,69,127,0.50) 0%, rgba(224,69,127,0) 72%)",
+            "radial-gradient(55% 42% at 92% 96%, rgba(123,47,211,0.60) 0%, rgba(123,47,211,0) 72%)",
+            "radial-gradient(60% 30% at 50% 0%, rgba(123,47,211,0.18) 0%, rgba(123,47,211,0) 70%)",
+          ].join(","),
+        }}
+      />
+      <div className="absolute -bottom-[62%] left-1/2 aspect-square w-[150%] -translate-x-1/2 rounded-full border border-white/10 bg-sidebar-bg/40 shadow-[0_-30px_120px_-40px_rgba(224,69,127,0.45)]" />
+    </div>
+  );
+}
+
+/** Phones (panel hidden): a soft band of the admin gradient at the top of the form. */
+function AdminMobileGlow() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 top-0 h-[260px] lg:hidden"
+      style={{
+        background: [
+          "radial-gradient(45% 70% at 15% 0%, rgba(255,138,61,0.22) 0%, rgba(255,138,61,0) 70%)",
+          "radial-gradient(45% 70% at 55% 0%, rgba(224,69,127,0.18) 0%, rgba(224,69,127,0) 70%)",
+          "radial-gradient(45% 70% at 92% 0%, rgba(123,47,211,0.22) 0%, rgba(123,47,211,0) 70%)",
+        ].join(","),
+      }}
+    />
+  );
+}
+
+/**
+ * Muhrak logo with the "Admin Console" label in the admin gradient. Not a link:
+ * the staff login never sends anyone to the public site.
+ */
+function AdminMark({ tone }: { tone: "light" | "dark" }) {
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <Image src={tone === "light" ? "/portal/muhrak-logo-white.svg" : "/auth/muhrak-logo.svg"} alt="Muhrak" width={156} height={30} priority />
+      <p className="bg-admin-gradient bg-clip-text text-sm leading-[normal] font-extrabold text-transparent italic">Admin Console</p>
     </div>
   );
 }
