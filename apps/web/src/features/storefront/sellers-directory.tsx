@@ -137,8 +137,8 @@ export function SellersDirectory() {
 /**
  * A seller (developer request, 6 Dec 2026, from a reference): the store cover
  * photo full width with the logo on a white tab at its bottom left; below,
- * the name with the verified mark, two lines about the seller, then place and
- * product count.
+ * the name with the verified mark, then place and product count (the
+ * description shows only on the seller's own page, developer request 6 Dec).
  */
 function SellerCardView({ seller }: { seller: SellerCard }) {
   return (
@@ -150,7 +150,7 @@ function SellerCardView({ seller }: { seller: SellerCard }) {
         name={seller.companyName}
         logoUrl={seller.logoUrl}
         coverUrl={seller.coverPhotoUrl}
-        summary={seller.summary || seller.mainCategory || ""}
+        summary=""
         place={[seller.city, seller.countryName].filter(Boolean).join(", ")}
         productCount={seller.productCount}
       />
@@ -169,22 +169,22 @@ function CardLabel({ children }: { children: string | null }) {
  * Not links, not in the API, marked "Sample" above each card.
  * Remove before this page goes to production (the main branch).
  */
-const SAMPLE_SELLERS: readonly { name: string; summary: string; place: string; productCount: number }[] = [
-  { name: "Sample Seller 1", summary: "Engine and transmission parts for excavators and loaders.", place: "Muscat, Oman", productCount: 42 },
-  { name: "Sample Seller 2", summary: "Hydraulic pumps, cylinders, hoses and seal kits.", place: "Dubai, United Arab Emirates", productCount: 87 },
-  { name: "Sample Seller 3", summary: "Undercarriage parts: track chains, rollers and sprockets.", place: "Riyadh, Saudi Arabia", productCount: 31 },
-  { name: "Sample Seller 4", summary: "Filters, belts and service kits for trucks and generators.", place: "Doha, Qatar", productCount: 120 },
-  { name: "Sample Seller 5", summary: "Electrical parts: starters, alternators and sensors.", place: "Kuwait City, Kuwait", productCount: 56 },
-  { name: "Sample Seller 6", summary: "Brake and suspension parts for heavy vehicles.", place: "Manama, Bahrain", productCount: 24 },
-  { name: "Sample Seller 7", summary: "Genuine and aftermarket parts for cranes and forklifts.", place: "Sohar, Oman", productCount: 68 },
-  { name: "Sample Seller 8", summary: "Cooling system parts: radiators, fans and water pumps.", place: "Sharjah, United Arab Emirates", productCount: 39 },
-  { name: "Sample Seller 9", summary: "Bucket teeth, cutting edges and ground engaging tools.", place: "Dammam, Saudi Arabia", productCount: 15 },
+const SAMPLE_SELLERS: readonly { name: string; place: string; productCount: number }[] = [
+  { name: "Sample Seller 1", place: "Muscat, Oman", productCount: 42 },
+  { name: "Sample Seller 2", place: "Dubai, United Arab Emirates", productCount: 87 },
+  { name: "Sample Seller 3", place: "Riyadh, Saudi Arabia", productCount: 31 },
+  { name: "Sample Seller 4", place: "Doha, Qatar", productCount: 120 },
+  { name: "Sample Seller 5", place: "Kuwait City, Kuwait", productCount: 56 },
+  { name: "Sample Seller 6", place: "Manama, Bahrain", productCount: 24 },
+  { name: "Sample Seller 7", place: "Sohar, Oman", productCount: 68 },
+  { name: "Sample Seller 8", place: "Sharjah, United Arab Emirates", productCount: 39 },
+  { name: "Sample Seller 9", place: "Dammam, Saudi Arabia", productCount: 15 },
 ];
 
 function SampleCard({ sample }: { sample: (typeof SAMPLE_SELLERS)[number] }) {
   return (
     <div aria-label={`${sample.name} (sample card)`} className={cn("flex h-full flex-col overflow-hidden", softCard)}>
-      <SellerCardFace name={sample.name} logoUrl={null} coverUrl={null} summary={sample.summary} place={sample.place} productCount={sample.productCount} verified={false} />
+      <SellerCardFace name={sample.name} logoUrl={null} coverUrl={null} summary="" place={sample.place} productCount={sample.productCount} verified={false} />
     </div>
   );
 }

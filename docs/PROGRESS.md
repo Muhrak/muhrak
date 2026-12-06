@@ -1497,6 +1497,9 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   a row with a small capitals label above each card ("New on Muhrak" for
   new sellers, empty otherwise so rows line up), the pages centred below.
   The NEW tag on the cover is gone from these cards (the label replaces it).
+- No seller description on these cards (developer request): only the
+  cover, logo, name with tick, and place and product count; the description
+  stays on the seller's own page.
 - **Nine sample cards, UI only** (`SAMPLE_SELLERS` in
   `sellers-directory.tsx`), shown on the first page of "All": "Sample
   Seller 1-9", no logo or cover, no blue tick, not links, labelled "Sample"
