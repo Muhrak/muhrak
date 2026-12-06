@@ -12,7 +12,10 @@ import { apiRequest } from "@/lib/api";
 
 /** Public storefront data (no sign-in; nothing personal). */
 
-export function useSellerDirectory(query: { q?: string; category?: string; sort: SellerDirectoryQuery["sort"]; page: number }, enabled = true) {
+export function useSellerDirectory(
+  query: { q?: string; category?: string; kind?: SellerDirectoryQuery["kind"]; sort: SellerDirectoryQuery["sort"]; page: number },
+  enabled = true,
+) {
   return useQuery({
     enabled,
     queryKey: ["storefront", "directory", query],
@@ -20,6 +23,7 @@ export function useSellerDirectory(query: { q?: string; category?: string; sort:
       const params = new URLSearchParams({ sort: query.sort, page: String(query.page) });
       if (query.q) params.set("q", query.q);
       if (query.category) params.set("category", query.category);
+      if (query.kind) params.set("kind", query.kind);
       return apiRequest(`/v1/sellers?${params}`, sellerDirectoryResponseSchema);
     },
     placeholderData: keepPreviousData,

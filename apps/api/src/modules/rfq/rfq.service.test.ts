@@ -30,7 +30,7 @@ vi.mock("./rfq.repository", () => ({
   markIntroSent: vi.fn(),
 }));
 vi.mock("../garage", () => ({ getPostForReply: vi.fn(), getPostReferences: vi.fn(async () => new Map()) }));
-vi.mock("../auth", () => ({ getUsersByIds: vi.fn() }));
+vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), isManufacturer: vi.fn(async () => false), getSellerKinds: vi.fn(async () => new Map()) }));
 vi.mock("../catalog", () => ({ getLiveProductForRfq: vi.fn(), getProductSnapshots: vi.fn() }));
 vi.mock("../notification", () => ({ sendNewRfqEmail: vi.fn(), sendGarageReplyEmail: vi.fn() }));
 vi.mock("../seller", () => ({ getSellerCompanies: vi.fn(), isSellerVerified: vi.fn() }));
@@ -39,7 +39,7 @@ vi.mock("../ai", () => ({ getIdentificationPhotoUploads: vi.fn() }));
 vi.mock("../upload", () => ({ getDownloadLink: vi.fn() }));
 
 const repo = await import("./rfq.repository");
-const { getUsersByIds } = await import("../auth");
+const { getUsersByIds, isManufacturer } = await import("../auth");
 const { getLiveProductForRfq, getProductSnapshots } = await import("../catalog");
 const { sendGarageReplyEmail, sendNewRfqEmail } = await import("../notification");
 const { getPostForReply, getPostReferences } = await import("../garage");
@@ -114,6 +114,7 @@ const user = (id: string, role: "buyer" | "seller", name: string) => ({
   email: `${name.toLowerCase().replace(/\s/g, ".")}@example.com`,
   fullName: name,
   role,
+  sellerKind: role === "seller" ? ("seller" as const) : null,
   createdAt: now.toISOString(),
 });
 
@@ -296,7 +297,7 @@ describe("ownership", () => {
   it("the buyer sees the seller's public name and place, never contact details", async () => {
     vi.mocked(repo.findRfq).mockResolvedValue(row());
     const rfq = await service.getBuyerRfq(BUYER, RFQ, now);
-    expect(rfq.seller).toEqual({ id: SELLER, companyName: "Najd Equipment", city: "Riyadh", countryName: "Saudi Arabia" });
+    expect(rfq.seller).toEqual({ id: SELLER, companyName: "Najd Equipment", city: "Riyadh", countryName: "Saudi Arabia", isManufacturer: false });
     expect(JSON.stringify(rfq)).not.toContain("@");
   });
 });
@@ -426,6 +427,12 @@ describe("Garage replies (30 Nov 2026)", () => {
     expect(rfq.awaitingIntro).toBe(true);
     expect(sendGarageReplyEmail).not.toHaveBeenCalled();
     expect(enqueueJob).not.toHaveBeenCalled();
+  });
+
+  it("refuses a manufacturer (Garage replies lead to quotations and orders)", async () => {
+    vi.mocked(isManufacturer).mockResolvedValueOnce(true);
+    await expect(service.replyToGaragePost(SELLER, POST, now)).rejects.toMatchObject({ status: 403 });
+    expect(repo.insertRfq).not.toHaveBeenCalled();
   });
 
   it("refuses a seller who is not verified", async () => {

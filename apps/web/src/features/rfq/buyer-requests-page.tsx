@@ -10,7 +10,7 @@ import { focusRing } from "@/features/seller/parts";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useBuyerRfq, useBuyerRfqs, useCancelRfq } from "./api";
-import { BuyerPhotos, buyerStatus, closesIn, DetailTiles, neededByLabel, quantityLabel, sentAgo, statusIcon } from "./parts";
+import { BuyerPhotos, buyerStatus, closesIn, inquiryStatus, DetailTiles, neededByLabel, quantityLabel, sentAgo, statusIcon } from "./parts";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { RfqQuotes } from "@/features/quotation/quote-view";
@@ -141,8 +141,13 @@ function title(rfq: Pick<BuyerRfq, "partName" | "fitment">): string {
   return rfq.fitment ? `${rfq.partName} · ${rfq.fitment}` : rfq.partName;
 }
 
+/** To a manufacturer (6 Dec 2026): an inquiry answered in chat; its request status means nothing to the buyer. */
+function rowStatus(rfq: BuyerRfq) {
+  return rfq.seller.isManufacturer ? inquiryStatus() : buyerStatus(rfq.status);
+}
+
 function RequestRow({ rfq, active, onOpen }: { rfq: BuyerRfq; active: boolean; onOpen: () => void }) {
-  const status = buyerStatus(rfq.status);
+  const status = rowStatus(rfq);
   return (
     <button
       type="button"
@@ -153,7 +158,7 @@ function RequestRow({ rfq, active, onOpen }: { rfq: BuyerRfq; active: boolean; o
       <span className="flex min-w-0 flex-1 flex-col gap-1 leading-[normal]">
         <span className="truncate text-[15px] font-medium text-text-strong">{title(rfq)}</span>
         <span className="truncate text-xs text-text-subtle">
-          RFQ · Sent {sentAgo(rfq.createdAt)} · {rfq.seller.companyName}
+          {rfq.seller.isManufacturer ? "Inquiry" : "RFQ"} · Sent {sentAgo(rfq.createdAt)} · {rfq.seller.companyName}
         </span>
       </span>
       <StatusIcon status={statusIcon(status)} />
@@ -181,7 +186,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
     );
   }
 
-  const status = buyerStatus(rfq.status);
+  const status = rowStatus(rfq);
   return (
     <article className="flex flex-col gap-5 p-5 sm:p-6">
       <button type="button" onClick={onBack} className={cn("flex w-fit items-center gap-1.5 rounded-sm text-sm font-medium text-text-muted hover:text-text-strong lg:hidden", focusRing)}>
@@ -195,7 +200,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
         </span>
         <h2 className="text-xl font-medium tracking-[-0.01em] break-words text-text-strong sm:text-[22px]">{title(rfq)}</h2>
         <p className="text-[13px] text-text-subtle">
-          RFQ #{rfq.reference} · Sent {sentAgo(rfq.createdAt)} · Delivery to {rfq.deliveryCity}, {rfq.deliveryCountryName}
+          {rfq.seller.isManufacturer ? "Inquiry" : "RFQ"} #{rfq.reference} · Sent {sentAgo(rfq.createdAt)} · Delivery to {rfq.deliveryCity}, {rfq.deliveryCountryName}
         </p>
       </header>
 
@@ -245,10 +250,22 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
         Open chat with {rfq.seller.companyName}
       </Link>
 
-      <RfqQuotes side="buyer" rfqId={rfq.id} />
+      {rfq.seller.isManufacturer ? (
+        <>
+          <div className="h-px w-full bg-line" />
+          <p className="text-[15px] text-text-body">
+            {rfq.seller.companyName} is a manufacturer. They reply in the chat and do not send quotations on Muhrak: agree bulk orders, prices or a meeting with them
+            directly.
+          </p>
+        </>
+      ) : (
+        <>
+          <RfqQuotes side="buyer" rfqId={rfq.id} />
 
-      <div className="h-px w-full bg-line" />
-      <Outcome rfq={rfq} />
+          <div className="h-px w-full bg-line" />
+          <Outcome rfq={rfq} />
+        </>
+      )}
     </article>
   );
 }

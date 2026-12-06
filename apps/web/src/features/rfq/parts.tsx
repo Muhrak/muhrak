@@ -86,6 +86,14 @@ export function buyerStatus(status: RfqStatus): { label: string; tone: Tone; ico
  * Status for the seller (the person who should reply). Same colour meaning
  * as the buyer's: green = your turn, blue = with the buyer, grey = closed.
  */
+/**
+ * A conversation with a manufacturer (6 Dec 2026): an inquiry, answered in
+ * chat. Its request status (open, expired) means nothing to either side.
+ */
+export function inquiryStatus(): { label: string; tone: Tone; icon: IconComponent; mark: BadgeTone } {
+  return { label: "Inquiry", tone: "neutral", icon: InboxIcon, mark: "info" };
+}
+
 export function sellerStatus(status: RfqStatus): { label: string; tone: Tone; icon: IconComponent; mark: BadgeTone } {
   switch (status) {
     case "open":

@@ -23,10 +23,12 @@ vi.mock("../catalog", () => ({
   sellersPublishingInCategory: vi.fn(),
 }));
 vi.mock("../upload", () => ({ getPublicLogoUrls: vi.fn(), getPublicCoverUrls: vi.fn() }));
+vi.mock("../auth", () => ({ getSellerKinds: vi.fn(), listManufacturerIds: vi.fn() }));
 
 const seller = await import("../seller");
 const catalog = await import("../catalog");
 const { getPublicCoverUrls, getPublicLogoUrls } = await import("../upload");
+const auth = await import("../auth");
 const { cardSummary, getDirectory, getSeller, getSellerProduct, getSellerProducts, searchParts } = await import("./storefront.service");
 
 const now = new Date("2026-11-14T12:00:00Z");
@@ -59,6 +61,9 @@ beforeEach(() => {
   );
   vi.mocked(getPublicLogoUrls).mockResolvedValue(new Map([[`${A.slice(0, 8)}-logo`, "https://b/public/logos/a.webp"]]));
   vi.mocked(getPublicCoverUrls).mockResolvedValue(new Map([[`${A.slice(0, 8)}-cover`, "https://b/public/covers/a.webp"]]));
+  // B is a manufacturer (6 Dec 2026).
+  vi.mocked(auth.listManufacturerIds).mockResolvedValue([B]);
+  vi.mocked(auth.getSellerKinds).mockImplementation(async (ids) => new Map(ids.map((id) => [id, id === B ? "manufacturer" : "seller"] as const)));
 });
 
 describe("cardSummary", () => {
@@ -87,8 +92,9 @@ describe("getDirectory", () => {
       coverPhotoUrl: "https://b/public/covers/a.webp",
       summary: "Breaker parts",
       isNew: true,
+      isManufacturer: false,
     });
-    expect(page.items[1]).toMatchObject({ id: B, productCount: 0, isNew: false, logoUrl: null, coverPhotoUrl: null });
+    expect(page.items[1]).toMatchObject({ id: B, productCount: 0, isNew: false, logoUrl: null, coverPhotoUrl: null, isManufacturer: true });
   });
 
   it("filters by category and search only among VERIFIED sellers", async () => {
@@ -98,6 +104,16 @@ describe("getDirectory", () => {
     expect(seller.listVerifiedSellersPage).toHaveBeenCalledWith(
       expect.objectContaining({ ids: [A], q: "6020/F4", offset: 8, limit: 8 }),
     );
+  });
+
+  it("filters parts sellers or manufacturers only (6 Dec 2026), within the category", async () => {
+    await getDirectory({ sort: "name", page: 1, kind: "manufacturer" }, now);
+    expect(seller.listVerifiedSellersPage).toHaveBeenLastCalledWith(expect.objectContaining({ ids: [B] }));
+    await getDirectory({ sort: "name", page: 1, kind: "seller" }, now);
+    expect(seller.listVerifiedSellersPage).toHaveBeenLastCalledWith(expect.objectContaining({ ids: [A] }));
+    // Category A only, manufacturers only: nobody (an empty list, never "everyone").
+    await getDirectory({ sort: "name", page: 1, kind: "manufacturer", category: CATEGORY }, now);
+    expect(seller.listVerifiedSellersPage).toHaveBeenLastCalledWith(expect.objectContaining({ ids: [] }));
   });
 
   it("never returns private company data", async () => {
@@ -120,7 +136,7 @@ describe("getSeller / getSellerProducts", () => {
     const result = await getSeller(A);
     expect(result).toMatchObject({ id: A, companyName: "Gulf Breaker Parts", countryName: "Oman", productCount: 3 });
     expect(Object.keys(result).sort()).toEqual(
-      ["about", "brands", "categories", "city", "companyName", "countryName", "id", "logoUrl", "memberSince", "productCount", "verifiedSince"].sort(),
+      ["about", "brands", "categories", "city", "companyName", "countryName", "id", "isManufacturer", "logoUrl", "memberSince", "productCount", "verifiedSince"].sort(),
     );
   });
 
@@ -156,7 +172,7 @@ describe("searchParts", () => {
     vi.mocked(seller.getVerifiedSellerProfiles).mockResolvedValue(new Map([[A, profile(A, 3)]]));
     const result = await searchParts({ q: "15-FB-02", page: 2 });
     expect(catalog.searchLiveProducts).toHaveBeenCalledWith({ text: "15-FB-02", categoryId: null, sellerIds: [A, B], page: 2, pageSize: 20 });
-    expect(result.items[0]?.seller).toEqual({ id: A, companyName: "Gulf Breaker Parts", city: "Muscat", countryName: "Oman" });
+    expect(result.items[0]?.seller).toEqual({ id: A, companyName: "Gulf Breaker Parts", city: "Muscat", countryName: "Oman", isManufacturer: false });
     expect(JSON.stringify(result)).not.toContain("sellerUserId");
   });
 
@@ -195,7 +211,7 @@ describe("getSellerProduct (public product page)", () => {
     const result = await getSellerProduct(A, PRODUCT);
     expect(catalog.getPublishedProduct).toHaveBeenCalledWith(A, PRODUCT);
     expect(result.product.name).toBe("Breather Filter");
-    expect(result.seller).toEqual({ id: A, companyName: "Gulf Breaker Parts", city: "Muscat", countryName: "Oman", logoUrl: "https://b/public/logos/a.webp" });
+    expect(result.seller).toEqual({ id: A, companyName: "Gulf Breaker Parts", city: "Muscat", countryName: "Oman", logoUrl: "https://b/public/logos/a.webp", isManufacturer: false });
     expect(JSON.stringify(result)).not.toMatch(/phone|email|vat|website/i);
   });
 

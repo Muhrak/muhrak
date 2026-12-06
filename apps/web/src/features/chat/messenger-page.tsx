@@ -19,7 +19,8 @@ import { useSession } from "@/features/auth/session";
 import { useQuote } from "@/features/quotation/api";
 import { itemCountLabel, quoteDate, quoteStatus } from "@/features/quotation/quote-view";
 import { useBuyerRfq, useSellerRfq, useSendGarageIntro } from "@/features/rfq/api";
-import { buyerStatus, neededByLabel, quantityLabel, RfqChip, sellerStatus, shortAge, statusIcon, Thumb } from "@/features/rfq/parts";
+import { buyerStatus, inquiryStatus, neededByLabel, quantityLabel, RfqChip, sellerStatus, shortAge, statusIcon, Thumb } from "@/features/rfq/parts";
+import { useCurrentUser } from "@/features/auth/hooks";
 import { StatusIcon } from "@/components/ui/status-icon";
 import type { BadgeTone } from "@/components/ui/badge";
 import { focusRing } from "@/features/seller/parts";
@@ -93,14 +94,22 @@ function dayLabel(date: Date, now = new Date()): string {
 /** Messages per page: the newest first, older ones load when the reader scrolls up. */
 const PAGE = 30;
 
+/** The signed-in account on THIS side is a manufacturer (6 Dec 2026): its chats are inquiries, with no RFQ Inbox. */
+function useManufacturer(side: PortalSide): boolean {
+  return useCurrentUser(side)?.sellerKind === "manufacturer" && side === "seller";
+}
+
 export function MessengerPage({ side }: { side: PortalSide }) {
   const chat = useChat(); // the Centre's connection (opened by the layout, kept between pages)
+  const manufacturer = useManufacturer(side);
   return (
     // One panel that fills the screen (no page scroll), shared with Inquiries & RFQs and the RFQ Inbox.
     <WorkspacePanel
       side={side}
       title="Messenger"
-      description={side === "buyer" ? "Chat with sellers about your quote requests." : "Chat with buyers about their quote requests."}
+      description={
+        side === "buyer" ? "Chat with sellers about your quote requests." : manufacturer ? "Chat with buyers about your products, bulk orders and meetings." : "Chat with buyers about their quote requests."
+      }
     >
       {chat.status === "connecting" ? (
         <PageLoader label="Connecting to chat" className="min-h-0" />
@@ -116,6 +125,7 @@ export function MessengerPage({ side }: { side: PortalSide }) {
 }
 
 function Inbox({ side, client, userId, pending }: { side: PortalSide; client: StreamChat; userId: string; pending: number }) {
+  const manufacturer = useManufacturer(side);
   const router = useRouter();
   const params = useSearchParams();
   const activeId = params.get("rfq");
@@ -280,7 +290,9 @@ function Inbox({ side, client, userId, pending }: { side: PortalSide; client: St
             {(channels?.length ?? 0) === 0
               ? side === "buyer"
                 ? "No conversations yet. Ask a seller for a quote and your chat starts here."
-                : "No conversations yet. When a buyer asks for a quote, the chat starts here."
+                : manufacturer
+                  ? "No conversations yet. When a buyer sends an inquiry about one of your products, the chat starts here."
+                  : "No conversations yet. When a buyer asks for a quote, the chat starts here."
               : "Nothing matches."}
           </p>
         ) : (
@@ -489,7 +501,9 @@ function Thread({ side, channel, userId, who, onBack }: { side: PortalSide; chan
     }
   }
 
-  const requestHref = side === "buyer" ? `/buyer/requests?id=${encodeURIComponent(rfqId)}` : `/seller/rfq-inbox?id=${encodeURIComponent(rfqId)}`;
+  // A manufacturer has no RFQ Inbox: the inquiry card in the chat holds the details.
+  const manufacturer = useManufacturer(side);
+  const requestHref = side === "buyer" ? `/buyer/requests?id=${encodeURIComponent(rfqId)}` : manufacturer ? null : `/seller/rfq-inbox?id=${encodeURIComponent(rfqId)}`;
   const items = useMemo(() => toItems(messages, userId), [messages, userId]);
 
   return (
@@ -503,10 +517,12 @@ function Thread({ side, channel, userId, who, onBack }: { side: PortalSide; chan
           <p className="truncate text-[15px] font-semibold text-text-strong">{who?.name ?? "Conversation"}</p>
           <p className="truncate text-xs text-text-muted">{who ? `${who.reference} · ${who.partName}` : ""}</p>
         </div>
-        <Link href={requestHref} className={cn("shrink-0 rounded-full border border-line px-3.5 py-1.5 text-[13px] font-medium text-text-strong hover:bg-black/4", focusRing)}>
-          <span className="sm:hidden">Request</span>
-          <span className="max-sm:hidden">View request</span>
-        </Link>
+        {requestHref ? (
+          <Link href={requestHref} className={cn("shrink-0 rounded-full border border-line px-3.5 py-1.5 text-[13px] font-medium text-text-strong hover:bg-black/4", focusRing)}>
+            <span className="sm:hidden">Request</span>
+            <span className="max-sm:hidden">View request</span>
+          </Link>
+        ) : null}
       </header>
 
       <div ref={listRef} onScroll={onScroll} className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto bg-surface/60 px-3 py-3 sm:px-6" aria-live="polite">
@@ -784,9 +800,9 @@ function BuyerRequestCard({ rfqId, at }: { rfqId: string; at: string }) {
     <CardView
       href={`/buyer/requests?id=${encodeURIComponent(rfq.id)}`}
       photo={rfq.product?.photoUrl ?? rfq.buyerPhotoUrl}
-      title={rfq.garagePost ? `Garage reply · ${rfq.reference}` : `Quote request · ${rfq.reference}`}
+      title={rfq.garagePost ? `Garage reply · ${rfq.reference}` : rfq.seller.isManufacturer ? `Inquiry · ${rfq.reference}` : `Quote request · ${rfq.reference}`}
       lines={[`${rfq.partName} × ${quantityLabel(rfq.quantity, rfq.unit)}`, `${neededByLabel(rfq.neededBy)} · Deliver to ${rfq.deliveryCity}`]}
-      status={buyerStatus(rfq.status)}
+      status={rfq.seller.isManufacturer ? inquiryStatus() : buyerStatus(rfq.status)}
       at={at}
     />
   ) : null;
@@ -794,13 +810,20 @@ function BuyerRequestCard({ rfqId, at }: { rfqId: string; at: string }) {
 
 function SellerRequestCard({ rfqId, at }: { rfqId: string; at: string }) {
   const rfq = useSellerRfq(rfqId).data;
+  const manufacturer = useManufacturer("seller");
+  // A manufacturer's card opens the product asked about (no RFQ Inbox for them).
+  const href = manufacturer
+    ? rfq?.product
+      ? `/seller/products/${encodeURIComponent(rfq.product.id)}`
+      : "/seller/products"
+    : `/seller/rfq-inbox?id=${encodeURIComponent(rfqId)}`;
   return rfq ? (
     <CardView
-      href={`/seller/rfq-inbox?id=${encodeURIComponent(rfq.id)}`}
+      href={href}
       photo={rfq.product?.photoUrl ?? rfq.buyerPhotoUrl}
-      title={rfq.garagePost ? `Garage reply · ${rfq.reference}` : `Quote request · ${rfq.reference}`}
+      title={rfq.garagePost ? `Garage reply · ${rfq.reference}` : manufacturer ? `Inquiry · ${rfq.reference}` : `Quote request · ${rfq.reference}`}
       lines={[`${rfq.partName} × ${quantityLabel(rfq.quantity, rfq.unit)}`, `${neededByLabel(rfq.neededBy)} · Deliver to ${rfq.deliveryCity}`]}
-      status={sellerStatus(rfq.status)}
+      status={manufacturer ? inquiryStatus() : sellerStatus(rfq.status)}
       at={at}
     />
   ) : null;

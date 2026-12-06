@@ -53,6 +53,7 @@ function user(overrides: Partial<UserRow> = {}): UserRow {
     passwordHash: "scrypt$00$00",
     fullName: "Khalid Al Amri",
     role: "seller",
+    sellerKind: "seller",
     emailVerifiedAt: null,
     createdAt: now,
     updatedAt: now,
@@ -106,6 +107,21 @@ describe("register", () => {
     expect(email?.code).toMatch(/^\d{6}$/);
     expect(stored?.tokenHash).toBe(hashEmailCode(user().id, email?.code ?? ""));
     expect(stored?.tokenHash).not.toContain(email?.code ?? "x");
+  });
+
+  it("stores the seller's kind (6 Dec 2026): manufacturer if chosen, parts seller by default, none for a buyer", async () => {
+    vi.mocked(repo.findUserByEmail).mockResolvedValue(undefined);
+    vi.mocked(repo.insertUser).mockResolvedValue(user());
+    await register({ ...input(), sellerKind: "manufacturer" }, now);
+    await register(input(), now);
+    // A buyer cannot become a "manufacturer" by adding the field.
+    await register({ ...input(), role: "buyer", sellerKind: "manufacturer" }, now);
+    const kinds = vi.mocked(repo.insertUser).mock.calls.map(([values]) => [values.role, values.sellerKind]);
+    expect(kinds).toEqual([
+      ["seller", "manufacturer"],
+      ["seller", "seller"],
+      ["buyer", null],
+    ]);
   });
 
   it("does not sign the new user in (no session is created)", async () => {

@@ -164,15 +164,18 @@ export async function sendNewRfqEmail(
     neededBy: string;
     deliverTo: string;
     rfqId: string;
+    /** To a manufacturer: an inquiry, linked to the conversation in Messages (6 Dec 2026). */
+    inquiry?: boolean;
   },
   tx?: JobExecutor,
 ): Promise<void> {
-  const { to, rfqId, ...data } = input;
+  const { to, rfqId, inquiry = false, ...data } = input;
+  const id = encodeURIComponent(rfqId);
   await enqueueEmail(
     {
       template: "rfq-new",
       to,
-      data: { ...data, inboxUrl: `${env.WEB_APP_URL}/seller/rfq-inbox?id=${encodeURIComponent(rfqId)}` },
+      data: { ...data, inquiry, inboxUrl: inquiry ? `${env.WEB_APP_URL}/seller/messages?rfq=${id}` : `${env.WEB_APP_URL}/seller/rfq-inbox?id=${id}` },
     },
     `rfq-new-${rfqId}`,
     tx,

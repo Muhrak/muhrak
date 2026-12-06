@@ -1,4 +1,5 @@
 import type { PortalSide } from "@/features/auth/paths";
+import type { SellerKind } from "@/schemas";
 import type { IconName } from "./icon";
 
 /**
@@ -74,7 +75,35 @@ export const SELLER_NAV: NavEntry[] = [
   },
 ];
 
+/**
+ * Manufacturer menu (developer decision, 6 Dec 2026): a catalogue and chat
+ * with buyers. No RFQ Inbox (their inquiries open in Messages), no Orders,
+ * no Payouts (manufacturers do not quote or sell on Muhrak).
+ */
+export const MANUFACTURER_NAV: NavEntry[] = [
+  {
+    label: "Workspace",
+    items: [
+      { label: "Dashboard", slug: "dashboard", icon: "grid" },
+      { label: "Messages", slug: "messages", icon: "message" },
+      { label: "Products", slug: "products", icon: "box" },
+    ],
+  },
+  {
+    label: "Company",
+    items: [
+      { label: "Company Profile", slug: "company-profile", icon: "building" },
+      { label: "Verification", slug: "verification", icon: "check-circle" },
+    ],
+  },
+];
+
 export const PORTAL_NAV: Record<PortalSide, NavEntry[]> = { buyer: BUYER_NAV, seller: SELLER_NAV };
+
+/** The menu for this side and, on the seller side, this kind of seller account. */
+export function portalNav(side: PortalSide, sellerKind?: SellerKind | null): NavEntry[] {
+  return side === "seller" && sellerKind === "manufacturer" ? MANUFACTURER_NAV : PORTAL_NAV[side];
+}
 
 /** Pages linked from dashboards that are not in the menu. */
 const EXTRA_SECTIONS: Record<PortalSide, Record<string, string>> = {

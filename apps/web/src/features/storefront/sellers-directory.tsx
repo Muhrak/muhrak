@@ -27,19 +27,23 @@ export function SellersDirectory() {
   const params = useSearchParams();
   const q = params.get("q")?.slice(0, 60) ?? "";
   const category = params.get("category") ?? "";
+  // Parts sellers or manufacturers only (6 Dec 2026).
+  const kindParam = params.get("kind");
+  const kind = kindParam === "seller" || kindParam === "manufacturer" ? kindParam : "";
   const sort = params.get("sort") === "newest" ? "newest" : "name";
   const page = Math.max(1, Math.min(1000, Number(params.get("page")) || 1));
 
-  const directory = useSellerDirectory({ q: q || undefined, category: category || undefined, sort, page });
+  const directory = useSellerDirectory({ q: q || undefined, category: category || undefined, kind: kind || undefined, sort, page });
   const data = directory.data;
   // Sample cards fill the grid while there is only one real seller (developer request, 6 Dec 2026): the first page of "All" only.
-  const showSamples = !q && !category && page === 1;
+  const showSamples = !q && !category && !kind && page === 1;
 
-  function go(next: { q?: string; category?: string; sort?: string; page?: number }) {
-    const merged = { q, category, sort, page: 1, ...next };
+  function go(next: { q?: string; category?: string; kind?: string; sort?: string; page?: number }) {
+    const merged = { q, category, kind, sort, page: 1, ...next };
     const search = new URLSearchParams();
     if (merged.q) search.set("q", merged.q);
     if (merged.category) search.set("category", merged.category);
+    if (merged.kind) search.set("kind", merged.kind);
     if (merged.sort !== "name") search.set("sort", merged.sort);
     if (merged.page > 1) search.set("page", String(merged.page));
     router.push(search.size ? `/sellers?${search}` : "/sellers", { scroll: false });
@@ -53,7 +57,7 @@ export function SellersDirectory() {
         <div className="mx-auto flex w-full max-w-[760px] flex-col items-center px-4 pt-14 pb-16 text-center font-ai lg:pt-24 lg:pb-24">
           <h1 className="text-[30px] leading-[1.15] font-medium tracking-[-0.03em] text-ink sm:text-[36px]">Sellers</h1>
           <p className="mt-3 max-w-[520px] text-base leading-normal text-ink-tertiary">
-            Every seller is checked by Muhrak before they can sell. Find one by name or brand.
+            Every seller and manufacturer is checked by Muhrak before they can sell. Find one by name or brand.
           </p>
           <div className="mt-8 w-full">
             <SearchPill
@@ -66,6 +70,13 @@ export function SellersDirectory() {
               onSearch={(text) => go({ q: text })}
             />
           </div>
+          <nav aria-label="Kind of seller" className="mt-5 flex flex-wrap justify-center gap-2">
+            {KINDS.map((item) => (
+              <Chip key={item.value} active={kind === item.value} onClick={() => go({ kind: item.value })}>
+                {item.label}
+              </Chip>
+            ))}
+          </nav>
         </div>
       </SoftHero>
 
@@ -115,7 +126,7 @@ export function SellersDirectory() {
               <ul className="grid grid-cols-1 gap-x-5 gap-y-9 min-[560px]:grid-cols-2 lg:grid-cols-3">
                 {data.items.map((seller) => (
                   <li key={seller.id} className="flex flex-col gap-2.5">
-                    <CardLabel>{seller.isNew ? "New on Muhrak" : null}</CardLabel>
+                    <CardLabel>{[seller.isManufacturer ? "Manufacturer" : null, seller.isNew ? "New on Muhrak" : null].filter(Boolean).join(" · ") || null}</CardLabel>
                     <SellerCardView seller={seller} />
                   </li>
                 ))}
@@ -136,7 +147,7 @@ export function SellersDirectory() {
             <div className="flex flex-col items-center gap-4 py-20 text-center">
               <p className="font-ai-serif text-[24px] leading-[1.2] text-[#8b8d96]">{q ? "No seller matches that" : "No sellers here yet"}</p>
               <p className="text-base text-ink-tertiary">{q ? `Nothing found for “${q}”. Try a brand or a part number.` : "Verified sellers will appear here."}</p>
-              {q || category ? (
+              {q || category || kind ? (
                 <Chip onClick={() => router.push("/sellers")}>Show all sellers</Chip>
               ) : null}
             </div>
@@ -172,6 +183,12 @@ function SellerCardView({ seller }: { seller: SellerCard }) {
     </Link>
   );
 }
+
+const KINDS = [
+  { value: "", label: "All" },
+  { value: "seller", label: "Parts sellers" },
+  { value: "manufacturer", label: "Manufacturers" },
+] as const;
 
 /** The small capitals line above a card (the reference's "BEST SELLER"); kept even when empty so the rows line up. */
 function CardLabel({ children }: { children: string | null }) {

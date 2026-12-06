@@ -112,10 +112,17 @@ function Profile({ seller }: { seller: PublicSeller }) {
                   <VerifiedMark className="ml-2 inline size-6 align-[-0.08em] sm:size-7" />
                 </h1>
                 <p className="text-base text-ink-tertiary">
+                  {seller.isManufacturer ? <span className="text-ink-secondary">Manufacturer · </span> : null}
                   {place}
                   {seller.verifiedSince ? <span> · Verified by Muhrak</span> : null}
                 </p>
                 {seller.about ? <p className="mt-1 line-clamp-3 max-w-[680px] text-base leading-relaxed text-ink-secondary">{seller.about}</p> : null}
+                {/* A manufacturer (6 Dec 2026): a catalogue; buyers reach them in chat from a product. */}
+                {seller.isManufacturer ? (
+                  <p className="mt-1 max-w-[680px] text-[14px] leading-relaxed text-ink-tertiary">
+                    For bulk orders, prices or a meeting, open a product and send an inquiry. You talk with them in your messenger.
+                  </p>
+                ) : null}
               </div>
             </div>
             <dl className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -273,6 +280,7 @@ function Overview({ seller, onCategory }: { seller: PublicSeller; onCategory: (i
       </div>
       <dl className={cn("flex h-fit flex-col divide-y divide-black/8 px-6", softCard)}>
         {[
+          ...(seller.isManufacturer ? [{ label: "Type", value: "Manufacturer" }] : []),
           { label: "Location", value: [seller.city, seller.countryName].filter(Boolean).join(", ") },
           { label: "Verified by Muhrak", value: seller.verifiedSince ? `Since ${dateFormat.format(new Date(seller.verifiedSince))}` : "Yes" },
           { label: "On Muhrak since", value: dateFormat.format(new Date(seller.memberSince)) },

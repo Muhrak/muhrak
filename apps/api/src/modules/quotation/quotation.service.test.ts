@@ -27,14 +27,14 @@ vi.mock("./quotation.repository", () => ({
   release: vi.fn(),
   findNumbers: vi.fn(async () => []),
 }));
-vi.mock("../auth", () => ({ getUsersByIds: vi.fn() }));
+vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), isManufacturer: vi.fn(async () => false) }));
 vi.mock("../notification", () => ({ sendNewQuoteEmail: vi.fn() }));
 vi.mock("../rfq", () => ({ getRfqForQuote: vi.fn(), markRfqQuoted: vi.fn() }));
 vi.mock("../seller", () => ({ getSellerForQuote: vi.fn() }));
 vi.mock("../../shared/jobs", () => ({ wakeWorker: vi.fn(), enqueueJob: vi.fn(async () => true) }));
 
 const repo = await import("./quotation.repository");
-const { getUsersByIds } = await import("../auth");
+const { getUsersByIds, isManufacturer } = await import("../auth");
 const { sendNewQuoteEmail } = await import("../notification");
 const { getRfqForQuote, markRfqQuoted } = await import("../rfq");
 const { getSellerForQuote } = await import("../seller");
@@ -118,7 +118,7 @@ function quoteRow(overrides: Partial<QuotationRow> = {}): QuotationRow {
   };
 }
 
-const buyerUser = { id: BUYER, email: "buyer@example.com", fullName: "Towell Engineering Group", role: "buyer" as const, createdAt: now.toISOString() };
+const buyerUser = { id: BUYER, email: "buyer@example.com", fullName: "Towell Engineering Group", role: "buyer" as const, sellerKind: null, createdAt: now.toISOString() };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -249,6 +249,14 @@ describe("createQuote", () => {
     vi.mocked(getRfqForQuote).mockResolvedValue(rfq({ status }));
     await expect(service.createQuote(SELLER, input(), now)).rejects.toMatchObject({ status: 409 });
     expect(repo.insertQuote).not.toHaveBeenCalled();
+  });
+
+  it("a manufacturer account never sends a quotation (6 Dec 2026), even with a valid request id", async () => {
+    vi.mocked(isManufacturer).mockResolvedValueOnce(true);
+    await expect(service.createQuote(SELLER, input(), now)).rejects.toMatchObject({ status: 403 });
+    expect(isManufacturer).toHaveBeenCalledWith(SELLER);
+    expect(repo.findByKey).not.toHaveBeenCalled();
+    expect(repo.inTransaction).not.toHaveBeenCalled();
   });
 
   it("an unverified seller cannot send a quotation", async () => {

@@ -39,6 +39,7 @@ const seller: UserRow = {
   passwordHash: "scrypt$00$00",
   fullName: "Al Noor Spare Parts",
   role: "seller",
+  sellerKind: "seller",
   emailVerifiedAt: null,
   createdAt: now,
   updatedAt: now,

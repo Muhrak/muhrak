@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { publicUserSchema } from "./auth";
+import { publicUserSchema, sellerKindSchema } from "./auth";
 import {
   documentStatusSchema,
   documentTypeSchema,
@@ -31,6 +31,8 @@ export const adminSellerSummarySchema = z.object({
   email: z.string(),
   fullName: z.string(),
   companyName: z.string(),
+  /** Parts seller or manufacturer (6 Dec 2026). */
+  sellerKind: sellerKindSchema.default("seller"),
   country: gccCountrySchema,
   city: z.string(),
   status: verificationStatusSchema,

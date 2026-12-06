@@ -13,7 +13,10 @@ export {
   confirmPassword,
   getAdminContacts,
   getCurrentUser,
+  getSellerKinds,
   getUsersByIds,
+  isManufacturer,
+  listManufacturerIds,
   startAdminTwoFactorSetup,
   upsertAdminAccount,
 } from "./auth.service";

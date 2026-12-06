@@ -3,7 +3,7 @@
 Read this first in every new session, then `CLAUDE.md`, `docs/PLAN.md` and
 `docs/ARCHITECTURE.md`. Update it whenever a piece of work is committed.
 
-Last updated: Sun 6 Dec 2026 (store cover photo and new seller card). Branch `develop`.
+Last updated: Sun 6 Dec 2026 (manufacturer accounts). Branch `develop`.
 
 ## Status
 
@@ -1529,6 +1529,38 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - Same day, follow-up: the photo is smaller (at most 460 px; columns 460 + 500,
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
+
+### Manufacturer accounts (Sun 6 Dec, developer decision)
+Replaces "one seller type". A seller chooses **Parts seller** or
+**Manufacturer** when signing up; the kind is fixed after that. A manufacturer
+is a catalogue for buyers: buyers message them about bulk orders, prices or a
+meeting.
+- Database: `users.seller_kind` (`seller` | `manufacturer`, sellers only,
+  check constraint), migration 0032 (existing sellers set to `seller`).
+- API (auth module owns it): `register` stores the kind (a buyer's is
+  ignored); `PublicUser.sellerKind` (on login, `/me`); `getSellerKinds`,
+  `isManufacturer`, `listManufacturerIds`.
+- Refused on the server for manufacturers (403): sending a quotation
+  (`createQuote`, so no order can follow) and Garage replies.
+- A buyer's request on a manufacturer's product is an **inquiry**: same
+  request + chat, `BuyerRfq.seller.isManufacturer`, the email to the
+  manufacturer says "New inquiry" and links to Messages.
+- Storefront: `isManufacturer` on directory cards, store page, product page
+  and part search; `GET /v1/sellers?kind=seller|manufacturer` filter.
+- Admin: "Manufacturer" on the seller lists and review page.
+- Web: sign-up switch; Seller Centre menu for manufacturers is Dashboard,
+  Messages, Products, Company Profile, Verification (RFQ Inbox and Orders
+  redirect: `features/seller/kind.tsx`); dashboard without sales and money,
+  "Inquiries" open their conversation; messenger shows "Inquiry" cards and no
+  RFQ Inbox link; "Send inquiry" in place of "Request quote"; buyer's
+  Inquiries & RFQs shows an inquiry with no quotations or cancel.
+- Tests: manufacturer quote and Garage reply refused, kind stored at sign-up,
+  directory filter. Checked against the local API: sign-up stores the kind,
+  quotation and Garage reply 403, wrong kind 400 (test accounts deleted).
+- Open: sellers who want to reach a manufacturer for bulk buying have no
+  seller-to-manufacturer chat (chat is buyer–seller only); for now they would
+  need a buyer account. Company profile, verification and products are the
+  same as for parts sellers.
 
 ### Seller dashboard: sales and money (Sun 6 Dec, developer request)
 - API: `GET /v1/seller/orders/summary?range=30d|90d|12m` (seller session

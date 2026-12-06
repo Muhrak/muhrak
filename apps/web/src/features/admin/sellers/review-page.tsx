@@ -94,6 +94,7 @@ function Review({ seller }: { seller: AdminSellerDetail }) {
           <div className="flex flex-wrap items-center gap-2.5">
             <StatusChip tone={VERIFICATION[verification.status].tone} icon={VERIFICATION[verification.status].icon}>{VERIFICATION[verification.status].label}</StatusChip>
             <p className="text-sm text-text-muted">
+              {user.sellerKind === "manufacturer" ? "Manufacturer · " : ""}
               {place(profile.country, profile.city)}
               {verification.submittedAt ? ` · submitted ${formatDate(verification.submittedAt)}` : ""}
             </p>

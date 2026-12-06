@@ -179,6 +179,11 @@ export const buyerRfqSchema = rfqBaseSchema.extend({
     companyName: z.string(),
     city: z.string(),
     countryName: z.string(),
+    /**
+     * A manufacturer (6 Dec 2026): the request is an inquiry, answered in
+     * chat only; no quotation or order follows.
+     */
+    isManufacturer: z.boolean().default(false),
   }),
 });
 export type BuyerRfq = z.infer<typeof buyerRfqSchema>;

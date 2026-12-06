@@ -12,6 +12,7 @@ import {
   type SellerProductsResponse,
 } from "../../schemas";
 import { notFound } from "../../shared/errors";
+import { getSellerKinds, listManufacturerIds } from "../auth";
 import {
   countSellersPerCategory,
   getPublishedProduct,
@@ -52,14 +53,21 @@ export function cardSummary(about: string): string {
 export async function getDirectory(query: SellerDirectoryQuery, now = new Date()): Promise<SellerDirectoryResponse> {
   const verifiedIds = await listVerifiedSellerIds();
   const text = query.q?.trim() || null;
-  const [categories, inCategory, matchingProducts] = await Promise.all([
+  const [categories, inCategory, matchingProducts, manufacturerIds] = await Promise.all([
     countSellersPerCategory(verifiedIds),
     query.category ? sellersPublishingInCategory(query.category, verifiedIds) : Promise.resolve(null),
     text ? sellersMatchingProductText(text, verifiedIds) : Promise.resolve([]),
+    listManufacturerIds(),
   ]);
 
+  // Parts sellers or manufacturers only (6 Dec 2026): narrow the candidates before paging.
+  const manufacturers = new Set(manufacturerIds);
+  const candidates = query.kind
+    ? (inCategory ?? verifiedIds).filter((id) => manufacturers.has(id) === (query.kind === "manufacturer"))
+    : inCategory;
+
   const page = await listVerifiedSellersPage({
-    ids: inCategory,
+    ids: candidates,
     q: text,
     alsoMatchingIds: matchingProducts,
     sort: query.sort,
@@ -88,6 +96,7 @@ export async function getDirectory(query: SellerDirectoryQuery, now = new Date()
         coverPhotoUrl: row.coverUploadId ? (covers.get(row.coverUploadId) ?? null) : null,
         summary: cardSummary(row.about),
         isNew: row.verifiedAt !== null && now.getTime() - row.verifiedAt.getTime() < NEW_SELLER_DAYS * 86_400_000,
+        isManufacturer: manufacturers.has(row.userId),
       };
     }),
     total: page.total,
@@ -101,9 +110,10 @@ export async function getDirectory(query: SellerDirectoryQuery, now = new Date()
 export async function getSeller(sellerId: string): Promise<PublicSeller> {
   const profile = await getVerifiedSellerProfile(sellerId);
   if (!profile) throw notFound(NOT_FOUND);
-  const [stats, logos] = await Promise.all([
+  const [stats, logos, kinds] = await Promise.all([
     getSellerCatalogStats([sellerId]),
     getPublicLogoUrls(profile.logoUploadId ? [profile.logoUploadId] : []),
+    getSellerKinds([sellerId]),
   ]);
   const stat = stats.get(sellerId);
   return {
@@ -118,6 +128,7 @@ export async function getSeller(sellerId: string): Promise<PublicSeller> {
     memberSince: profile.createdAt.toISOString(),
     productCount: stat?.productCount ?? 0,
     categories: stat?.categories ?? [],
+    isManufacturer: kinds.get(sellerId) === "manufacturer",
   };
 }
 
@@ -143,7 +154,7 @@ export async function getSellerProduct(sellerId: string, productId: string): Pro
   if (!profile) throw notFound(PRODUCT_NOT_FOUND);
   const product = await getPublishedProduct(sellerId, productId);
   if (!product) throw notFound(PRODUCT_NOT_FOUND);
-  const logos = await getPublicLogoUrls(profile.logoUploadId ? [profile.logoUploadId] : []);
+  const [logos, kinds] = await Promise.all([getPublicLogoUrls(profile.logoUploadId ? [profile.logoUploadId] : []), getSellerKinds([sellerId])]);
   return {
     product,
     seller: {
@@ -152,6 +163,7 @@ export async function getSellerProduct(sellerId: string, productId: string): Pro
       city: profile.city,
       countryName: GCC_COUNTRY_NAMES[profile.country],
       logoUrl: profile.logoUploadId ? (logos.get(profile.logoUploadId) ?? null) : null,
+      isManufacturer: kinds.get(sellerId) === "manufacturer",
     },
   };
 }
@@ -171,13 +183,25 @@ export async function searchParts(query: PartSearchQuery): Promise<PartSearchRes
     page: query.page,
     pageSize: PART_SEARCH_PAGE_SIZE,
   });
-  const profiles = await getVerifiedSellerProfiles(items.map((item) => item.sellerUserId));
+  const sellerIds = items.map((item) => item.sellerUserId);
+  const [profiles, kinds] = await Promise.all([getVerifiedSellerProfiles(sellerIds), getSellerKinds(sellerIds)]);
   return {
     // A seller un-verified between the two reads is left out, never shown.
     items: items.flatMap(({ sellerUserId, ...item }) => {
       const profile = profiles.get(sellerUserId);
       return profile
-        ? [{ ...item, seller: { id: profile.userId, companyName: profile.companyName, city: profile.city, countryName: GCC_COUNTRY_NAMES[profile.country] } }]
+        ? [
+            {
+              ...item,
+              seller: {
+                id: profile.userId,
+                companyName: profile.companyName,
+                city: profile.city,
+                countryName: GCC_COUNTRY_NAMES[profile.country],
+                isManufacturer: kinds.get(sellerUserId) === "manufacturer",
+              },
+            },
+          ]
         : [];
     }),
     total,

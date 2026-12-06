@@ -417,6 +417,7 @@ export async function listSellersForAdmin(query: AdminSellerListQuery): Promise<
         email: user?.email ?? "",
         fullName: user?.fullName ?? "",
         companyName: row.companyName,
+        sellerKind: user?.sellerKind ?? "seller",
         country: row.country as SellerProfile["country"],
         city: row.city,
         status: row.verificationStatus,

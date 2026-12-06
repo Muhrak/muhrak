@@ -10,7 +10,7 @@ import { useSellerUnseenRfqs } from "@/features/rfq/api";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "./account-menu";
 import { Icon } from "./icon";
-import { isGroup, PORTAL_NAV, type NavGroup, type NavLink } from "./portal-nav";
+import { isGroup, portalNav, type NavGroup, type NavLink } from "./portal-nav";
 
 /**
  * "Buyer Sidebar" / "Seller Sidebar" from Figma. Dark navy in the light
@@ -65,7 +65,7 @@ export function PortalSidebar({ side, onNavigate }: { side: PortalSide; onNaviga
       </div>
 
       <nav aria-label={style.title} className="flex flex-col gap-1">
-        {PORTAL_NAV[side].map((entry, index) =>
+        {portalNav(side, user?.sellerKind).map((entry, index) =>
           isGroup(entry) ? (
             entry.collapsible ? (
               <CollapsibleGroup key={entry.label} group={entry} side={side} itemClass={style.item} isActive={isActive} onNavigate={onNavigate} />
@@ -109,7 +109,7 @@ export function PortalSidebar({ side, onNavigate }: { side: PortalSide; onNaviga
       <div className="min-h-6 flex-1" />
 
       {/* Account card: hover or click opens name, email, message notifications and Log out (both sides, 29 Nov 2026). */}
-      <AccountMenu user={user} accountLabel={style.accountLabel} cardClass={style.accountCard} avatarClass={style.avatar} onSignOut={() => void signOut()} settingsHref={`/${side}/settings`} />
+      <AccountMenu user={user} accountLabel={side === "seller" && user?.sellerKind === "manufacturer" ? "Manufacturer account" : style.accountLabel} cardClass={style.accountCard} avatarClass={style.avatar} onSignOut={() => void signOut()} settingsHref={`/${side}/settings`} />
     </div>
   );
 }

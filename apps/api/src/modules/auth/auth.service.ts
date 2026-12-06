@@ -1,4 +1,4 @@
-import type { ChangePasswordInput, LoginInput, PublicUser, UpdateProfileInput, RegisterInput, ResetPasswordInput, Role, VerifyEmailCodeInput } from "../../schemas";
+import type { ChangePasswordInput, LoginInput, PublicUser, UpdateProfileInput, RegisterInput, ResetPasswordInput, Role, SellerKind, VerifyEmailCodeInput } from "../../schemas";
 import { endAllSessions } from "./session-state";
 import { env } from "../../config/env";
 import type { UserRow } from "../../db/schema";
@@ -33,6 +33,7 @@ function toPublicUser(user: UserRow): PublicUser {
     email: user.email,
     fullName: user.fullName,
     role: user.role,
+    sellerKind: user.sellerKind,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -136,7 +137,14 @@ export async function register(input: RegisterInput, now = new Date()): Promise<
 
   let user: UserRow;
   try {
-    user = await repo.insertUser({ email: input.email, passwordHash, fullName: input.fullName, role: input.role });
+    user = await repo.insertUser({
+      email: input.email,
+      passwordHash,
+      fullName: input.fullName,
+      role: input.role,
+      // Fixed from here on: a seller's kind is chosen once, at sign-up.
+      sellerKind: input.role === "seller" ? (input.sellerKind ?? "seller") : null,
+    });
   } catch (err) {
     // Two sign-ups for the same new email at once: the unique email lets
     // exactly one through; the other behaves like "already exists".
@@ -353,6 +361,27 @@ export async function logout(refreshToken: string): Promise<void> {
   if (stored) {
     await repo.revokeRefreshToken(stored.id);
   }
+}
+
+// ---------------------------------------------------------------- seller kind (6 Dec 2026)
+
+/** For other modules: the kind of each seller account among `ids` (anyone else is not in the map). */
+export async function getSellerKinds(ids: string[]): Promise<Map<string, SellerKind>> {
+  const rows = await repo.findSellerKinds([...new Set(ids)]);
+  return new Map(rows.map((row) => [row.id, row.sellerKind]));
+}
+
+/**
+ * True only for a manufacturer account. The server-side gate for what a
+ * manufacturer may not do (quotations, Garage replies, orders).
+ */
+export async function isManufacturer(userId: string): Promise<boolean> {
+  return (await getSellerKinds([userId])).get(userId) === "manufacturer";
+}
+
+/** Every manufacturer account (the Sellers directory filter). */
+export function listManufacturerIds(): Promise<string[]> {
+  return repo.findManufacturerIds();
 }
 
 /** For other modules: where to send admin alerts (every admin account). */

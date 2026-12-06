@@ -359,3 +359,16 @@ export async function findSuspendedAt(userId: string): Promise<Date | null> {
   const rows = await db.select({ at: users.suspendedAt }).from(users).where(eq(users.id, userId)).limit(1);
   return rows[0]?.at ?? null;
 }
+
+/** Ids of manufacturer accounts (6 Dec 2026): the Sellers directory filter. */
+export async function findManufacturerIds(): Promise<string[]> {
+  const rows = await db.select({ id: users.id }).from(users).where(eq(users.sellerKind, "manufacturer"));
+  return rows.map((row) => row.id);
+}
+
+/** The kind of each seller account among `ids` (buyers and admins are left out). */
+export async function findSellerKinds(ids: string[]): Promise<{ id: string; sellerKind: "seller" | "manufacturer" }[]> {
+  if (ids.length === 0) return [];
+  const rows = await db.select({ id: users.id, sellerKind: users.sellerKind }).from(users).where(and(inArray(users.id, ids), isNotNull(users.sellerKind)));
+  return rows.flatMap((row) => (row.sellerKind ? [{ id: row.id, sellerKind: row.sellerKind }] : []));
+}

@@ -1,10 +1,10 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { registerSchema, type RegisterInput } from "@/schemas";
+import { registerSchema, type RegisterInput, type SellerKind } from "@/schemas";
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm, type FieldValues, type Path, type UseFormSetError } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -35,11 +35,14 @@ const companySchema = credentials.extend({
 
 /**
  * Buyer sign-up from Figma "Buyer – Sign up (Individual / Company) (Light)".
- * Seller sign-up follows "Seller – Sign up", in the light style. There is one
- * seller type, so the design's "Parts seller / Manufacturer" switch is left out.
+ * Seller sign-up follows "Seller – Sign up", in the light style, with the
+ * design's "Parts seller / Manufacturer" switch (developer decision, 6 Dec
+ * 2026: manufacturers are a second kind of seller account, chosen here and
+ * fixed).
  */
 export function SignupForm(props: { side: "buyer"; accountType: AccountType } | { side: "seller" }) {
   const seller = props.side === "seller";
+  const [sellerKind, setSellerKind] = useState<SellerKind>("seller");
   return (
     <SignedOutOnly side={props.side}>
       <div className="flex flex-col">
@@ -47,7 +50,11 @@ export function SignupForm(props: { side: "buyer"; accountType: AccountType } | 
           <div className="mb-5">
             <AccountTypeTabs current={props.accountType} />
           </div>
-        ) : null}
+        ) : (
+          <div className="mb-5">
+            <SellerKindSwitch value={sellerKind} onChange={setSellerKind} />
+          </div>
+        )}
         {seller ? null : (
           <>
             <GoogleButton />
@@ -60,7 +67,7 @@ export function SignupForm(props: { side: "buyer"; accountType: AccountType } | 
           {props.side === "buyer" && props.accountType === "individual" ? (
             <IndividualForm />
           ) : (
-            <CompanyForm role={props.side} />
+            <CompanyForm role={props.side} sellerKind={sellerKind} />
           )}
         </div>
         <p className="mt-6 text-center text-sm leading-[normal] text-ink-tertiary">
@@ -100,6 +107,41 @@ function AccountTypeTabs({ current }: { current: AccountType }) {
         );
       })}
     </nav>
+  );
+}
+
+const SELLER_KINDS: { value: SellerKind; label: string; note: string }[] = [
+  { value: "seller", label: "Parts seller", note: "Answer quote requests, send quotations and sell to buyers." },
+  { value: "manufacturer", label: "Manufacturer", note: "Show your products as a catalogue. Buyers message you about bulk orders and meetings." },
+];
+
+/** Same look as the buyer's Individual / Company tabs; a choice in the form, not a page. */
+function SellerKindSwitch({ value, onChange }: { value: SellerKind; onChange: (kind: SellerKind) => void }) {
+  const current = SELLER_KINDS.find((kind) => kind.value === value) ?? SELLER_KINDS[0]!;
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div role="radiogroup" aria-label="Account type" className="flex gap-1 rounded-full border border-black/9 bg-black/4 p-1">
+        {SELLER_KINDS.map((kind) => {
+          const active = kind.value === value;
+          return (
+            <button
+              key={kind.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(kind.value)}
+              className={cn(
+                "flex h-[38px] flex-1 items-center justify-center rounded-full text-sm leading-[normal] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                active ? "bg-ink text-white" : "text-ink-secondary hover:text-ink",
+              )}
+            >
+              {kind.label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="px-1 text-[13px] leading-[1.45] text-ink-tertiary">{current.note}</p>
+    </div>
   );
 }
 
@@ -181,7 +223,7 @@ function IndividualForm() {
   );
 }
 
-function CompanyForm({ role }: { role: "buyer" | "seller" }) {
+function CompanyForm({ role, sellerKind = "seller" }: { role: "buyer" | "seller"; sellerKind?: SellerKind }) {
   const seller = role === "seller";
   const {
     register,
@@ -209,7 +251,7 @@ function CompanyForm({ role }: { role: "buyer" | "seller" }) {
       noValidate
       className="flex flex-col"
       onSubmit={handleSubmit(({ companyName, email, password }) =>
-        mutation.mutate({ role, fullName: companyName, email, password }),
+        mutation.mutate({ role, fullName: companyName, email, password, ...(seller ? { sellerKind } : {}) }),
       )}
     >
       <div className="flex flex-col gap-[18px]">
@@ -218,7 +260,7 @@ function CompanyForm({ role }: { role: "buyer" | "seller" }) {
             id="companyName"
             label="Company name"
             autoComplete="organization"
-            placeholder={seller ? "eg. Al Noor Spare Parts" : "eg. Al Hadi Garage"}
+            placeholder={seller ? (sellerKind === "manufacturer" ? "eg. Al Noor Industries" : "eg. Al Noor Spare Parts") : "eg. Al Hadi Garage"}
             error={errors.companyName?.message}
             {...register("companyName")}
           />

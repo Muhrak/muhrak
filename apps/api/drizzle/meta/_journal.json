@@ -225,6 +225,13 @@
       "when": 1796539810706,
       "tag": "0031_safe_earthquake",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796553211240,
+      "tag": "0032_wet_grey_gargoyle",
+      "breakpoints": true
     }
   ]
 }

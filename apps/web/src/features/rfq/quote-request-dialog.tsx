@@ -96,7 +96,7 @@ export function QuoteRequestDialog({ result, photo, onClose }: { result: QuoteTa
       onClose={onClose}
       // The scrim closes only on a real click outside the card (useBackdropClose).
       {...backdrop}
-      aria-label={sent ? "Request sent" : "Request a quote"}
+      aria-label={sent ? "Request sent" : result.seller.isManufacturer ? "Send an inquiry" : "Request a quote"}
       className="m-auto max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-[640px] overflow-y-auto rounded-[24px] border border-black/8 bg-white p-0 text-ink shadow-[0_30px_80px_rgba(10,11,18,0.18)] backdrop:bg-[rgba(10,11,18,0.45)] backdrop:backdrop-blur-[2px]"
     >
       {sent ? (
@@ -129,6 +129,8 @@ function FormView({
 }) {
   // One key per opened form: a double click or a retry sends the same key.
   const [requestKey] = useState(() => crypto.randomUUID());
+  // A manufacturer (6 Dec 2026): an inquiry answered in chat, never a quotation.
+  const inquiry = result.seller.isManufacturer;
   // The buyer's photo goes to this seller only if they keep this ticked (on by default).
   const [sharePhoto, setSharePhoto] = useState(true);
   const create = useCreateRfq();
@@ -187,9 +189,9 @@ function FormView({
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5 p-5 sm:p-7">
       <div className="flex items-start gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2 leading-[normal]">
-          <p className="text-[11px] tracking-[0.06em] text-ink-secondary">QUOTE REQUEST</p>
+          <p className="text-[11px] tracking-[0.06em] text-ink-secondary">{inquiry ? "INQUIRY TO A MANUFACTURER" : "QUOTE REQUEST"}</p>
           <h2 tabIndex={-1} autoFocus className="text-[22px] font-medium outline-none sm:text-[26px]">
-            Confirm your quote request
+            {inquiry ? "Confirm your inquiry" : "Confirm your quote request"}
           </h2>
         </div>
         <CloseButton onClose={onClose} />
@@ -338,7 +340,9 @@ function FormView({
       <div className="h-px w-full bg-black/8" />
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
-        <p className="flex-1 text-[13px] leading-[normal] text-ink-tertiary">Quote requests are free. You only pay if you order.</p>
+        <p className="flex-1 text-[13px] leading-[normal] text-ink-tertiary">
+          {inquiry ? "Inquiries are free. Talk about bulk orders or a meeting in chat." : "Quote requests are free. You only pay if you order."}
+        </p>
         <div className="flex gap-3">
           <button type="button" onClick={onClose} className={cn("flex-1 rounded-full border border-black/25 px-[18px] py-[14px] text-[15px] leading-[normal] font-medium text-ink-secondary hover:bg-black/4 sm:flex-none", focus)}>
             Cancel
@@ -352,7 +356,7 @@ function FormView({
               focus,
             )}
           >
-            {create.isPending ? "Sending…" : "Submit request"}
+            {create.isPending ? "Sending…" : inquiry ? "Send inquiry" : "Submit request"}
           </button>
         </div>
       </div>
@@ -378,11 +382,17 @@ function SentView({ rfq, onClose }: { rfq: BuyerRfq; onClose: () => void }) {
         <Image src="/landing/sparkle.svg" alt="" width={18} height={18} />
         <span className="h-1" />
         <h2 tabIndex={-1} autoFocus className="text-[24px] font-medium outline-none sm:text-[28px]">
-          Request sent to {rfq.seller.companyName}
+          {rfq.seller.isManufacturer ? "Inquiry sent to" : "Request sent to"} {rfq.seller.companyName}
         </h2>
         <p className="max-w-[480px] text-[15px] text-ink-tertiary">
-          They’ll reply with a price and delivery time in your Muhrak account. Your request {rfq.reference} closes by itself after {RFQ_EXPIRY_DAYS} days
-          without a reply.
+          {rfq.seller.isManufacturer ? (
+            <>They’ll reply in your messenger. Manufacturers don’t send quotations on Muhrak: talk to them about bulk orders, prices or a meeting.</>
+          ) : (
+            <>
+              They’ll reply with a price and delivery time in your Muhrak account. Your request {rfq.reference} closes by itself after {RFQ_EXPIRY_DAYS} days
+              without a reply.
+            </>
+          )}
         </p>
         <span className="h-1.5" />
       </div>

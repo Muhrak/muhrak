@@ -26,6 +26,7 @@ const account = (overrides: Partial<UserRow>): UserRow => ({
   passwordHash: "scrypt$00$00",
   fullName: "Muhrak Admin",
   role: "admin",
+  sellerKind: null,
   emailVerifiedAt: at,
   createdAt: at,
   updatedAt: at,

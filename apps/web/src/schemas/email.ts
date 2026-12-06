@@ -117,6 +117,8 @@ export const emailJobSchema = z.discriminatedUnion("template", [
       neededBy: z.string(),
       deliverTo: z.string(),
       inboxUrl: z.string().url(),
+      /** To a manufacturer (6 Dec 2026): an inquiry answered in chat, not a quote request. */
+      inquiry: z.boolean().default(false),
     }),
   }),
   z.object({

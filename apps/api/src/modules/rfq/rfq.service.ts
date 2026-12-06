@@ -21,7 +21,7 @@ import { badRequest, conflict, forbidden, notFound } from "../../shared/errors";
 import { enqueueJob, wakeWorker } from "../../shared/jobs";
 import { logger } from "../../shared/logger";
 import { getIdentificationPhotoUploads } from "../ai";
-import { getUsersByIds } from "../auth";
+import { getSellerKinds, getUsersByIds, isManufacturer } from "../auth";
 import { getLiveProductForRfq, getProductSnapshots } from "../catalog";
 import { getPostForReply, getPostReferences } from "../garage";
 import { sendGarageReplyEmail, sendNewRfqEmail } from "../notification";
@@ -115,7 +115,8 @@ async function baseFields(rows: RfqRow[], now: Date) {
 }
 
 async function toBuyerRfqs(rows: RfqRow[], now: Date): Promise<BuyerRfq[]> {
-  const [base, companies] = await Promise.all([baseFields(rows, now), getSellerCompanies(rows.map((row) => row.sellerUserId))]);
+  const sellerIds = rows.map((row) => row.sellerUserId);
+  const [base, companies, kinds] = await Promise.all([baseFields(rows, now), getSellerCompanies(sellerIds), getSellerKinds(sellerIds)]);
   return rows.map((row) => {
     const company = companies.get(row.sellerUserId);
     return {
@@ -125,6 +126,7 @@ async function toBuyerRfqs(rows: RfqRow[], now: Date): Promise<BuyerRfq[]> {
         companyName: company?.companyName ?? "Seller",
         city: company?.city ?? "",
         countryName: company ? GCC_COUNTRY_NAMES[company.country] : "",
+        isManufacturer: kinds.get(row.sellerUserId) === "manufacturer",
       },
     };
   });
@@ -207,6 +209,7 @@ export async function createRfq(buyerUserId: string, input: RfqCreateInput, now 
         neededBy: RFQ_NEEDED_BY_LABELS[created.neededBy],
         deliverTo: `${created.deliveryCity}, ${GCC_COUNTRY_NAMES[input.deliveryCountry]}`,
         rfqId: created.id,
+        inquiry: seller.sellerKind === "manufacturer",
       },
       tx,
     );
@@ -326,6 +329,8 @@ export async function listSellerRfqs(sellerUserId: string, query: RfqListQuery, 
  * - The details come from the post on the server, never from the seller.
  */
 export async function replyToGaragePost(sellerUserId: string, postId: string, now = new Date()): Promise<{ rfq: SellerRfq; created: boolean }> {
+  // A Garage reply leads to a quotation and an order: parts sellers only (6 Dec 2026).
+  if (await isManufacturer(sellerUserId)) throw forbidden("Garage replies are for parts sellers. Manufacturers reach buyers through their catalogue.");
   if (!(await isSellerVerified(sellerUserId))) {
     throw forbidden("Only verified sellers can reply to Garage posts. Finish your verification in the Seller Centre first.");
   }

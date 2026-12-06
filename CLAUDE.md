@@ -55,8 +55,11 @@ the web app for the start). Do not propose further merges or splits.
   the `ai` module and a queue job.
 - Background jobs run inside the API process (`apps/api/src/worker`), not a
   separate worker app (developer decision, 14 Nov 2026).
-- Roles: `buyer`, `seller`, `admin`. There is ONE seller type. Manufacturers,
-  distributors and suppliers are all `seller`. Do not add seller sub-types.
+- Roles: `buyer`, `seller`, `admin`. A seller account has a kind, chosen at
+  sign-up and fixed (developer decision, 6 Dec 2026; replaces "one seller
+  type"): `seller` (parts seller: quotations, orders) or `manufacturer` (a
+  catalogue and chat with buyers; no quotations, Garage replies or orders,
+  refused by the API). Stored in `users.seller_kind`. No further sub-types.
 - Admin is part of the web app (`apps/web`, pages under `/admin`), not a
   separate app (developer decision, 14 Nov 2026; replaces the separate
   `apps/admin` of 12 Nov). It is a third, fully isolated side: own login,

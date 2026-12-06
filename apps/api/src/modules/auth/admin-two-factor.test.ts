@@ -93,6 +93,7 @@ function admin(overrides: Partial<UserRow> = {}): UserRow {
     passwordHash: "scrypt$00$00",
     fullName: "Muhrak Admin",
     role: "admin",
+    sellerKind: null,
     emailVerifiedAt: new Date("2026-11-10T08:00:00Z"),
     totpSecret: totp.sealTotpKey(key),
     totpLastStep: null,

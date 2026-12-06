@@ -84,6 +84,8 @@ export const partSearchResultSchema = z.object({
     companyName: z.string(),
     city: z.string(),
     countryName: z.string(),
+    /** A manufacturer (6 Dec 2026): buyers send an inquiry and talk in chat; no quotations or orders. */
+    isManufacturer: z.boolean().default(false),
   }),
 });
 export type PartSearchResult = z.infer<typeof partSearchResultSchema>;

@@ -4,6 +4,14 @@ import { z } from "zod";
 export const roleSchema = z.enum(["buyer", "seller", "admin"]);
 export type Role = z.infer<typeof roleSchema>;
 
+/**
+ * What a seller account is (developer decision, 6 Dec 2026), chosen at
+ * sign-up and fixed: a parts seller (quotations and orders) or a
+ * manufacturer (a catalogue and chat with buyers; no quotations, no orders).
+ */
+export const sellerKindSchema = z.enum(["seller", "manufacturer"]);
+export type SellerKind = z.infer<typeof sellerKindSchema>;
+
 const emailSchema = z.string().trim().toLowerCase().email();
 const passwordSchema = z.string().min(10, "Password must be at least 10 characters").max(200);
 
@@ -12,6 +20,8 @@ export const registerSchema = z.object({
   password: passwordSchema,
   fullName: z.string().trim().min(2).max(120),
   role: z.enum(["buyer", "seller"]),
+  /** Sellers only (ignored for buyers); a seller who leaves it out is a parts seller. */
+  sellerKind: sellerKindSchema.optional(),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 // POST /v1/auth/register answers 202 with no body, whether or not the email
@@ -62,6 +72,8 @@ export const publicUserSchema = z.object({
   email: z.string(),
   fullName: z.string(),
   role: roleSchema,
+  /** Sellers only; null for buyers and admins (and in sessions saved before 6 Dec 2026). */
+  sellerKind: sellerKindSchema.nullable().default(null),
   createdAt: z.string(),
 });
 export type PublicUser = z.infer<typeof publicUserSchema>;

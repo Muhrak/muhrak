@@ -25,6 +25,8 @@ export const sellerDirectoryQuerySchema = z.object({
   /** Company name, brand, machine model or part number. */
   q: z.string().trim().max(60).optional(),
   category: z.string().uuid().optional(),
+  /** Only parts sellers, or only manufacturers (6 Dec 2026); left out = both. */
+  kind: z.enum(["seller", "manufacturer"]).optional(),
   sort: z.enum(["name", "newest"]).default("name"),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
@@ -45,6 +47,8 @@ export const sellerCardSchema = z.object({
   summary: z.string(),
   /** Verified in the last 30 days. */
   isNew: z.boolean(),
+  /** A manufacturer (6 Dec 2026): buyers send an inquiry and talk in chat; no quotations or orders. */
+  isManufacturer: z.boolean().default(false),
 });
 export type SellerCard = z.infer<typeof sellerCardSchema>;
 
@@ -71,6 +75,8 @@ export const publicSellerSchema = z.object({
   memberSince: z.string(),
   productCount: z.number().int(),
   categories: z.array(storefrontCategoryCountSchema),
+  /** A manufacturer (6 Dec 2026): buyers send an inquiry and talk in chat; no quotations or orders. */
+  isManufacturer: z.boolean().default(false),
 });
 export type PublicSeller = z.infer<typeof publicSellerSchema>;
 
@@ -136,6 +142,8 @@ export const publicProductResponseSchema = z.object({
     city: z.string(),
     countryName: z.string(),
     logoUrl: z.string().url().nullable(),
+    /** A manufacturer (6 Dec 2026): buyers send an inquiry and talk in chat; no quotations or orders. */
+    isManufacturer: z.boolean().default(false),
   }),
 });
 export type PublicProductResponse = z.infer<typeof publicProductResponseSchema>;

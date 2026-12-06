@@ -92,7 +92,7 @@ function Product({ data }: { data: PublicProductResponse }) {
     availability: product.availability,
     stockQuantity: product.stockQuantity,
     leadTimeDays: product.leadTimeDays,
-    seller: { id: seller.id, companyName: seller.companyName, city: seller.city, countryName: seller.countryName },
+    seller: { id: seller.id, companyName: seller.companyName, city: seller.city, countryName: seller.countryName, isManufacturer: seller.isManufacturer },
   };
 
   const unit = product.unit === "piece" ? "" : ` / ${UNIT_LABELS[product.unit].one}`;
@@ -123,9 +123,12 @@ function Product({ data }: { data: PublicProductResponse }) {
           }
         />
         <button type="button" onClick={requestQuote} className={detailActionClass}>
-          Request quote
+          {seller.isManufacturer ? "Send inquiry" : "Request quote"}
           <ActionArrow />
         </button>
+        {seller.isManufacturer ? (
+          <p className="-mt-3 text-[14px] leading-[1.5] text-ink-tertiary">From the manufacturer. Message them about bulk orders, prices or a meeting.</p>
+        ) : null}
       </div>
 
       {product.description ? <DetailText>{product.description}</DetailText> : null}
@@ -133,7 +136,7 @@ function Product({ data }: { data: PublicProductResponse }) {
       <FactList title="Part details" rows={details.map((row) => ({ label: row.label, value: <span className="whitespace-pre-line">{row.value}</span> }))} />
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-medium text-ink">Sold by</h2>
+        <h2 className="text-[15px] font-medium text-ink">{seller.isManufacturer ? "Manufacturer" : "Sold by"}</h2>
         <Link href={`/sellers/${seller.id}`} className={cn("group flex items-center gap-3.5 self-start rounded-[16px]", softFocus)}>
           <LogoTile name={seller.companyName} logoUrl={seller.logoUrl} className="size-12 shrink-0 rounded-[14px] border border-black/[0.06]" initialsClass="text-[17px]" />
           <span className="flex min-w-0 flex-col gap-0.5">

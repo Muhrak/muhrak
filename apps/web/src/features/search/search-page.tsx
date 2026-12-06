@@ -172,7 +172,8 @@ export function ResultRow({ result, onRequest }: { result: PartSearchResult; onR
           </a>
           <span className="text-ink-tertiary">
             {" "}
-            · {result.seller.city}, {result.seller.countryName}
+            · {result.seller.isManufacturer ? "Manufacturer · " : ""}
+            {result.seller.city}, {result.seller.countryName}
           </span>
         </p>
         {result.partNumber ? <p className="truncate text-[13px] text-ink-tertiary">Part no. {result.partNumber}</p> : null}
@@ -185,7 +186,7 @@ export function ResultRow({ result, onRequest }: { result: PartSearchResult; onR
           <p className="text-[13px] text-ink-tertiary">{availability(result)}</p>
         </div>
         <button type="button" onClick={onRequest} className={cn("w-full shrink-0 rounded-full bg-ink px-[22px] py-3 text-sm leading-[normal] font-medium whitespace-nowrap text-white hover:opacity-90 md:w-auto", focus)}>
-          Request quote
+          {result.seller.isManufacturer ? "Send inquiry" : "Request quote"}
         </button>
       </div>
     </div>

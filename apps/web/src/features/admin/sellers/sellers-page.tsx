@@ -83,7 +83,7 @@ function Queue() {
               <Avatar name={seller.companyName} />
               <div className="flex min-w-[180px] flex-1 flex-col gap-0.5 leading-[normal]">
                 <p className="text-[15px] font-medium text-text-strong">{seller.companyName}</p>
-                <p className="text-[13px] text-text-subtle">{place(seller.country, seller.city)}</p>
+                <p className="text-[13px] text-text-subtle">{kindPrefix(seller.sellerKind)}{place(seller.country, seller.city)}</p>
               </div>
               <p className="w-48 text-sm text-text-body max-md:hidden">{seller.documents.map((type) => DOC_SHORT[type]).join(", ")}</p>
               <p className="w-32 text-sm text-text-subtle">Waiting {waitingFor(seller.submittedAt)}</p>
@@ -122,7 +122,7 @@ function UpdatesQueue() {
             <Avatar name={seller.companyName} />
             <div className="flex min-w-[180px] flex-1 flex-col gap-0.5 leading-[normal]">
               <p className="text-[15px] font-medium text-text-strong">{seller.companyName}</p>
-              <p className="text-[13px] text-text-subtle">{place(seller.country, seller.city)}</p>
+              <p className="text-[13px] text-text-subtle">{kindPrefix(seller.sellerKind)}{place(seller.country, seller.city)}</p>
             </div>
             <p className="w-32 text-sm text-text-subtle">Waiting {waitingFor(seller.updateSubmittedAt)}</p>
             <Link
@@ -199,7 +199,7 @@ function AllSellers() {
                     <Avatar name={seller.companyName} size={34} />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="truncate text-[15px] font-medium text-text-strong">{seller.companyName}</span>
-                      <span className="truncate text-[13px] text-text-subtle">{seller.email}</span>
+                      <span className="truncate text-[13px] text-text-subtle">{kindPrefix(seller.sellerKind)}{seller.email}</span>
                     </span>
                   </Link>
                 </td>
@@ -233,4 +233,9 @@ function LoadMore({ onClick, busy }: { onClick: () => void; busy: boolean }) {
       {busy ? "Loading…" : "Load more"}
     </button>
   );
+}
+
+/** "Manufacturer · " before the place or email of a manufacturer account (6 Dec 2026); nothing for a parts seller. */
+function kindPrefix(kind: "seller" | "manufacturer"): string {
+  return kind === "manufacturer" ? "Manufacturer · " : "";
 }

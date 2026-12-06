@@ -6,7 +6,7 @@ import { useCurrentUser } from "@/features/auth/hooks";
 import { useProductsPreview } from "@/features/catalog/api";
 import { priceLabel, ProductStatusChip } from "@/features/catalog/parts";
 import { useSellerRfqsPreview } from "@/features/rfq/api";
-import { quantityLabel, sellerStatus, statusIcon } from "@/features/rfq/parts";
+import { inquiryStatus, quantityLabel, sellerStatus, statusIcon } from "@/features/rfq/parts";
 import { useSellerAccount } from "@/features/seller/api";
 import { SellerSales } from "@/features/order/seller-sales";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,10 @@ import { StatusIcon } from "@/components/ui/status-icon";
  * profile and disappears once every step is done; the numbers and the two
  * panels show the seller's live products and quote requests. Sales and
  * money (6 Dec 2026): features/order/seller-sales.tsx.
+ *
+ * A manufacturer (6 Dec 2026) gets the same overview without sales and
+ * money (no orders on Muhrak): live products, buyers' inquiries (each opens
+ * its conversation in Messages) and their products.
  */
 export function SellerDashboard() {
   const user = useCurrentUser("seller");
@@ -26,6 +30,7 @@ export function SellerDashboard() {
   const products = useProductsPreview();
   const rfqs = useSellerRfqsPreview();
   if (!user) return null;
+  const manufacturer = user.sellerKind === "manufacturer";
 
   const productCounts = products.data?.counts;
   const totalProducts = productCounts ? productCounts.all + productCounts.archived : 0;
@@ -63,21 +68,23 @@ export function SellerDashboard() {
             value: live,
             note: live > 0 ? "Buyers can find these" : totalProducts > 0 ? "Publish a product to go live" : "Add a product to go live",
           },
-          { label: "Quote requests", value: openRfqs, note: openRfqs > 0 ? "Waiting for your reply" : "New requests from buyers" },
+          manufacturer
+            ? { label: "Inquiries", value: rfqs.data?.counts.all ?? 0, note: "From buyers, answered in Messages" }
+            : { label: "Quote requests", value: openRfqs, note: openRfqs > 0 ? "Waiting for your reply" : "New requests from buyers" },
           { label: "Store views", value: 0, note: "Last 30 days" },
         ]}
       />
-      {/* Sales and money from the seller's own orders (developer request, 6 Dec 2026). */}
-      <SellerSales />
+      {/* Sales and money from the seller's own orders (developer request, 6 Dec 2026); manufacturers have no orders. */}
+      {manufacturer ? null : <SellerSales />}
       <PanelRow>
         {rfqs.data && rfqs.data.items.length > 0 ? (
-          <ListPanel title="Quote requests" link={{ href: "/seller/rfq-inbox", label: "View all" }}>
+          <ListPanel title={manufacturer ? "Inquiries" : "Quote requests"} link={manufacturer ? { href: "/seller/messages", label: "Messages" } : { href: "/seller/rfq-inbox", label: "View all" }}>
             {rfqs.data.items.map((rfq) => {
-              const status = sellerStatus(rfq.status);
+              const status = manufacturer ? inquiryStatus() : sellerStatus(rfq.status);
               return (
                 <ListRow
                   key={rfq.id}
-                  href={`/seller/rfq-inbox?id=${encodeURIComponent(rfq.id)}`}
+                  href={manufacturer ? `/seller/messages?rfq=${encodeURIComponent(rfq.id)}` : `/seller/rfq-inbox?id=${encodeURIComponent(rfq.id)}`}
                   photo={rfq.product?.photoUrl ?? null}
                   title={rfq.partName}
                   meta={`${rfq.reference} · ${quantityLabel(rfq.quantity, rfq.unit)} · ${rfq.deliveryCity}`}
@@ -88,11 +95,11 @@ export function SellerDashboard() {
           </ListPanel>
         ) : (
           <EmptyPanel
-            title="Quote requests"
-            link={{ href: "/seller/rfq-inbox", label: "View all" }}
+            title={manufacturer ? "Inquiries" : "Quote requests"}
+            link={manufacturer ? { href: "/seller/messages", label: "Messages" } : { href: "/seller/rfq-inbox", label: "View all" }}
             icon="empty-message"
-            emptyTitle="No quote requests yet"
-            emptyText="When a buyer asks for a price, it shows up here."
+            emptyTitle={manufacturer ? "No inquiries yet" : "No quote requests yet"}
+            emptyText={manufacturer ? "When a buyer asks about one of your products, it shows up here." : "When a buyer asks for a price, it shows up here."}
           />
         )}
         {products.data && products.data.items.length > 0 ? (

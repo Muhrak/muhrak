@@ -16,7 +16,7 @@ import type { QuotationItemRow, QuotationRow } from "../../db/schema";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../../shared/errors";
 import { enqueueJob, wakeWorker } from "../../shared/jobs";
 import { logger } from "../../shared/logger";
-import { getUsersByIds } from "../auth";
+import { getUsersByIds, isManufacturer } from "../auth";
 import { sendNewQuoteEmail } from "../notification";
 import { getRfqForQuote, markRfqQuoted } from "../rfq";
 import { getSellerForQuote } from "../seller";
@@ -187,7 +187,12 @@ async function one(rows: QuotationRow[], now: Date): Promise<Quote> {
 /** Thrown inside the send transaction to undo it (a form key reused for another request raced in). */
 class KeyRace extends Error {}
 
+/** A manufacturer answers buyers in chat only (developer decision, 6 Dec 2026). */
+export const MANUFACTURER_NO_QUOTES = "Manufacturers do not send quotations on Muhrak. Reply to the buyer in Messages.";
+
 export async function createQuote(sellerUserId: string, input: QuoteCreateInput, now = new Date()): Promise<{ quote: Quote; created: boolean }> {
+  // Server-side, whatever the web app shows: a manufacturer account never quotes (and so never gets an order).
+  if (await isManufacturer(sellerUserId)) throw forbidden(MANUFACTURER_NO_QUOTES);
   // Same form sent again (double click, retry after a lost answer): the first quotation.
   const repeat = await repo.findByKey(sellerUserId, input.quoteKey);
   if (repeat) return { quote: await sameForm(repeat, input, now), created: false };

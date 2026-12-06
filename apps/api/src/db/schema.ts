@@ -11,6 +11,13 @@ import { type AnyPgColumn, bigint, boolean, check, index, integer, jsonb, pgEnum
 // ---------------------------------------------------------------- auth
 
 export const userRole = pgEnum("user_role", ["buyer", "seller", "admin"]);
+/**
+ * Sellers only (developer decision, 6 Dec 2026, replaces "one seller type"):
+ * chosen at sign-up and fixed. A manufacturer lists products as a catalogue
+ * and talks to buyers in chat (bulk orders, meetings), but never sends
+ * quotations or takes orders on Muhrak.
+ */
+export const sellerKind = pgEnum("seller_kind", ["seller", "manufacturer"]);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -18,6 +25,8 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   fullName: text("full_name").notNull(),
   role: userRole("role").notNull(),
+  /** Sellers only: "seller" (parts seller) or "manufacturer"; null for buyers and admins. */
+  sellerKind: sellerKind("seller_kind"),
   /**
    * Set when the user opens the link in the verification email (or resets
    * their password, which also proves they own the inbox). Null = cannot
@@ -60,6 +69,9 @@ export const users = pgTable("users", {
   index("users_created_idx").on(table.createdAt, table.id),
   // Suspended accounts (few): the public pages leave their sellers out.
   index("users_suspended_idx").on(table.id).where(sql`${table.suspendedAt} is not null`),
+  // Manufacturers (few): the Sellers directory filter.
+  index("users_manufacturer_idx").on(table.id).where(sql`${table.sellerKind} = 'manufacturer'`),
+  check("users_seller_kind", sql`(${table.role} = 'seller') = (${table.sellerKind} IS NOT NULL)`),
 ]);
 
 /**
