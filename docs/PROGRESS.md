@@ -1522,6 +1522,10 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   (no schema change), so adding a country later is a change to that file
   and the copy. Sample seller cards moved to Omani cities.
 
+### Product page photo no longer sticky (Sun 6 Dec, developer request)
+- On product pages and Garage posts (shared `DetailPage`), the photo stays
+  in its place and scrolls with the page instead of following the scroll.
+
 ## Decisions and rules (the developer set these; do not change without asking)
 
 Design:

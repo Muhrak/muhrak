@@ -34,7 +34,8 @@ export function DetailPage({
         {back.label}
       </Link>
       <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-20">
-        <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">{gallery}</div>
+        {/* The photo stays in its place and scrolls with the page, not following it (developer request, 6 Dec 2026). */}
+        <div className="min-w-0 lg:self-start">{gallery}</div>
         <div className="flex min-w-0 flex-col gap-10 lg:pt-6">{children}</div>
       </div>
       {below}
