@@ -1,7 +1,8 @@
 import { BanIcon, CircleXIcon, ClockIcon, ClockOffIcon, type IconComponent, InboxIcon, ReceiptIcon, ReplyIcon } from "@/components/icons/status-icons";
 import { RFQ_NEEDED_BY_LABELS, UNIT_LABELS, type RfqStatus, type ProductUnit, type RfqNeededBy } from "@/schemas";
 import { cn } from "@/lib/utils";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import type { BadgeTone } from "@/components/ui/badge";
+import { Stamp } from "@/components/ui/stamp";
 import type { StatusIconInfo } from "@/components/ui/status-icon";
 
 /** Pieces shared by the buyer "Inquiries & RFQs" and the seller "RFQ Inbox" pages. */
@@ -55,9 +56,9 @@ export function statusIcon(status: { label: string; tone: Tone; icon: IconCompon
   return { label: status.label, tone: status.mark ?? BADGE[status.tone], icon: status.icon };
 }
 
-/** Small status pill ("Waiting", "Replied", "Closed"): the shared Muhrak Badge. */
+/** Small status stamp ("Waiting", "Replied", "Closed"). */
 export function RfqChip({ tone, children }: { tone: Tone; children: string }) {
-  return <Badge tone={BADGE[tone]}>{children}</Badge>;
+  return <Stamp tone={BADGE[tone]}>{children}</Stamp>;
 }
 
 /** Status for the buyer (the person waiting for a price). */

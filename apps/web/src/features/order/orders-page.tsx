@@ -1,5 +1,6 @@
 "use client";
 
+import { Stamp } from "@/components/ui/stamp";
 import { InlineAlert } from "@/components/ui/alert";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
@@ -199,6 +200,18 @@ function OrderDetail({ side, id, checking, onBack }: { side: PortalSide; id: str
 // ---------------------------------------------------------------- buyer
 
 
+/** The finished order, stamped (developer request, 6 Dec 2026): "ORDER COMPLETED" in green, then a plain note. */
+function OrderCompleteStamp({ note }: { note?: string }) {
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-6 gap-y-3 py-2 pl-1">
+      <Stamp tone="success" size="lg">
+        Order completed
+      </Stamp>
+      {note ? <p className="text-[15px] text-text-body">{note}</p> : null}
+    </div>
+  );
+}
+
 const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 
 /** The buyer's problem report, and Muhrak's decision once an admin resolved it. */
@@ -378,7 +391,7 @@ function BuyerCashState({ order }: { order: Order }) {
       return (
         <div className="flex flex-col gap-3">
           {problem}
-          <InlineAlert tone="success" title="Order complete. Thank you for ordering on Muhrak." />
+          <OrderCompleteStamp note="Thank you for ordering on Muhrak." />
         </div>
       );
     case "cancelled": {
@@ -604,7 +617,7 @@ function SellerCashState({ order }: { order: Order }) {
       return (
         <div className="flex flex-col gap-3">
           {problem}
-          <InlineAlert tone="success" title="Order complete." />
+          <OrderCompleteStamp />
         </div>
       );
     case "cancelled": {

@@ -1,14 +1,15 @@
 import type { IconComponent } from "@/components/icons/status-icons";
 import { cn } from "@/lib/utils";
-import { Badge, type BadgeTone } from "./badge";
+import type { BadgeTone } from "./badge";
+import { Stamp } from "./stamp";
 
 /**
  * A status shown as an icon (developer request, 2 Dec 2026, Buyer Centre
  * first): in lists, only the status icon in the tone's colour (no round
  * mark since 6 Dec 2026);
  * the label shows at once on hover or when its row has keyboard focus (and is read out by
- * screen readers). On a detail page (`withLabel`), the full Badge with the
- * icon and the words, so the buyer learns what each icon means.
+ * screen readers). On a detail page (`withLabel`), the words as a rubber
+ * stamp (components/ui/stamp.tsx, 6 Dec 2026).
  */
 
 /** The icon's colour per tone (the text tones of the Badge, but stronger so a small icon reads). */
@@ -50,9 +51,9 @@ export function StatusIcon({
   const Icon = status.icon;
   if (withLabel) {
     return (
-      <Badge tone={status.tone} icon={<Icon strokeWidth={2} />} className={className}>
+      <Stamp tone={status.tone} className={className}>
         {status.label}
-      </Badge>
+      </Stamp>
     );
   }
   // Only the icon in its tone's colour: no round, tint or edge (developer request, 6 Dec 2026).

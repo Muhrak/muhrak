@@ -9,18 +9,14 @@ import {
   type IconComponent,
 } from "@/components/icons/status-icons";
 import { cn } from "@/lib/utils";
-import { STAMP, STAMP_INK, type BadgeTone } from "./badge";
 
 /**
  * Muhrak's inline alert, also called a status banner (developer request,
  * 6 Dec 2026): a message that sits inside the page, not a dialog. One
  * component for every one of them ("Order complete.", a form error, "Saved
- * as a draft, but ...", the chat safety warning), so they all look the same.
- *
- * Stamped look, the same stamp as the status badges (components/ui/badge.tsx):
- * the tone's ink for the border, a thin second line inside it, the icon and
- * the message; a faint wash of the ink behind. Details under the message
- * stay in the body grey so they read easily.
+ * as a draft, but ...", the chat safety warning), so they all look the same:
+ * a soft tinted box with a hairline edge, like the status badges, and the
+ * tone's icon from Muhrak's icon pack.
  *
  * Tones: success (green), error (red), warning (Muhrak orange), info (sky
  * blue), wait (grey clock: with the other person), loading (grey, turning).
@@ -31,13 +27,13 @@ import { STAMP, STAMP_INK, type BadgeTone } from "./badge";
 
 export type AlertTone = "success" | "error" | "warning" | "info" | "wait" | "loading";
 
-const TONES: Record<AlertTone, { ink: BadgeTone; icon: IconComponent; spin?: boolean }> = {
-  success: { ink: "success", icon: CircleCheckIcon },
-  error: { ink: "danger", icon: CircleAlertIcon },
-  warning: { ink: "warning", icon: TriangleAlertIcon },
-  info: { ink: "info", icon: InfoIcon },
-  wait: { ink: "neutral", icon: ClockIcon },
-  loading: { ink: "neutral", icon: LoaderIcon, spin: true },
+const TONES: Record<AlertTone, { surface: string; icon: IconComponent; colour: string }> = {
+  success: { surface: "from-success/8 to-success/14 ring-success/22", icon: CircleCheckIcon, colour: "text-[#15803d]" },
+  error: { surface: "from-destructive/6 to-destructive/11 ring-destructive/20", icon: CircleAlertIcon, colour: "text-destructive" },
+  warning: { surface: "from-admin-orange/7 to-admin-orange/13 ring-admin-orange/24", icon: TriangleAlertIcon, colour: "text-admin-orange" },
+  info: { surface: "from-sky-blue/7 to-sky-blue/13 ring-sky-blue/22", icon: InfoIcon, colour: "text-sky-blue" },
+  wait: { surface: "from-black/[0.025] to-black/[0.05] ring-black/8", icon: ClockIcon, colour: "text-text-muted" },
+  loading: { surface: "from-black/[0.025] to-black/[0.05] ring-black/8", icon: LoaderIcon, colour: "animate-spin text-text-muted" },
 };
 
 /** On the admin login's black page: the same tones, lighter, on a dark glass. */
@@ -76,15 +72,15 @@ export function InlineAlert({
     <div
       role={tone === "error" ? "alert" : "status"}
       className={cn(
-        "flex items-start",
-        darkStyle ? cn("ring-1 ring-inset", darkStyle.surface) : cn(STAMP, STAMP_INK[style.ink]),
-        small ? "gap-2.5 rounded-[10px] px-3.5 py-3" : "gap-3 rounded-[12px] px-4 py-3.5",
+        "flex items-start ring-1 ring-inset",
+        darkStyle ? darkStyle.surface : cn("bg-linear-to-b shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]", style.surface),
+        small ? "gap-2.5 rounded-[12px] px-3.5 py-3" : "gap-3 rounded-[16px] px-4 py-3.5",
         className,
       )}
     >
-      <Icon aria-hidden strokeWidth={1.75} className={cn("shrink-0", small ? "mt-px size-[18px]" : "size-5", darkStyle?.colour, style.spin && "animate-spin")} />
+      <Icon aria-hidden strokeWidth={1.75} className={cn("shrink-0", small ? "mt-px size-[18px]" : "size-5", darkStyle ? darkStyle.colour : style.colour)} />
       <div className={cn("flex min-w-0 flex-1 flex-col", small ? "gap-1" : "gap-2")}>
-        <div className={cn("leading-snug break-words", small ? "text-sm font-medium" : "text-[15px] font-semibold", dark && "text-white")}>{title}</div>
+        <div className={cn("leading-snug break-words", small ? "text-sm" : "text-[15px] font-medium", dark ? "text-white" : "text-text-strong")}>{title}</div>
         {children}
       </div>
       {action ? <div className="flex shrink-0 items-center self-center">{action}</div> : null}

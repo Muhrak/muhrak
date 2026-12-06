@@ -1476,13 +1476,18 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - Same day, follow-up (developer request): the status icon in lists is only
   the icon (22 px) in its tone's colour, with no round, tint or edge. On
   photos (Garage cards) the frosted glass ring stays so the icon can be seen.
-- Same day, follow-up (developer request): status badges and inline alerts
-  share one stamped look (`STAMP` / `STAMP_INK` in `components/ui/badge.tsx`):
-  border in the tone's colour, a thin second line inside it, a faint wash of
-  the same colour, and the icon and words in that colour. Badges have spaced
-  capitals and are 176 x 24 px, all the same size; alerts keep sentence case,
-  with details under the message in body grey. Production build checked:
-  all stamp classes are generated.
+- Same day, follow-up (developer request, from rubber-stamp pictures): a
+  real rubber stamp, `Stamp` (`components/ui/stamp.tsx`), Muhrak's own drawing.
+  It has heavy spaced capitals inside a thick ink border with a thin second
+  line inside, no fill, a slight tilt, and worn ink (`stamp-worn` in
+  globals.css: a streaky noise mask built in an SVG, no image file). Every
+  status shown with words uses it (`StatusIcon withLabel`, `RfqChip`; the
+  "sm" stamp is 196 x 26 px, all the same size). The finished order shows a
+  large green "ORDER COMPLETED" stamp (buyer: with "Thank you for ordering
+  on Muhrak."). Other messages (form errors, notices) stay plain
+  `InlineAlert` tinted boxes, and `Badge` stays the pill (only the
+  maintenance "Back by" uses it). Production build passes; not yet checked
+  on screen.
 
 ## Decisions and rules (the developer set these; do not change without asking)
 
