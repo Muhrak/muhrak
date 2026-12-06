@@ -1,10 +1,10 @@
 "use client";
 
-import { GCC_COUNTRY_NAMES, SELLER_COVER, type SellerAccount } from "@/schemas";
-import { CircleCheck, ImagePlus, Minus, Plus } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { SELLER_COVER } from "@/schemas";
+import { ImagePlus, Minus, Plus } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useToast } from "@/components/ui/toast";
-import { SellerCardFace, softCard } from "@/features/storefront/soft";
+import { SellerCover } from "@/features/storefront/soft";
 import { uploadFile } from "@/features/upload/upload-file";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -12,12 +12,12 @@ import { useSetCover } from "./api";
 import { focusRing, StatusChip } from "./parts";
 
 /**
- * Store cover photo (developer request, 6 Dec 2026), on the Company profile
- * page with the logo (moved from Verification the same day): needed at
+ * Store cover photo (developer request, 6 Dec 2026), in the Company profile
+ * store preview card with the logo (moved from Verification the same day): needed at
  * verification and required to submit. It fills the seller's card in the
  * Sellers directory, with the logo on a white tab at the bottom left.
  *
- * The seller frames the photo INSIDE a live copy of their card (drag to
+ * The seller frames the photo INSIDE the cover area of the preview (drag to
  * move, slider or +/- to zoom), so they see exactly what buyers will see.
  * The browser then draws exactly that part at SELLER_COVER size (3:2,
  * 1200 × 800) and uploads it; the API checks the shape and size again and
@@ -112,8 +112,33 @@ async function renderCover(picked: Picked, frame: Frame): Promise<File> {
 /** Where the Verification page links to when the cover is missing. */
 export const COVER_SECTION_ID = "store-cover";
 
-export function CoverPhotoSection({ account, logoUrl }: { account: SellerAccount; /** The logo shown on the preview (a just-picked, unsaved one included). */ logoUrl: string | null }) {
-  const { profile, verification } = account;
+/**
+ * The top of the Company profile's store preview card (developer request,
+ * 6 Dec 2026: no separate section; the cover sits with the logo): the cover
+ * photo full width with the logo on its white tab, exactly like the
+ * directory card, then the logo and cover buttons. Choosing a photo turns
+ * the cover into the framing area (drag, arrow keys, zoom) with Save /
+ * Cancel underneath. The cover is saved on its own (PUT /v1/seller/cover),
+ * not with the form's "Save changes".
+ */
+export function StoreCoverEditor({
+  hasProfile,
+  name,
+  coverUrl,
+  coverMissing,
+  logoUrl,
+  logoAction,
+}: {
+  /** The company profile is saved (a cover needs one). */
+  hasProfile: boolean;
+  name: string;
+  coverUrl: string | null;
+  coverMissing: boolean;
+  /** The logo shown on the cover (a just-picked, unsaved one included). */
+  logoUrl: string | null;
+  /** The "Add logo / Change logo" button, from the profile form. */
+  logoAction: ReactNode;
+}) {
   const toast = useToast();
   const setCover = useSetCover();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -132,15 +157,6 @@ export function CoverPhotoSection({ account, logoUrl }: { account: SellerAccount
   useEffect(() => {
     if (window.location.hash === `#${COVER_SECTION_ID}`) document.getElementById(COVER_SECTION_ID)?.scrollIntoView({ block: "start" });
   }, []);
-
-  if (!profile) {
-    return (
-      <section id={COVER_SECTION_ID} aria-label="Store cover photo" className="flex scroll-mt-6 flex-col gap-2 rounded-[24px] bg-panel px-5 py-[22px] shadow-raised sm:px-6">
-        <h2 className="text-lg leading-[normal] font-medium text-text-strong">Store cover photo</h2>
-        <p className="text-sm leading-normal text-text-muted">Save your company details first, then add the cover photo for your store card.</p>
-      </section>
-    );
-  }
 
   async function choose(file: File) {
     setError(undefined);
@@ -162,7 +178,7 @@ export function CoverPhotoSection({ account, logoUrl }: { account: SellerAccount
   function onDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDragging(false);
-    if (busy) return;
+    if (busy || !hasProfile) return;
     const file = event.dataTransfer.files[0];
     if (file) void choose(file);
   }
@@ -245,7 +261,7 @@ export function CoverPhotoSection({ account, logoUrl }: { account: SellerAccount
       const uploadId = await uploadFile("seller", "seller_cover", file);
       await setCover.mutateAsync(uploadId);
       setPicked(null);
-      toast.success("Cover photo saved.", "This is how your card looks in the Sellers directory.");
+      toast.success("Cover photo saved.", "Buyers see it on your card in the Sellers directory.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : err instanceof Error && err.message ? err.message : "The upload did not finish. Please try again.");
     } finally {
@@ -277,68 +293,33 @@ export function CoverPhotoSection({ account, logoUrl }: { account: SellerAccount
     </div>
   ) : undefined;
 
-  const place = [profile.city, GCC_COUNTRY_NAMES[profile.country]].filter(Boolean).join(", ");
-  const hasCover = Boolean(profile.cover);
+  const smallButton = cn(
+    "inline-flex h-[34px] items-center justify-center rounded-full border border-black/25 px-3.5 text-[13px] leading-[normal] font-medium text-text-strong hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-50",
+    focusRing,
+  );
 
   return (
-    <section
+    <div
       id={COVER_SECTION_ID}
-      aria-label="Store cover photo"
+      className="flex scroll-mt-6 flex-col"
       onDragOver={(event) => {
         event.preventDefault();
-        if (!busy) setDragging(true);
+        if (!busy && hasProfile) setDragging(true);
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
-      className={cn(
-        "flex scroll-mt-6 flex-col gap-6 rounded-[24px] bg-panel px-5 py-[22px] shadow-raised sm:px-6 lg:flex-row lg:items-center",
-        dragging && "ring-2 ring-side-accent/60",
-      )}
     >
-      <div className="w-full max-w-[340px] shrink-0 self-center">
-        <div className={cn("flex flex-col overflow-hidden", softCard)}>
-          <SellerCardFace
-            name={profile.companyName}
-            logoUrl={logoUrl}
-            coverUrl={profile.cover?.url ?? null}
-            photo={photo}
-            summary={profile.about.replace(/\s+/g, " ").trim()}
-            place={place}
-            productCount={null}
-          />
-        </div>
-        <p className="mt-2 text-center text-xs text-text-subtle">{picked ? "Drag the photo to frame it" : "Your card in the Sellers directory"}</p>
-      </div>
+      <SellerCover name={name} logoUrl={logoUrl} coverUrl={coverUrl} photo={photo} className={cn(dragging && "ring-2 ring-inset ring-side-accent/70")} />
 
-      <div className="flex min-w-0 flex-1 flex-col gap-3 leading-[normal]">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="text-lg font-medium text-text-strong">Store cover photo</h2>
-          {/* Icon only (developer rule, 6 Dec 2026): the words show on hover and to screen readers. */}
-          {verification.coverMissing ? (
-            <StatusChip compact tip="right" tone="warning" icon={ImagePlus}>Required for verification</StatusChip>
-          ) : (
-            <StatusChip compact tip="right" tone="success" icon={CircleCheck}>Added</StatusChip>
-          )}
-        </div>
-        <p className="text-sm leading-normal text-text-muted">
-          Buyers see it on your card in the Sellers directory, behind your logo. Use a photo of your shop, warehouse or parts: landscape, at
-          least {SELLER_COVER.minWidth} × {SELLER_COVER.minHeight} pixels. You frame it to the card before it is saved.
-        </p>
-
+      <div className="flex flex-col gap-2.5 px-7 pt-4">
         {picked ? (
           <>
-            <div className="flex items-center gap-3 pt-1">
-              <label htmlFor={zoomId} className="text-sm font-medium text-text-strong">
+            <div className="flex items-center gap-2.5">
+              <label htmlFor={zoomId} className="text-[13px] font-medium text-text-strong">
                 Zoom
               </label>
-              <button
-                type="button"
-                aria-label="Zoom out"
-                onClick={() => zoomTo(frame.zoom - 0.1)}
-                disabled={busy || frame.zoom <= 1}
-                className={cn("flex size-8 items-center justify-center rounded-full border border-black/20 text-text-strong hover:bg-black/4 disabled:opacity-40", focusRing)}
-              >
-                <Minus aria-hidden className="size-4" />
+              <button type="button" aria-label="Zoom out" onClick={() => zoomTo(frame.zoom - 0.1)} disabled={busy || frame.zoom <= 1} className={cn(smallButton, "size-[30px] px-0")}>
+                <Minus aria-hidden className="size-3.5" />
               </button>
               <input
                 id={zoomId}
@@ -351,59 +332,57 @@ export function CoverPhotoSection({ account, logoUrl }: { account: SellerAccount
                 onChange={(event) => zoomTo(Number(event.target.value))}
                 className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[var(--color-side-accent)] disabled:cursor-not-allowed"
               />
-              <button
-                type="button"
-                aria-label="Zoom in"
-                onClick={() => zoomTo(frame.zoom + 0.1)}
-                disabled={busy || frame.zoom >= picked.maxZoom}
-                className={cn("flex size-8 items-center justify-center rounded-full border border-black/20 text-text-strong hover:bg-black/4 disabled:opacity-40", focusRing)}
-              >
-                <Plus aria-hidden className="size-4" />
+              <button type="button" aria-label="Zoom in" onClick={() => zoomTo(frame.zoom + 0.1)} disabled={busy || frame.zoom >= picked.maxZoom} className={cn(smallButton, "size-[30px] px-0")}>
+                <Plus aria-hidden className="size-3.5" />
               </button>
             </div>
             <p className="text-xs leading-normal text-text-subtle">
-              Keep the important part away from the bottom left: your logo sits there.
-              {picked.maxZoom <= 1 ? " This photo cannot be zoomed: it is just big enough." : ""}
+              Drag the photo to frame it. Keep the important part away from the bottom left: your logo sits there.
             </p>
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={save}
                 disabled={busy}
-                className={cn("flex h-11 items-center justify-center rounded-full bg-side-accent px-6 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
+                className={cn("inline-flex h-[34px] items-center justify-center rounded-full bg-side-accent px-4 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
               >
-                {busy ? "Saving…" : "Save cover photo"}
+                {busy ? "Saving…" : "Save cover"}
               </button>
-              <button
-                type="button"
-                onClick={cancel}
-                disabled={busy}
-                className={cn("flex h-11 items-center justify-center rounded-full border border-black/30 px-5 text-sm font-medium text-text-strong hover:bg-black/4 disabled:opacity-60", focusRing)}
-              >
+              <button type="button" onClick={cancel} disabled={busy} className={smallButton}>
                 Cancel
               </button>
             </div>
           </>
         ) : (
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {logoAction}
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              className={cn("flex h-11 items-center justify-center rounded-full bg-sidebar-bg px-5 text-sm font-medium text-white hover:opacity-90", focusRing)}
+              disabled={!hasProfile}
+              title={hasProfile ? `Landscape, at least ${SELLER_COVER.minWidth} × ${SELLER_COVER.minHeight} pixels. JPG, PNG or WebP.` : "Save your company details first"}
+              className={smallButton}
             >
-              {hasCover ? "Change cover photo" : "Choose a photo"}
+              {coverUrl ? "Change cover" : "Add cover photo"}
             </button>
-            <span className="text-xs text-text-subtle">JPG, PNG or WebP, or drop it here</span>
+            {/* Icon only (developer rule, 6 Dec 2026): the words show on hover and to screen readers. */}
+            {coverMissing ? <StatusChip compact tip="right" tone="warning" icon={ImagePlus}>Cover photo required for verification</StatusChip> : null}
           </div>
         )}
+        {!picked && coverMissing ? (
+          <p className="text-xs leading-normal text-text-subtle">
+            {hasProfile
+              ? `Add a landscape photo of your shop, warehouse or parts (at least ${SELLER_COVER.minWidth} × ${SELLER_COVER.minHeight}). It fills your card in the Sellers directory.`
+              : "Save your company details first, then add the cover photo."}
+          </p>
+        ) : null}
         <input ref={fileInput} type="file" accept={ACCEPT} className="hidden" onChange={onChange} />
-
         {error ? (
           <p role="alert" className="text-[13px] leading-normal text-destructive">
             {error}
           </p>
         ) : null}
       </div>
-    </section>
+    </div>
   );
 }

@@ -1388,9 +1388,12 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   the API key cannot delete S3 objects, so ~10 small test files remain in
   the staging bucket under `public/covers/`, `files/seller_document/`,
   `pending/`).
-- **Moved the same day (developer request):** the cover section is on
-  **Company profile** (below the form, with the logo; `#store-cover`), not
-  on Verification, which is about documents. Verification still needs it:
+- **Moved the same day (developer request):** the cover is on **Company
+  profile**, inside the store preview card itself (no section of its own):
+  the card's top is the cover with the logo on its white tab, then "Change
+  logo" / "Add cover photo"; framing happens in that cover area
+  (`StoreCoverEditor`, `#store-cover`). The cover saves on its own, not
+  with "Save changes". Not on Verification, which is about documents. Verification still needs it:
   the status card says so and links there while it is missing.
 - **Icon-only badges (developer rule, 6 Dec 2026):** the Verification
   page's long pills (location "Oman", status, document and update

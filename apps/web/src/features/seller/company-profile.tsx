@@ -15,10 +15,10 @@ import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useProductsPreview } from "@/features/catalog/api";
 import { useSaveProfile, useSellerAccount } from "./api";
-import { describedBy, FieldBlock, focusRing, initials, inputClass } from "./parts";
+import { describedBy, FieldBlock, focusRing, inputClass } from "./parts";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
-import { CoverPhotoSection } from "./cover-photo";
+import { StoreCoverEditor } from "./cover-photo";
 import { PageLoader } from "@/components/ui/logo-loader";
 
 /**
@@ -209,6 +209,9 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           productCount={liveProducts}
           logoUrl={logo?.previewUrl ?? account.profile?.logo?.url ?? null}
           onLogo={setLogo}
+          hasProfile={Boolean(account.profile)}
+          coverUrl={account.profile?.cover?.url ?? null}
+          coverMissing={account.verification.coverMissing}
         />
 
         {confirming ? (
@@ -384,14 +387,16 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           <BrandChips brands={brands} onChange={setBrands} />
         </form>
       </div>
-
-      {/* Store cover photo (6 Dec 2026): with the logo here, not on Verification (documents only). */}
-      <CoverPhotoSection account={account} logoUrl={logo?.previewUrl ?? account.profile?.logo?.url ?? null} />
     </>
   );
 }
 
-/** Left card: how the store looks to buyers, with the logo picker. */
+/**
+ * Left card: how the store looks to buyers. The top is the store cover with
+ * the logo on its white tab (as on the directory card), with the logo and
+ * cover buttons under it (developer request, 6 Dec 2026: the cover sits
+ * with the logo, not in a section of its own).
+ */
 function StorePreview({
   name,
   location,
@@ -400,7 +405,13 @@ function StorePreview({
   productCount,
   logoUrl,
   onLogo,
+  hasProfile,
+  coverUrl,
+  coverMissing,
 }: {
+  hasProfile: boolean;
+  coverUrl: string | null;
+  coverMissing: boolean;
   name: string;
   location: string;
   about: string;
@@ -413,23 +424,24 @@ function StorePreview({
   const [error, setError] = useState<string>();
   return (
     <section aria-label="Store preview" className="flex w-full shrink-0 flex-col overflow-hidden rounded-[24px] bg-panel shadow-raised lg:w-[400px]">
-      <div className="flex flex-col gap-5 px-7 pt-7 pb-7">
-        <div className="relative flex flex-col gap-3.5 pt-[94px]">
-          <div className="absolute top-0 left-0 flex size-20 items-center justify-center overflow-hidden rounded-[20px] bg-seller-orange">
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URL
-              <img src={logoUrl} alt={`${name} logo`} className="size-full object-cover" referrerPolicy="no-referrer" />
-            ) : (
-              <span className="text-[26px] leading-[normal] font-semibold text-white">{initials(name)}</span>
-            )}
-          </div>
+      <StoreCoverEditor
+        hasProfile={hasProfile}
+        name={name}
+        coverUrl={coverUrl}
+        coverMissing={coverMissing}
+        logoUrl={logoUrl}
+        logoAction={
           <ImagePicker
             purpose="seller_logo"
             label={logoUrl ? "Change logo" : "Add logo"}
             onPicked={onLogo}
             onError={setError}
-            className="absolute top-[30px] left-[92px] rounded-full px-2 py-1 text-xs font-medium text-text-muted underline-offset-2 hover:text-text-strong hover:underline"
+            className="inline-flex h-[34px] items-center justify-center rounded-full border border-black/25 px-3.5 text-[13px] font-medium text-text-strong hover:bg-black/4"
           />
+        }
+      />
+      <div className="flex flex-col gap-5 px-7 pt-5 pb-7">
+        <div className="flex flex-col gap-3.5">
           <div className="flex min-w-0 flex-col gap-1.5 leading-[normal]">
             <p className="text-2xl font-medium tracking-[-0.01em] break-words text-text-strong">{name}</p>
             {/* No "Seller account" chip: the sidebar already says it (developer rule, 2 Dec 2026). */}
