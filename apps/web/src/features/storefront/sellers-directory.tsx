@@ -9,7 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSellerDirectory } from "./api";
 import { Pagination } from "./parts";
-import { Chip, NavSearch, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
+import { Chip, SearchPill, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
 
 /**
  * /sellers: the directory of verified sellers, in the Muhrak AI style
@@ -17,8 +17,8 @@ import { Chip, NavSearch, SellerCardFace, softCard, softFocus, SoftHero } from "
  * reference (6 Dec 2026): the site nav, only the title centred, the
  * category chips with the sort on the right above a thin line, then three
  * cards a row, each with a small label above it, and the pages centred
- * at the bottom. The search box sits in the site nav (Sellers page only;
- * under the title on phones and tablets).
+ * at the bottom. The header is laid out like the Garage page: title, a short
+ * line, and the search box under it (6 Dec 2026).
  * Our own cards, chips and colours. Only verified sellers.
  * Search, category, sort and page live in the URL, so Back and shared links work.
  */
@@ -48,25 +48,24 @@ export function SellersDirectory() {
   return (
     <main className="flex flex-1 flex-col bg-white text-ink">
       <SoftHero>
-        <SiteNav
-          side="buyer"
-          current="Sellers"
-          search={<NavSearch key={q} id="seller-search" label="Search sellers" placeholder="Search sellers or brands" initial={q} maxLength={60} onSearch={(text) => go({ q: text })} />}
-        />
-        {/* The reference's placement (developer request, 6 Dec 2026): only the page title, centred, above the categories. */}
-        <div className="mx-auto flex w-full max-w-[760px] flex-col items-center px-4 pt-12 pb-10 text-center font-ai lg:pt-16 lg:pb-12">
-          <h1 className="text-[34px] leading-[1.1] font-medium tracking-[-0.03em] text-ink sm:text-[48px]">Sellers</h1>
-          {/* Phones and tablets: the nav has no room, so the same box sits under the title. */}
-          <NavSearch
-            key={q}
-            id="seller-search-mobile"
-            label="Search sellers"
-            placeholder="Search sellers or brands"
-            initial={q}
-            maxLength={60}
-            onSearch={(text) => go({ q: text })}
-            className="mt-6 w-full max-w-[420px] lg:hidden"
-          />
+        <SiteNav side="buyer" current="Sellers" />
+        {/* Laid out like the Garage page (developer request, 6 Dec 2026): title, a short line, then the search where Garage has its button. */}
+        <div className="mx-auto flex w-full max-w-[760px] flex-col items-center px-4 pt-14 pb-16 text-center font-ai lg:pt-24 lg:pb-24">
+          <h1 className="text-[30px] leading-[1.15] font-medium tracking-[-0.03em] text-ink sm:text-[36px]">Sellers</h1>
+          <p className="mt-3 max-w-[520px] text-base leading-normal text-ink-tertiary">
+            Every seller is checked by Muhrak before they can sell. Find one by name or brand.
+          </p>
+          <div className="mt-8 w-full">
+            <SearchPill
+              key={q}
+              id="seller-search"
+              label="Search sellers"
+              placeholder="Search sellers or brands"
+              initial={q}
+              maxLength={60}
+              onSearch={(text) => go({ q: text })}
+            />
+          </div>
         </div>
       </SoftHero>
 

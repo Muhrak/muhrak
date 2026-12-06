@@ -1500,9 +1500,10 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - No seller description on these cards (developer request): only the
   cover, logo, name with tick, and place and product count; the description
   stays on the seller's own page.
-- Search is back, in the site nav on the Sellers page only (`NavSearch` in
-  `soft.tsx`: a 280 x 40 pill; Enter searches, x clears and shows all). The
-  nav has no room on phones and tablets, so the same box sits under the title there.
+- Header now laid out like the Garage page (developer request): title
+  "Sellers", a short line ("Every seller is checked by Muhrak before they
+  can sell. Find one by name or brand."), and the search box (`SearchPill`)
+  under it, on every screen size. The nav search was removed.
 - **Nine sample cards, UI only** (`SAMPLE_SELLERS` in
   `sellers-directory.tsx`), shown on the first page of "All": "Sample
   Seller 1-9", no logo or cover, no blue tick, not links, labelled "Sample"
