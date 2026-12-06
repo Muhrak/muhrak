@@ -1473,6 +1473,9 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   password reset). Fix: "This order was refunded." showed a turning loader
   (old `info` tone); "Checking your payment…" now uses `loading`.
 - Typecheck and lint pass. Not yet checked on screen.
+- Same day, follow-up (developer request): the status icon in lists is only
+  the icon (22 px) in its tone's colour, with no round, tint or edge. On
+  photos (Garage cards) the frosted glass ring stays so the icon can be seen.
 
 ## Decisions and rules (the developer set these; do not change without asking)
 

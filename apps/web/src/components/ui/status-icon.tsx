@@ -1,10 +1,11 @@
 import type { IconComponent } from "@/components/icons/status-icons";
 import { cn } from "@/lib/utils";
-import { Badge, BADGE_TONES, type BadgeTone } from "./badge";
+import { Badge, type BadgeTone } from "./badge";
 
 /**
  * A status shown as an icon (developer request, 2 Dec 2026, Buyer Centre
- * first): in lists, a round mark with the status icon in the tone's colour;
+ * first): in lists, only the status icon in the tone's colour (no round
+ * mark since 6 Dec 2026);
  * the label shows at once on hover or when its row has keyboard focus (and is read out by
  * screen readers). On a detail page (`withLabel`), the full Badge with the
  * icon and the words, so the buyer learns what each icon means.
@@ -41,7 +42,7 @@ export function StatusIcon({
   tip?: "left" | "right";
   /**
    * On a photo (Garage cards): a frosted white glass ring, like the "N photos"
-   * pill, holding the tinted mark, so it sits on any picture.
+   * pill, holding the icon, so it sits on any picture.
    */
   glass?: boolean;
   className?: string;
@@ -54,18 +55,8 @@ export function StatusIcon({
       </Badge>
     );
   }
-  const mark = (
-    <span
-      className={cn(
-        "relative inline-flex shrink-0 items-center justify-center rounded-full bg-white bg-linear-to-b ring-1 ring-inset",
-        "shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_1px_2px_rgba(10,11,18,0.05)]",
-        "size-[30px]",
-        BADGE_TONES[status.tone].surface,
-      )}
-    >
-      <Icon aria-hidden className={cn(glass ? "size-[18px]" : "size-[17px]", ICON_COLOUR[status.tone])} strokeWidth={1.75} />
-    </span>
-  );
+  // Only the icon in its tone's colour: no round, tint or edge (developer request, 6 Dec 2026).
+  const mark = <Icon aria-hidden className={cn(glass ? "size-5" : "size-[22px]", ICON_COLOUR[status.tone])} strokeWidth={1.75} />;
   return (
     <span
       role="img"
