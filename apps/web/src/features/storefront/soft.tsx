@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BadgeCheck, Search } from "lucide-react";
+import { ArrowUp, BadgeCheck, Search, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { initials } from "./parts";
@@ -67,6 +67,73 @@ export function Chip({
       {children}
       {count !== undefined ? <span className={cn("text-[13px] font-normal", active ? "text-white/70" : "text-ink-tertiary")}>{count.toLocaleString("en-US")}</span> : null}
     </button>
+  );
+}
+
+/**
+ * The compact search box for the site nav (Sellers page only, developer
+ * request, 6 Dec 2026): a 40 px pill with the search icon, Enter searches,
+ * the clear button empties it and shows all sellers again.
+ */
+export function NavSearch({
+  id,
+  label,
+  placeholder,
+  initial,
+  maxLength,
+  onSearch,
+  className,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  initial: string;
+  maxLength: number;
+  onSearch: (text: string) => void;
+  className?: string;
+}) {
+  const [draft, setDraft] = useState(initial);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    onSearch(draft.trim());
+  }
+  return (
+    <form
+      role="search"
+      onSubmit={submit}
+      className={cn(
+        "flex h-10 w-[280px] items-center gap-1 rounded-full bg-white pr-1.5 pl-3.5 shadow-[0_6px_18px_-10px_rgba(10,11,18,0.2),inset_0_0_0_1px_rgba(10,11,18,0.08)] focus-within:ring-3 focus-within:ring-ring/40",
+        className,
+      )}
+    >
+      <Search aria-hidden className="size-4 shrink-0 text-ink-secondary" strokeWidth={1.75} />
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="search"
+        enterKeyHint="search"
+        value={draft}
+        maxLength={maxLength}
+        onChange={(event) => setDraft(event.target.value)}
+        placeholder={placeholder}
+        className="h-full min-w-0 flex-1 bg-transparent px-1.5 text-sm text-ink outline-none placeholder:text-[#8b8d96] [&::-webkit-search-cancel-button]:hidden"
+      />
+      {draft ? (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => {
+            setDraft("");
+            onSearch("");
+          }}
+          className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-black/5 hover:text-ink", softFocus)}
+        >
+          <X aria-hidden className="size-3.5" strokeWidth={2} />
+        </button>
+      ) : null}
+    </form>
   );
 }
 

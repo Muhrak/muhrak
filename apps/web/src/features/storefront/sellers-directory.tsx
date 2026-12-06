@@ -9,7 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSellerDirectory } from "./api";
 import { Pagination } from "./parts";
-import { Chip, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
+import { Chip, NavSearch, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
 
 /**
  * /sellers: the directory of verified sellers, in the Muhrak AI style
@@ -17,7 +17,8 @@ import { Chip, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
  * reference (6 Dec 2026): the site nav, only the title centred, the
  * category chips with the sort on the right above a thin line, then three
  * cards a row, each with a small label above it, and the pages centred
- * at the bottom. The search box is gone for now (`?q=` links still work).
+ * at the bottom. The search box sits in the site nav (Sellers page only;
+ * under the title on phones and tablets).
  * Our own cards, chips and colours. Only verified sellers.
  * Search, category, sort and page live in the URL, so Back and shared links work.
  */
@@ -47,10 +48,25 @@ export function SellersDirectory() {
   return (
     <main className="flex flex-1 flex-col bg-white text-ink">
       <SoftHero>
-        <SiteNav side="buyer" current="Sellers" />
+        <SiteNav
+          side="buyer"
+          current="Sellers"
+          search={<NavSearch key={q} id="seller-search" label="Search sellers" placeholder="Search sellers or brands" initial={q} maxLength={60} onSearch={(text) => go({ q: text })} />}
+        />
         {/* The reference's placement (developer request, 6 Dec 2026): only the page title, centred, above the categories. */}
         <div className="mx-auto flex w-full max-w-[760px] flex-col items-center px-4 pt-12 pb-10 text-center font-ai lg:pt-16 lg:pb-12">
           <h1 className="text-[34px] leading-[1.1] font-medium tracking-[-0.03em] text-ink sm:text-[48px]">Sellers</h1>
+          {/* Phones and tablets: the nav has no room, so the same box sits under the title. */}
+          <NavSearch
+            key={q}
+            id="seller-search-mobile"
+            label="Search sellers"
+            placeholder="Search sellers or brands"
+            initial={q}
+            maxLength={60}
+            onSearch={(text) => go({ q: text })}
+            className="mt-6 w-full max-w-[420px] lg:hidden"
+          />
         </div>
       </SoftHero>
 

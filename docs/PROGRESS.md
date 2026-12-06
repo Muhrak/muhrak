@@ -1500,6 +1500,9 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - No seller description on these cards (developer request): only the
   cover, logo, name with tick, and place and product count; the description
   stays on the seller's own page.
+- Search is back, in the site nav on the Sellers page only (`NavSearch` in
+  `soft.tsx`: a 280 x 40 pill; Enter searches, x clears and shows all). The
+  nav has no room on phones and tablets, so the same box sits under the title there.
 - **Nine sample cards, UI only** (`SAMPLE_SELLERS` in
   `sellers-directory.tsx`), shown on the first page of "All": "Sample
   Seller 1-9", no logo or cover, no blue tick, not links, labelled "Sample"
