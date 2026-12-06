@@ -113,7 +113,7 @@ function PostView({ post, side, owner, back }: { post: GaragePost; side: Side; o
     );
 
   return (
-    <DetailPage back={back} gallery={<DetailGallery name={post.partName} urls={post.photoUrls} fit="photo" privateLinks stage={side === "seller" ? "white" : "canvas"} />}>
+    <DetailPage back={back} gallery={<DetailGallery name={post.partName} urls={post.photoUrls} fit="photo" privateLinks />}>
       <div className="flex flex-col gap-7">
         <DetailHeading
           eyebrow={

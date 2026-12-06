@@ -33,10 +33,11 @@ export function DetailPage({
         <ArrowLeft aria-hidden className="size-4" />
         {back.label}
       </Link>
-      <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-20">
-        {/* The photo stays in its place and scrolls with the page, not following it (developer request, 6 Dec 2026). */}
-        <div className="min-w-0 lg:self-start">{gallery}</div>
-        <div className="flex min-w-0 flex-col gap-10 lg:pt-6">{children}</div>
+      {/* 6 Dec 2026 (developer request): a smaller photo (at most 460 px) and its top level with the text beside it;
+          the two columns sit centred together. The photo stays in place (no sticky). */}
+      <div className="mt-6 grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,460px)_minmax(0,500px)] lg:justify-center lg:gap-16">
+        <div className="mx-auto w-full max-w-[460px] min-w-0">{gallery}</div>
+        <div className="flex min-w-0 flex-col gap-10">{children}</div>
       </div>
       {below}
     </div>
@@ -97,13 +98,13 @@ export function DetailGallery({
   urls,
   fit,
   privateLinks = false,
-  stage = "canvas",
+  stage = "white",
 }: {
   name: string;
   urls: string[];
   fit: "product" | "photo";
   privateLinks?: boolean;
-  /** "white" on pages whose background is already the canvas grey (seller side). */
+  /** The photo's background: white by default (developer request, 6 Dec 2026); "canvas" for the light grey. */
   stage?: "canvas" | "white";
 }) {
   const [index, setIndex] = useState(0);

@@ -1526,6 +1526,9 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 ### Product page photo no longer sticky (Sun 6 Dec, developer request)
 - On product pages and Garage posts (shared `DetailPage`), the photo stays
   in its place and scrolls with the page instead of following the scroll.
+- Same day, follow-up: the photo is smaller (at most 460 px; columns 460 + 500,
+  centred together), its top is level with the text beside it, and the photo
+  background is white by default (buyer and seller side, products and Garage posts).
 
 ### Seller dashboard: sales and money (Sun 6 Dec, developer request)
 - API: `GET /v1/seller/orders/summary?range=30d|90d|12m` (seller session
