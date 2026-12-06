@@ -206,6 +206,7 @@ export function SellerCardFace({
   place,
   productCount,
   isNew = false,
+  verified = true,
 }: {
   name: string;
   logoUrl: string | null;
@@ -215,6 +216,8 @@ export function SellerCardFace({
   place: string;
   productCount: number | null;
   isNew?: boolean;
+  /** Sample cards (UI only) are not verified sellers, so no blue tick. */
+  verified?: boolean;
 }) {
   return (
     <>
@@ -228,7 +231,7 @@ export function SellerCardFace({
       <div className="flex flex-1 flex-col gap-1.5 px-5 pt-4 pb-5 font-ai">
         <p className="flex items-center gap-1.5 text-[17px] leading-tight font-medium text-ink">
           <span className="min-w-0 truncate group-hover:underline">{name}</span>
-          <VerifiedMark className="size-[18px]" />
+          {verified ? <VerifiedMark className="size-[18px]" /> : null}
         </p>
         {summary ? <p className="line-clamp-2 text-[14px] leading-snug text-ink-tertiary">{summary}</p> : null}
         <p className="mt-auto truncate pt-2 text-[12px] text-[#8b8d96]">

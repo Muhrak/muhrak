@@ -1489,6 +1489,19 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   maintenance "Back by" uses it). Production build passes; not yet checked
   on screen.
 
+### Sellers page: catalog placement + sample cards (Sun 6 Dec, developer request)
+- Placement from `refs/muhrak ai/elements placement.jpeg` (placement only,
+  our own design kept): the site nav, then only the title "Sellers" centred
+  (no subtitle, no search box for now; `?q=` links still filter), the
+  category chips with the sort on the right above a thin line, three cards
+  a row with a small capitals label above each card ("New on Muhrak" for
+  new sellers, empty otherwise so rows line up), the pages centred below.
+  The NEW tag on the cover is gone from these cards (the label replaces it).
+- **Nine sample cards, UI only** (`SAMPLE_SELLERS` in
+  `sellers-directory.tsx`), shown on the first page of "All": "Sample
+  Seller 1-9", no logo or cover, no blue tick, not links, labelled "Sample"
+  above each card. **Remove them before this goes to main/production.**
+
 ## Decisions and rules (the developer set these; do not change without asking)
 
 Design:

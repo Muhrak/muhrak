@@ -9,14 +9,16 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSellerDirectory } from "./api";
 import { Pagination } from "./parts";
-import { Chip, SearchPill, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
+import { Chip, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
 
 /**
  * /sellers: the directory of verified sellers, in the Muhrak AI style
- * (developer requests, 18 and 29 Nov 2026): the site nav, the AI page's
- * heading (36 px, grey) and search box on the soft glow, category chips in
- * the AI quick actions' type, and seller cards that lead with the company
- * logo (not a product photo). Only verified sellers.
+ * (developer requests, 18 and 29 Nov 2026). Placement from a catalog
+ * reference (6 Dec 2026): the site nav, only the title centred, the
+ * category chips with the sort on the right above a thin line, then three
+ * cards a row, each with a small label above it, and the pages centred
+ * at the bottom. The search box is gone for now (`?q=` links still work).
+ * Our own cards, chips and colours. Only verified sellers.
  * Search, category, sort and page live in the URL, so Back and shared links work.
  */
 export function SellersDirectory() {
@@ -29,6 +31,8 @@ export function SellersDirectory() {
 
   const directory = useSellerDirectory({ q: q || undefined, category: category || undefined, sort, page });
   const data = directory.data;
+  // Sample cards fill the grid while there is only one real seller (developer request, 6 Dec 2026): the first page of "All" only.
+  const showSamples = !q && !category && page === 1;
 
   function go(next: { q?: string; category?: string; sort?: string; page?: number }) {
     const merged = { q, category, sort, page: 1, ...next };
@@ -44,28 +48,14 @@ export function SellersDirectory() {
     <main className="flex flex-1 flex-col bg-white text-ink">
       <SoftHero>
         <SiteNav side="buyer" current="Sellers" />
-        <div className="mx-auto flex w-full max-w-[760px] flex-col items-center px-4 pt-14 pb-16 text-center font-ai lg:pt-24 lg:pb-24">
-          {/* The landing pages' heading style (developer request, 29 Nov 2026): dark, medium weight, tight spacing; 36 px (30 on phones). */}
-          <h1 className="text-[30px] leading-[1.15] font-medium tracking-[-0.03em] text-ink sm:text-[36px]">Find a trusted seller</h1>
-          <p className="mt-3 max-w-[480px] text-base leading-normal text-ink-tertiary">
-            Every seller is checked by Muhrak before they can sell. Search by name, brand or part number.
-          </p>
-          <div className="mt-8 w-full sm:mt-10">
-            <SearchPill
-              key={q}
-              id="seller-search"
-              label="Search sellers"
-              placeholder="Seller, brand or part number…"
-              initial={q}
-              maxLength={60}
-              onSearch={(text) => go({ q: text })}
-            />
-          </div>
+        {/* The reference's placement (developer request, 6 Dec 2026): only the page title, centred, above the categories. */}
+        <div className="mx-auto flex w-full max-w-[760px] flex-col items-center px-4 pt-12 pb-10 text-center font-ai lg:pt-16 lg:pb-12">
+          <h1 className="text-[34px] leading-[1.1] font-medium tracking-[-0.03em] text-ink sm:text-[48px]">Sellers</h1>
         </div>
       </SoftHero>
 
-      <section aria-label="Sellers" className="mx-auto flex w-full max-w-[1320px] flex-col px-4 pt-10 pb-24 font-ai sm:px-8 lg:pb-[120px]">
-        <div className="flex items-center gap-3">
+      <section aria-label="Sellers" className="mx-auto flex w-full max-w-[1200px] flex-col px-4 pt-2 pb-24 font-ai sm:px-8 lg:pb-[120px]">
+        <div className="flex items-center gap-3 border-b border-black/8 pb-4">
           <nav aria-label="Categories" className="-mx-1 flex min-w-0 flex-1 gap-2 overflow-x-auto px-1 py-1">
             <Chip active={!category} count={data?.allCount} onClick={() => go({ category: "" })}>
               All
@@ -107,12 +97,21 @@ export function SellersDirectory() {
             </p>
           ) : data && data.items.length > 0 ? (
             <>
-              <ul className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <ul className="grid grid-cols-1 gap-x-5 gap-y-9 min-[560px]:grid-cols-2 lg:grid-cols-3">
                 {data.items.map((seller) => (
-                  <li key={seller.id}>
+                  <li key={seller.id} className="flex flex-col gap-2.5">
+                    <CardLabel>{seller.isNew ? "New on Muhrak" : null}</CardLabel>
                     <SellerCardView seller={seller} />
                   </li>
                 ))}
+                {showSamples
+                  ? SAMPLE_SELLERS.map((sample) => (
+                      <li key={sample.name} className="flex flex-col gap-2.5">
+                        <CardLabel>Sample</CardLabel>
+                        <SampleCard sample={sample} />
+                      </li>
+                    ))
+                  : null}
               </ul>
               <div className="mt-14">
                 <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(next) => go({ page: next })} />
@@ -154,8 +153,38 @@ function SellerCardView({ seller }: { seller: SellerCard }) {
         summary={seller.summary || seller.mainCategory || ""}
         place={[seller.city, seller.countryName].filter(Boolean).join(", ")}
         productCount={seller.productCount}
-        isNew={seller.isNew}
       />
     </Link>
+  );
+}
+
+/** The small capitals line above a card (the reference's "BEST SELLER"); kept even when empty so the rows line up. */
+function CardLabel({ children }: { children: string | null }) {
+  return <p className="h-4 text-[12px] leading-4 font-medium tracking-[0.06em] text-ink-secondary uppercase">{children}</p>;
+}
+
+/**
+ * SAMPLE CARDS, UI ONLY (developer request, 6 Dec 2026): nine made-up
+ * sellers so the grid can be judged while Muhrak has one real seller.
+ * Not links, not in the API, marked "Sample" above each card.
+ * Remove before this page goes to production (the main branch).
+ */
+const SAMPLE_SELLERS: readonly { name: string; summary: string; place: string; productCount: number }[] = [
+  { name: "Sample Seller 1", summary: "Engine and transmission parts for excavators and loaders.", place: "Muscat, Oman", productCount: 42 },
+  { name: "Sample Seller 2", summary: "Hydraulic pumps, cylinders, hoses and seal kits.", place: "Dubai, United Arab Emirates", productCount: 87 },
+  { name: "Sample Seller 3", summary: "Undercarriage parts: track chains, rollers and sprockets.", place: "Riyadh, Saudi Arabia", productCount: 31 },
+  { name: "Sample Seller 4", summary: "Filters, belts and service kits for trucks and generators.", place: "Doha, Qatar", productCount: 120 },
+  { name: "Sample Seller 5", summary: "Electrical parts: starters, alternators and sensors.", place: "Kuwait City, Kuwait", productCount: 56 },
+  { name: "Sample Seller 6", summary: "Brake and suspension parts for heavy vehicles.", place: "Manama, Bahrain", productCount: 24 },
+  { name: "Sample Seller 7", summary: "Genuine and aftermarket parts for cranes and forklifts.", place: "Sohar, Oman", productCount: 68 },
+  { name: "Sample Seller 8", summary: "Cooling system parts: radiators, fans and water pumps.", place: "Sharjah, United Arab Emirates", productCount: 39 },
+  { name: "Sample Seller 9", summary: "Bucket teeth, cutting edges and ground engaging tools.", place: "Dammam, Saudi Arabia", productCount: 15 },
+];
+
+function SampleCard({ sample }: { sample: (typeof SAMPLE_SELLERS)[number] }) {
+  return (
+    <div aria-label={`${sample.name} (sample card)`} className={cn("flex h-full flex-col overflow-hidden", softCard)}>
+      <SellerCardFace name={sample.name} logoUrl={null} coverUrl={null} summary={sample.summary} place={sample.place} productCount={sample.productCount} verified={false} />
+    </div>
   );
 }
