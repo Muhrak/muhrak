@@ -4,6 +4,7 @@ import {
   orderCreateSchema,
   orderDeclineSchema,
   orderListQuerySchema,
+  sellerSalesQuerySchema,
   orderProblemSchema,
   orderRefuseSchema,
   orderShipSchema,
@@ -15,6 +16,8 @@ import {
   type OrderShipInput,
   type OrderListQuery,
   type OrderResponse,
+  type SellerSalesQuery,
+  type SellerSalesSummary,
 } from "../../schemas";
 import { validateBody, validateParams, validateQuery } from "../../shared/http";
 import { limitByUser } from "../../shared/rate-limit";
@@ -86,6 +89,12 @@ const sellerWrite = limitByUser({ name: "order-write:seller", max: 120, windowMs
 
 sellerOrderRouter.get("/", sellerRead, validateQuery(orderListQuerySchema), async (req, res) => {
   res.json(await orderService.listOrders("seller", req.auth!.userId, res.locals.query as OrderListQuery));
+});
+
+/** The seller's own sales and money for the dashboard (the seller is the signed-in user; nothing else is read from the request but the range). */
+sellerOrderRouter.get("/summary", sellerRead, validateQuery(sellerSalesQuerySchema), async (req, res) => {
+  const body: SellerSalesSummary = await orderService.getSellerSalesSummary(req.auth!.userId, (res.locals.query as SellerSalesQuery).range);
+  res.json(body);
 });
 
 sellerOrderRouter.get("/:id", sellerRead, validateParams(idParams), async (req, res) => {

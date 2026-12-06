@@ -1527,6 +1527,32 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - On product pages and Garage posts (shared `DetailPage`), the photo stays
   in its place and scrolls with the page instead of following the scroll.
 
+### Seller dashboard: sales and money (Sun 6 Dec, developer request)
+- API: `GET /v1/seller/orders/summary?range=30d|90d|12m` (seller session
+  only, `requireRole("seller")`, rate-limited; the seller is the signed-in
+  user, the request carries only the range). Service
+  `getSellerSalesSummary` + three seller-scoped repository sums
+  (`sellerReceivedByDay`, `sellerOpenOrders`, `sellerOutcomes`), bigint sums
+  as text checked to be exact whole baisa (an inexact sum fails instead of
+  showing a wrong amount), OMR only so currencies never mix.
+- Definitions: **received** = delivered or completed orders, by the day
+  delivered (cash on delivery: cash received), in Oman days; **still to
+  come** = placed (to confirm) and confirmed/packed/shipped, any date;
+  **delivered rate** = delivered / (delivered + cancelled + refused +
+  refunded) for orders placed in the range. Chart periods: 30 days by day,
+  90 days by week (13), 12 months by month; empty periods included.
+- Web: `features/order/seller-sales.tsx` on the seller dashboard: range
+  switch; tiles (received with change against the period before, orders
+  delivered, average order, delivered rate); bar chart of money received
+  (one series in the seller orange, hover/focus tooltip, a screen-reader
+  table); "Where the money goes" (paid by buyers, items and delivery, VAT
+  collected, Muhrak fee "No fee for now", you keep) and "Still to come".
+- Tests: `order.sales.test.ts` (Oman day edges, periods across the new
+  year, exact sums, average rounded down, bucketing, empty, success rate,
+  inexact sums refused, only the signed-in seller's id and OMR passed,
+  range validation). The queries were run on the local database (no orders
+  there, so only the SQL was checked, not sums with data). Not yet checked on screen.
+
 ## Decisions and rules (the developer set these; do not change without asking)
 
 Design:

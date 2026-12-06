@@ -19,6 +19,8 @@ import {
   type OrderStatus,
   type PaymentMethod,
   type PaymentStatus,
+  type SellerSalesRange,
+  type SellerSalesSummary,
 } from "../../schemas";
 import type { OrderRow } from "../../db/schema";
 import { env } from "../../config/env";
@@ -1022,4 +1024,128 @@ export async function addOrderNoteForAdmin(actor: AdminActor, id: string, input:
     await repo.insertEvent(tx, { orderId: id, from: row.status, to: row.status, actor: "admin", actorUserId: actor.userId, note: input.note, internal: true, at: now });
   });
   return getOrderForAdmin(id);
+}
+
+// ---------------------------------------------------------------- seller sales summary
+
+/**
+ * The seller's sales and money for the dashboard (developer request, 6 Dec
+ * 2026). Only the signed-in seller's own orders: the id comes from the
+ * login (the route), never from the request. All sums are whole baisa,
+ * added up by the database and checked here; only OMR for now (every
+ * quotation is in OMR), so amounts in different currencies are never mixed.
+ */
+const SALES_CURRENCY = "OMR";
+/** Oman time: UTC+4 all year (no daylight saving). */
+const OMAN_OFFSET_MS = 4 * 3_600_000;
+
+/** The Oman calendar day of a moment, YYYY-MM-DD. */
+export function omanDay(at: Date): string {
+  return new Date(at.getTime() + OMAN_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** The moment an Oman day starts. */
+function omanDayStart(day: string): Date {
+  return new Date(Date.parse(`${day}T00:00:00.000Z`) - OMAN_OFFSET_MS);
+}
+
+/**
+ * The periods of the chart, oldest first, as their first Oman day:
+ * 30 days (one per day, today last), 90 days (13 weeks of 7 days ending
+ * today) or 12 months (this month and the 11 before). `from` is when the
+ * first one starts.
+ */
+export function salesPeriods(range: SellerSalesRange, now: Date): { from: Date; starts: string[] } {
+  const today = omanDay(now);
+  let starts: string[];
+  if (range === "30d") {
+    starts = Array.from({ length: 30 }, (_, index) => addDays(today, index - 29));
+  } else if (range === "90d") {
+    const first = addDays(today, -90);
+    starts = Array.from({ length: 13 }, (_, index) => addDays(first, index * 7));
+  } else {
+    const [year, month] = today.split("-").map(Number) as [number, number];
+    starts = Array.from({ length: 12 }, (_, index) => {
+      const date = new Date(Date.UTC(year, month - 1 - 11 + index, 1));
+      return date.toISOString().slice(0, 10);
+    });
+  }
+  return { from: omanDayStart(starts[0]!), starts };
+}
+
+/** A database sum (bigint as text) as a whole number of baisa; refuses anything that is not exact. */
+function minorUnits(text: string | null | undefined): number {
+  const value = Number(text ?? "0");
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error("sales sum out of range");
+  return value;
+}
+
+export async function getSellerSalesSummary(sellerUserId: string, range: SellerSalesRange, now = new Date()): Promise<SellerSalesSummary> {
+  const { from, starts } = salesPeriods(range, now);
+  // The same length of time just before, for "compared with the previous ...".
+  const previousFrom = new Date(from.getTime() - (now.getTime() - from.getTime()));
+  const [days, previousDays, open, outcomes] = await Promise.all([
+    repo.sellerReceivedByDay({ sellerUserId, currency: SALES_CURRENCY, from, to: now }),
+    repo.sellerReceivedByDay({ sellerUserId, currency: SALES_CURRENCY, from: previousFrom, to: from }),
+    repo.sellerOpenOrders({ sellerUserId, currency: SALES_CURRENCY }),
+    repo.sellerOutcomes({ sellerUserId, from, to: now }),
+  ]);
+
+  const series = starts.map((start) => ({ start, received: 0, orders: 0 }));
+  let total = 0;
+  let vat = 0;
+  let fees = 0;
+  let kept = 0;
+  let count = 0;
+  for (const day of days) {
+    const dayTotal = minorUnits(day.total);
+    total += dayTotal;
+    vat += minorUnits(day.vat);
+    fees += minorUnits(day.fees);
+    kept += minorUnits(day.kept);
+    count += day.orders;
+    // The period holding this day: the last one starting on or before it.
+    let index = series.length - 1;
+    while (index > 0 && series[index]!.start > day.day) index -= 1;
+    series[index]!.received += dayTotal;
+    series[index]!.orders += day.orders;
+  }
+  if (!Number.isSafeInteger(total) || !Number.isSafeInteger(kept)) throw new Error("sales sum out of range");
+  const previousTotal = previousDays.reduce((sum, day) => sum + minorUnits(day.total), 0);
+  const ended = outcomes.delivered + outcomes.cancelled + outcomes.refused + outcomes.refunded;
+
+  return {
+    range,
+    from: from.toISOString(),
+    to: now.toISOString(),
+    received: {
+      total: money(total),
+      beforeVat: money(total - vat),
+      vat: money(vat),
+      muhrakFees: money(fees),
+      youKeep: money(kept),
+      orders: count,
+      averageOrder: count > 0 ? money(Math.floor(total / count)) : null,
+      previousTotal: money(previousTotal),
+    },
+    open: {
+      toConfirm: { orders: open.toConfirm, value: money(minorUnits(open.toConfirmValue)) },
+      inProgress: { orders: open.onTheWay, value: money(minorUnits(open.onTheWayValue)) },
+      openProblems: open.openProblems,
+    },
+    outcomes: {
+      placed: outcomes.placed,
+      delivered: outcomes.delivered,
+      cancelled: outcomes.cancelled,
+      refused: outcomes.refused,
+      successRate: ended > 0 ? Math.round((outcomes.delivered * 100) / ended) : null,
+    },
+    series: series.map((period) => ({ start: period.start, received: money(period.received), orders: period.orders })),
+  };
 }

@@ -8,6 +8,7 @@ import { priceLabel, ProductStatusChip } from "@/features/catalog/parts";
 import { useSellerRfqsPreview } from "@/features/rfq/api";
 import { quantityLabel, sellerStatus, statusIcon } from "@/features/rfq/parts";
 import { useSellerAccount } from "@/features/seller/api";
+import { SellerSales } from "@/features/order/seller-sales";
 import { cn } from "@/lib/utils";
 import { EmptyPanel, ListPanel, ListRow, OutlinePillLink, PanelRow, SolidPillLink, StatCards } from "./parts";
 import { StatusIcon } from "@/components/ui/status-icon";
@@ -16,7 +17,8 @@ import { StatusIcon } from "@/components/ui/status-icon";
  * Figma "Seller – Dashboard (Light)". Real data (developer report, 18 Nov
  * 2026): the setup checklist ticks off from the seller's own products and
  * profile and disappears once every step is done; the numbers and the two
- * panels show the seller's live products and quote requests.
+ * panels show the seller's live products and quote requests. Sales and
+ * money (6 Dec 2026): features/order/seller-sales.tsx.
  */
 export function SellerDashboard() {
   const user = useCurrentUser("seller");
@@ -65,6 +67,8 @@ export function SellerDashboard() {
           { label: "Store views", value: 0, note: "Last 30 days" },
         ]}
       />
+      {/* Sales and money from the seller's own orders (developer request, 6 Dec 2026). */}
+      <SellerSales />
       <PanelRow>
         {rfqs.data && rfqs.data.items.length > 0 ? (
           <ListPanel title="Quote requests" link={{ href: "/seller/rfq-inbox", label: "View all" }}>

@@ -353,3 +353,68 @@ export async function resolveProblem(
     .returning();
   return rows[0];
 }
+
+// ---------------------------------------------------------------- seller sales summary (one seller's own orders)
+
+/** Orders whose money has come in: delivered (cash on delivery: cash received) or completed. */
+const RECEIVED: OrderStatus[] = ["delivered", "completed"];
+/** Confirmed and on their way: money still to come. */
+const ON_THE_WAY: OrderStatus[] = ["confirmed", "awaiting_payment", "paid", "packed", "shipped"];
+const receivedAt = sql`coalesce(${orders.deliveredAt}, ${orders.completedAt})`;
+/** The day it came in, in Oman time (UTC+4, no daylight saving). */
+const receivedDay = sql<string>`to_char(${receivedAt} at time zone 'Asia/Muscat', 'YYYY-MM-DD')`;
+
+/** Received money per Oman day for one seller and currency, in [from, to). Sums are bigint as text, so nothing is lost. */
+export async function sellerReceivedByDay(input: { sellerUserId: string; currency: string; from: Date; to: Date }) {
+  return db
+    .select({
+      day: receivedDay,
+      orders: sql<number>`count(*)::int`,
+      total: sql<string>`sum(${orders.totalAmount})::text`,
+      vat: sql<string>`sum(${orders.vatAmount})::text`,
+      fees: sql<string>`sum(${orders.platformFeeAmount})::text`,
+      kept: sql<string>`sum(${orders.sellerAmount})::text`,
+    })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.sellerUserId, input.sellerUserId),
+        eq(orders.currency, input.currency),
+        inArray(orders.status, RECEIVED),
+        sql`${receivedAt} >= ${input.from}`,
+        sql`${receivedAt} < ${input.to}`,
+      ),
+    )
+    .groupBy(receivedDay)
+    .orderBy(receivedDay);
+}
+
+/** The seller's unfinished orders now (any date): waiting to be confirmed, and on their way; open problems. */
+export async function sellerOpenOrders(input: { sellerUserId: string; currency: string }) {
+  const rows = await db
+    .select({
+      toConfirm: sql<number>`count(*) filter (where ${orders.status} = 'placed')::int`,
+      toConfirmValue: sql<string>`coalesce(sum(${orders.totalAmount}) filter (where ${orders.status} = 'placed'), 0)::text`,
+      onTheWay: sql<number>`count(*) filter (where ${inArray(orders.status, ON_THE_WAY)})::int`,
+      onTheWayValue: sql<string>`coalesce(sum(${orders.totalAmount}) filter (where ${inArray(orders.status, ON_THE_WAY)}), 0)::text`,
+      openProblems: sql<number>`count(*) filter (where ${orders.problemReportedAt} is not null and ${orders.problemResolvedAt} is null)::int`,
+    })
+    .from(orders)
+    .where(and(eq(orders.sellerUserId, input.sellerUserId), eq(orders.currency, input.currency)));
+  return rows[0]!;
+}
+
+/** The seller's orders placed in [from, to), counted by how they stand now (orders_seller_created_idx). */
+export async function sellerOutcomes(input: { sellerUserId: string; from: Date; to: Date }) {
+  const rows = await db
+    .select({
+      placed: sql<number>`count(*)::int`,
+      delivered: sql<number>`count(*) filter (where ${inArray(orders.status, RECEIVED)})::int`,
+      cancelled: sql<number>`count(*) filter (where ${orders.status} = 'cancelled')::int`,
+      refused: sql<number>`count(*) filter (where ${orders.status} = 'refused')::int`,
+      refunded: sql<number>`count(*) filter (where ${orders.status} = 'refunded')::int`,
+    })
+    .from(orders)
+    .where(and(eq(orders.sellerUserId, input.sellerUserId), sql`${orders.createdAt} >= ${input.from}`, sql`${orders.createdAt} < ${input.to}`));
+  return rows[0]!;
+}

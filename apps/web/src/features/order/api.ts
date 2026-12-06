@@ -7,6 +7,8 @@ import {
   orderListResponseSchema,
   orderResponseSchema,
   payStartResponseSchema,
+  sellerSalesSummarySchema,
+  type SellerSalesRange,
   type OrderCreateInput,
   type TestPaymentComplete,
 } from "@/schemas";
@@ -39,6 +41,18 @@ export function useOrders(side: PortalSide) {
     enabled: Boolean(session),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
+  });
+}
+
+/** The seller's own sales and money for the dashboard (seller session only; the server reads only this seller's orders). */
+export function useSellerSales(range: SellerSalesRange) {
+  const session = useSession("seller");
+  return useQuery({
+    queryKey: [...ordersKey("seller", session?.user.id), "sales", range],
+    queryFn: () => authedRequest("seller", `/v1/seller/orders/summary?range=${range}`, sellerSalesSummarySchema),
+    enabled: Boolean(session),
+    placeholderData: keepPreviousData,
+    refetchInterval: 5 * 60_000,
   });
 }
 

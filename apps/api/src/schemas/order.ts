@@ -222,3 +222,71 @@ export type PayStartResponse = z.infer<typeof payStartResponseSchema>;
 /** POST /v1/buyer/payments/:id/test-complete: only with the fake (test) gateway. */
 export const testPaymentCompleteSchema = z.object({ outcome: z.enum(["succeeded", "failed"]) });
 export type TestPaymentComplete = z.infer<typeof testPaymentCompleteSchema>;
+
+// ---------------------------------------------------------------- seller sales summary
+
+/**
+ * GET /v1/seller/orders/summary (developer request, 6 Dec 2026): the seller's
+ * own sales and money, for the Seller Centre dashboard. Everything is worked
+ * out on the server from the seller's orders (the seller comes from the
+ * login, never from the request); amounts are whole baisa with currency.
+ *
+ * - Received: delivered or completed orders, by the day they were delivered
+ *   (cash on delivery: the day the seller got the cash), in Oman time.
+ * - Open: orders not finished yet, whatever their date (what is still to come).
+ * - Outcomes: orders placed in the range, by how they ended so far.
+ */
+export const sellerSalesRangeSchema = z.enum(["30d", "90d", "12m"]);
+export type SellerSalesRange = z.infer<typeof sellerSalesRangeSchema>;
+
+export const sellerSalesQuerySchema = z.object({ range: sellerSalesRangeSchema.default("30d") });
+export type SellerSalesQuery = z.infer<typeof sellerSalesQuerySchema>;
+
+export const sellerSalesSummarySchema = z.object({
+  range: sellerSalesRangeSchema,
+  /** The range: from the start of its first day (Oman time) to now. */
+  from: z.string(),
+  to: z.string(),
+  received: z.object({
+    /** What buyers paid for delivered orders (items + delivery + VAT). */
+    total: moneySchema,
+    /** Items and delivery, without VAT. */
+    beforeVat: moneySchema,
+    vat: moneySchema,
+    /** Muhrak's fee on these orders (none for now). */
+    muhrakFees: moneySchema,
+    /** What the seller keeps: the total less Muhrak's fee. */
+    youKeep: moneySchema,
+    orders: z.number().int(),
+    /** Total / orders, rounded down to the baisa; null with no orders. */
+    averageOrder: moneySchema.nullable(),
+    /** The same length of time just before, for comparison. */
+    previousTotal: moneySchema,
+  }),
+  open: z.object({
+    /** Placed, waiting for the seller to confirm. */
+    toConfirm: z.object({ orders: z.number().int(), value: moneySchema }),
+    /** Confirmed, packed or shipped: cash still to come. */
+    inProgress: z.object({ orders: z.number().int(), value: moneySchema }),
+    /** Delivered orders with a problem the buyer reported, not resolved yet. */
+    openProblems: z.number().int(),
+  }),
+  outcomes: z.object({
+    placed: z.number().int(),
+    delivered: z.number().int(),
+    cancelled: z.number().int(),
+    refused: z.number().int(),
+    /** Delivered / (delivered + cancelled + refused + refunded), in whole percent; null when none has ended. */
+    successRate: z.number().int().nullable(),
+  }),
+  /** Received per day (30 days), week (90 days) or month (12 months), oldest first, empty periods included. */
+  series: z.array(
+    z.object({
+      /** First day of the period, YYYY-MM-DD (Oman time). */
+      start: z.string(),
+      received: moneySchema,
+      orders: z.number().int(),
+    }),
+  ),
+});
+export type SellerSalesSummary = z.infer<typeof sellerSalesSummarySchema>;
