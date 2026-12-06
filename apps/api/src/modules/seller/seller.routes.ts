@@ -3,9 +3,11 @@ import { z } from "zod";
 import {
   documentTypeSchema,
   sellerProfileInputSchema,
+  setSellerCoverSchema,
   submitDocumentSchema,
   type SellerAccount,
   type SellerProfileData,
+  type SetSellerCoverInput,
 } from "../../schemas";
 import { validateBody, validateParams } from "../../shared/http";
 import { limitByUser } from "../../shared/rate-limit";
@@ -31,6 +33,11 @@ sellerRouter.get("/profile", limitByUser({ name: "seller-read:user", max: 300, w
 
 sellerRouter.put("/profile", writeLimit, validateBody(sellerProfileInputSchema), async (req, res) => {
   res.json(await sellerService.saveProfile(req.auth!.userId, req.body as SellerProfileData));
+});
+
+sellerRouter.put("/cover", writeLimit, validateBody(setSellerCoverSchema), async (req, res) => {
+  const { uploadId } = req.body as SetSellerCoverInput;
+  res.json(await sellerService.setCover(req.auth!.userId, uploadId));
 });
 
 const typeParams = z.object({ type: documentTypeSchema });

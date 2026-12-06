@@ -3,7 +3,7 @@
 Read this first in every new session, then `CLAUDE.md`, `docs/PLAN.md` and
 `docs/ARCHITECTURE.md`. Update it whenever a piece of work is committed.
 
-Last updated: Sat 21 Nov 2026 (Day 11: quotations, PDF like the developer's reference). Branch `develop`.
+Last updated: Sun 6 Dec 2026 (store cover photo and new seller card). Branch `develop`.
 
 ## Status
 
@@ -1355,6 +1355,43 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   back to review), verification sent, RFQ cancelled (buyer) / declined
   (seller), admin approve/reject, maintenance start/schedule/end/cancel,
   and logout. The quote request dialog keeps its own "sent" screen.
+
+### Store cover photo + new seller card (Sun 6 Dec, developer request)
+- Developer request (from a reference screenshot): directory seller cards
+  show a cover photo full width with the logo on a white tab at its bottom
+  left, then name + verified mark and two lines about the seller. The
+  cover is **asked at verification and required to submit** (it fills the
+  space a logo alone cannot).
+- API: upload purpose `seller_cover` (JPG/PNG/WebP, 5 MB; the enum value
+  already existed from Day 3). `processCover` in `upload/photo.ts` refuses
+  any shape but 3:2 (2% tolerance, judged after EXIF rotation) and anything
+  under 900 × 600, then re-encodes to exactly 1200 × 800 WebP at
+  `public/covers/<id>.webp`. `seller_profiles.cover_upload_id` (migration
+  `0031`, additive). `PUT /v1/seller/cover {uploadId}` (own ready upload,
+  attached once; allowed in every status like the logo; it does not start a
+  review; cannot be removed, only replaced). `verification.coverMissing`;
+  `canSubmit` and `submitForReview` (400 `cover_missing`) need it. Directory
+  card: `coverPhotoUrl` is now the seller's cover (no longer the newest
+  product photo) and `summary` (start of "about", 160 chars, cut at a word).
+- Web: Verification page "Store cover photo" section (`seller/cover-photo.tsx`):
+  the seller frames the photo inside a live copy of their card (drag,
+  arrow keys, zoom slider / +-; zoom stops before the framed part drops
+  under 900 px wide), the browser draws exactly that part at 1200 × 800 and
+  uploads it. Photos too small are refused before upload. Card pieces
+  `SellerCover` / `SellerCardFace` in `storefront/soft.tsx` (used by the
+  directory and the preview). Sellers without a cover keep the pale tile
+  with the logo in the middle. Admin review page shows the cover.
+- Tests: processCover (shape, size, rotation, non-image), upload (buyer
+  refused, wrong shape never published), seller setCover (no profile,
+  someone else's upload, double submit, every status), submit without
+  cover. Local e2e 26/26 against the real bucket (test accounts deleted;
+  the API key cannot delete S3 objects, so ~10 small test files remain in
+  the staging bucket under `public/covers/`, `files/seller_document/`,
+  `pending/`).
+- **Existing verified sellers have no cover**: their cards show the old
+  logo tile until they add one on the Verification page.
+- Buyer landing: the "How Muhrak works" chip above "What's in it for you?"
+  now reads "Why buy on Muhrak" (developer request).
 
 ## Decisions and rules (the developer set these; do not change without asking)
 

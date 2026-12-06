@@ -9,6 +9,7 @@ export {
   getOwnedPartPhotoLink,
   getOwnedPhotoForAi,
   getProductPhotoUrls,
+  getPublicCoverUrls,
   getPublicLogoUrls,
   getUploads,
   readPhotoForAi,

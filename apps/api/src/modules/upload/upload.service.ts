@@ -14,7 +14,7 @@ import type { UploadRow } from "../../db/schema";
 import { badRequest, forbidden, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { hit, tooManyRequests, type Limit } from "../../shared/rate-limit";
-import { PhotoRejected, processLogo, processProductPhoto } from "./photo";
+import { PhotoRejected, processCover, processLogo, processProductPhoto } from "./photo";
 import * as repo from "./upload.repository";
 import { getStorage } from "./storage";
 
@@ -24,6 +24,11 @@ const PUBLIC_PHOTO_CACHE = "public, max-age=31536000, immutable";
 /** Where a logo's cleaned copy lives (public: store pages show it). */
 export function logoKey(uploadId: string): string {
   return `public/logos/${uploadId}.webp`;
+}
+
+/** Where a store cover photo's cleaned copy lives (public: the Sellers directory shows it). */
+export function coverKey(uploadId: string): string {
+  return `public/covers/${uploadId}.webp`;
 }
 
 /** Where a buyer's part photo's cleaned copy lives: private (`files/`), never public. */
@@ -55,6 +60,7 @@ export function productPhotoKeys(uploadId: string): { large: string; thumb: stri
 /** Which accounts may upload for which purpose. */
 const PURPOSE_ROLES: Record<UploadPurpose, Role[]> = {
   seller_logo: ["seller"],
+  seller_cover: ["seller"],
   seller_document: ["seller"],
   product_photo: ["seller"],
   part_photo: ["buyer"],
@@ -127,7 +133,9 @@ export async function createUpload(user: { userId: string; role: Role }, input: 
             ? chatPhotoKey(id)
             : input.purpose === "seller_logo"
               ? logoKey(id)
-              : `files/${input.purpose}/${id}.${EXTENSION[input.contentType]}`,
+              : input.purpose === "seller_cover"
+                ? coverKey(id)
+                : `files/${input.purpose}/${id}.${EXTENSION[input.contentType]}`,
   });
   const link = await storage.createUploadUrl(pendingKey(row.id), { contentType: row.contentType, sizeBytes: row.sizeBytes }, UPLOAD_LINK_SECONDS);
   return {
@@ -181,6 +189,15 @@ export async function completeUpload(userId: string, uploadId: string, now = new
     try {
       const logo = await processLogo(await storage.read(source, stored.etag));
       await storage.put(logoKey(row.id), logo, { contentType: "image/webp", cacheControl: PUBLIC_PHOTO_CACHE });
+    } catch (error) {
+      if (error instanceof PhotoRejected) throw await reject(error.message, error.userMessage);
+      throw error;
+    }
+  } else if (row.purpose === "seller_cover") {
+    // Public on the directory: shape checked, re-encoded, never the uploaded bytes.
+    try {
+      const cover = await processCover(await storage.read(source, stored.etag));
+      await storage.put(coverKey(row.id), cover, { contentType: "image/webp", cacheControl: PUBLIC_PHOTO_CACHE });
     } catch (error) {
       if (error instanceof PhotoRejected) throw await reject(error.message, error.userMessage);
       throw error;
@@ -284,6 +301,22 @@ export async function getPublicLogoUrls(uploadIds: string[]): Promise<Map<string
       }
     }
     result.set(row.id, storage.publicUrl(logoKey(row.id)));
+  }
+  return result;
+}
+
+/**
+ * For other modules (public store pages, after they checked the seller may
+ * be shown): public URLs of ready store cover photos. Unknown, not-ready or
+ * other-purpose ids are left out (the card falls back to the logo tile).
+ */
+export async function getPublicCoverUrls(uploadIds: string[]): Promise<Map<string, string>> {
+  const rows = await repo.findUploads(uploadIds);
+  const result = new Map<string, string>();
+  if (rows.length === 0) return result;
+  const storage = getStorage();
+  for (const row of rows) {
+    if (row.purpose === "seller_cover" && row.status === "ready") result.set(row.id, storage.publicUrl(coverKey(row.id)));
   }
   return result;
 }

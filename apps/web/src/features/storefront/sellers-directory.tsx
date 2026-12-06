@@ -9,7 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSellerDirectory } from "./api";
 import { Pagination } from "./parts";
-import { Chip, LogoTile, SearchPill, softCard, softFocus, SoftHero, VerifiedMark } from "./soft";
+import { Chip, SearchPill, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
 
 /**
  * /sellers: the directory of verified sellers, in the Muhrak AI style
@@ -135,30 +135,27 @@ export function SellersDirectory() {
   );
 }
 
-/** A seller: their logo on a pale tile, name with the verified mark, place, main category and product count. */
+/**
+ * A seller (developer request, 6 Dec 2026, from a reference): the store cover
+ * photo full width with the logo on a white tab at its bottom left; below,
+ * the name with the verified mark, two lines about the seller, then place and
+ * product count.
+ */
 function SellerCardView({ seller }: { seller: SellerCard }) {
-  const place = [seller.city, seller.countryName].filter(Boolean).join(", ");
   return (
-    <Link href={`/sellers/${seller.id}`} className={cn("group flex h-full flex-col p-3 transition-shadow hover:shadow-[0_18px_44px_-22px_rgba(10,11,18,0.35),inset_0_0_0_1px_rgba(10,11,18,0.08)]", softCard, softFocus)}>
-      <div className="relative flex aspect-[4/3] items-center justify-center rounded-[20px] bg-linear-to-b from-[#f5f8fc] to-[#e9f1f9]">
-        <LogoTile name={seller.companyName} logoUrl={seller.logoUrl} className="size-[42%] rounded-[22px] shadow-sm" initialsClass="text-[32px]" />
-        {seller.isNew ? (
-          <span className="absolute top-3 left-3 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium tracking-[0.06em] text-ink">NEW</span>
-        ) : null}
-      </div>
-      <div className="flex flex-1 flex-col gap-1.5 px-2 pt-4 pb-2">
-        <p className="flex items-center gap-1.5 text-base leading-tight font-medium text-ink">
-          <span className="min-w-0 truncate group-hover:underline">{seller.companyName}</span>
-          <VerifiedMark className="size-[18px]" />
-        </p>
-        <p className="truncate text-[13px] text-ink-tertiary">{place}</p>
-        <div className="mt-auto flex flex-wrap gap-1.5 pt-3">
-          {seller.mainCategory ? <span className="rounded-full bg-black/[0.055] px-2.5 py-1 text-[12px] text-ink-secondary">{seller.mainCategory}</span> : null}
-          <span className="rounded-full bg-black/[0.055] px-2.5 py-1 text-[12px] text-ink-secondary">
-            {seller.productCount} {seller.productCount === 1 ? "product" : "products"}
-          </span>
-        </div>
-      </div>
+    <Link
+      href={`/sellers/${seller.id}`}
+      className={cn("group flex h-full flex-col overflow-hidden transition-shadow hover:shadow-[0_18px_44px_-22px_rgba(10,11,18,0.35),inset_0_0_0_1px_rgba(10,11,18,0.08)]", softCard, softFocus)}
+    >
+      <SellerCardFace
+        name={seller.companyName}
+        logoUrl={seller.logoUrl}
+        coverUrl={seller.coverPhotoUrl}
+        summary={seller.summary || seller.mainCategory || ""}
+        place={[seller.city, seller.countryName].filter(Boolean).join(", ")}
+        productCount={seller.productCount}
+        isNew={seller.isNew}
+      />
     </Link>
   );
 }

@@ -18,6 +18,7 @@ import { getDocumentLink, useSellerAccount, useSubmitDocument, useSubmitForRevie
 import { DOCUMENT_STATUS, focusRing, inputClass, StatusChip, type Tone, VERIFICATION_STATUS } from "./parts";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
+import { CoverPhotoSection } from "./cover-photo";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { FileCheck, FileUp, FileWarning, Hourglass, MapPin } from "lucide-react";
 
@@ -142,6 +143,8 @@ function VerificationView({ account }: { account: SellerAccount }) {
 
       <StatusCard account={account} />
 
+      <CoverPhotoSection account={account} />
+
       <div className="flex flex-1 flex-col gap-5 lg:flex-row lg:items-stretch">
         <section aria-label="Documents" className="flex min-w-0 flex-1 flex-col rounded-[24px] bg-panel shadow-raised px-5 py-[22px] sm:px-6">
           <h2 className="pb-2.5 text-lg leading-[normal] font-medium text-text-strong">Documents</h2>
@@ -209,11 +212,18 @@ function StatusCard({ account }: { account: SellerAccount }) {
     draft: {
       title: "Not verified yet",
       text: profile
-        ? "Upload the documents below, then submit them for review."
+        ? "Add your store cover photo and upload the documents below, then submit them for review."
         : "Complete your company profile first, then upload your documents.",
       icon: "file",
       tone: "neutral",
-      hint: verification.missingDocuments.length > 0 ? "Upload every document to submit" : "Ready to submit for review",
+      hint:
+        verification.missingDocuments.length > 0
+          ? verification.coverMissing
+            ? "Add the cover photo and every document to submit"
+            : "Upload every document to submit"
+          : verification.coverMissing
+            ? "Add your store cover photo to submit"
+            : "Ready to submit for review",
     },
     pending: {
       title: "In review",
@@ -236,7 +246,7 @@ function StatusCard({ account }: { account: SellerAccount }) {
       text: verification.rejectionReason ?? "Some documents were not accepted. Replace them and submit again.",
       icon: "help-circle",
       tone: "danger",
-      hint: "Replace the rejected documents, then submit again",
+      hint: verification.coverMissing ? "Add your store cover photo, replace the rejected documents, then submit again" : "Replace the rejected documents, then submit again",
     },
   };
   const view = content[verification.status];

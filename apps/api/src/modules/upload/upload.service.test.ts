@@ -77,6 +77,35 @@ describe("createUpload", () => {
     await expect(
       createUpload({ userId: SELLER, role: "buyer" }, { purpose: "seller_logo", contentType: "image/png", sizeBytes: 10 }),
     ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      createUpload({ userId: SELLER, role: "buyer" }, { purpose: "seller_cover", contentType: "image/jpeg", sizeBytes: 10 }),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("re-encodes a finished store cover to the public covers folder; a wrong shape is rejected and never published", async () => {
+    const sharp = (await import("sharp")).default;
+    const make = async (w: number, h: number) =>
+      new Uint8Array(await sharp({ create: { width: w, height: h, channels: 3, background: "#888" } }).jpeg().toBuffer());
+    const good = await make(1200, 800);
+    vi.mocked(repo.findUpload).mockResolvedValue(
+      row({ purpose: "seller_cover", contentType: "image/jpeg", sizeBytes: good.length, storageKey: `public/covers/${UPLOAD}.webp` }),
+    );
+    vi.mocked(repo.markReady).mockImplementation(async () => row({ purpose: "seller_cover", contentType: "image/jpeg", status: "ready" }));
+    storage.stat.mockResolvedValue({ sizeBytes: good.length, etag: "e1" });
+    storage.readStart.mockResolvedValue(good.slice(0, 4100));
+    storage.read.mockResolvedValue(good);
+    await completeUpload(SELLER, UPLOAD, now);
+    expect(storage.put).toHaveBeenCalledWith(`public/covers/${UPLOAD}.webp`, expect.any(Uint8Array), expect.objectContaining({ contentType: "image/webp" }));
+
+    vi.clearAllMocks();
+    const square = await make(1000, 1000);
+    vi.mocked(repo.findUpload).mockResolvedValue(row({ purpose: "seller_cover", contentType: "image/jpeg", sizeBytes: square.length }));
+    storage.stat.mockResolvedValue({ sizeBytes: square.length, etag: "e2" });
+    storage.readStart.mockResolvedValue(square.slice(0, 4100));
+    storage.read.mockResolvedValue(square);
+    await expect(completeUpload(SELLER, UPLOAD, now)).rejects.toMatchObject({ status: 400 });
+    expect(repo.markRejected).toHaveBeenCalled();
+    expect(storage.put).not.toHaveBeenCalled();
   });
 
   it("lets only a buyer start a part photo, stored in the private folder", async () => {

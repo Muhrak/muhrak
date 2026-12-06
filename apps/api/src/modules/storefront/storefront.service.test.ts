@@ -22,12 +22,12 @@ vi.mock("../catalog", () => ({
   sellersMatchingProductText: vi.fn(),
   sellersPublishingInCategory: vi.fn(),
 }));
-vi.mock("../upload", () => ({ getPublicLogoUrls: vi.fn() }));
+vi.mock("../upload", () => ({ getPublicLogoUrls: vi.fn(), getPublicCoverUrls: vi.fn() }));
 
 const seller = await import("../seller");
 const catalog = await import("../catalog");
-const { getPublicLogoUrls } = await import("../upload");
-const { getDirectory, getSeller, getSellerProduct, getSellerProducts, searchParts } = await import("./storefront.service");
+const { getPublicCoverUrls, getPublicLogoUrls } = await import("../upload");
+const { cardSummary, getDirectory, getSeller, getSellerProduct, getSellerProducts, searchParts } = await import("./storefront.service");
 
 const now = new Date("2026-11-14T12:00:00Z");
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -42,6 +42,7 @@ const profile = (userId: string, verifiedDaysAgo: number) => ({
   country: "OM" as const,
   brands: ["Soosan"],
   logoUploadId: `${userId.slice(0, 8)}-logo`,
+  coverUploadId: userId === A ? `${userId.slice(0, 8)}-cover` : null,
   verifiedAt: new Date(now.getTime() - verifiedDaysAgo * 86_400_000),
   createdAt: new Date("2026-11-01T00:00:00Z"),
 });
@@ -57,6 +58,17 @@ beforeEach(() => {
     new Map([[A, { productCount: 3, mainCategory: "Hydraulics", coverPhotoUrl: "https://b/public/products/p.webp", categories: [] }]]),
   );
   vi.mocked(getPublicLogoUrls).mockResolvedValue(new Map([[`${A.slice(0, 8)}-logo`, "https://b/public/logos/a.webp"]]));
+  vi.mocked(getPublicCoverUrls).mockResolvedValue(new Map([[`${A.slice(0, 8)}-cover`, "https://b/public/covers/a.webp"]]));
+});
+
+describe("cardSummary", () => {
+  it("keeps short text, flattens lines, and cuts long text at a word", () => {
+    expect(cardSummary("Breaker parts\n\nfor Soosan")).toBe("Breaker parts for Soosan");
+    expect(cardSummary("")).toBe("");
+    const long = cardSummary("word ".repeat(60));
+    expect(long.length).toBeLessThanOrEqual(161);
+    expect(long.endsWith("word…")).toBe(true);
+  });
 });
 
 describe("getDirectory", () => {
@@ -71,10 +83,12 @@ describe("getDirectory", () => {
       logoUrl: "https://b/public/logos/a.webp",
       productCount: 3,
       mainCategory: "Hydraulics",
-      coverPhotoUrl: "https://b/public/products/p.webp",
+      // The seller's own cover, never a product photo.
+      coverPhotoUrl: "https://b/public/covers/a.webp",
+      summary: "Breaker parts",
       isNew: true,
     });
-    expect(page.items[1]).toMatchObject({ id: B, productCount: 0, isNew: false, logoUrl: null });
+    expect(page.items[1]).toMatchObject({ id: B, productCount: 0, isNew: false, logoUrl: null, coverPhotoUrl: null });
   });
 
   it("filters by category and search only among VERIFIED sellers", async () => {

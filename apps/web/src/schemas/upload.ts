@@ -20,7 +20,12 @@ import { z } from "zod";
  * `files/`, seen only by its owner through short-lived links.
  */
 /** chat_photo (Day 10): a photo sent in a buyer–seller chat. Private, cleaned, like part_photo. */
-export const uploadPurposeSchema = z.enum(["seller_logo", "seller_document", "product_photo", "part_photo", "chat_photo"]);
+/**
+ * seller_cover (6 Dec 2026, developer request): the store's cover photo on
+ * the Sellers directory card, behind the logo. Required before verification.
+ * Must have the card's shape (SELLER_COVER); public once re-encoded.
+ */
+export const uploadPurposeSchema = z.enum(["seller_logo", "seller_cover", "seller_document", "product_photo", "part_photo", "chat_photo"]);
 export type UploadPurpose = z.infer<typeof uploadPurposeSchema>;
 
 export const uploadContentTypeSchema = z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
@@ -31,6 +36,8 @@ const MB = 1024 * 1024;
 /** What each purpose accepts. The API enforces this; the web app uses it to warn early. */
 export const UPLOAD_RULES: Record<UploadPurpose, { types: UploadContentType[]; maxBytes: number }> = {
   seller_logo: { types: ["image/png", "image/jpeg"], maxBytes: 2 * MB },
+  // The web app frames the photo to SELLER_COVER first; the API checks the shape again.
+  seller_cover: { types: ["image/jpeg", "image/png", "image/webp"], maxBytes: 5 * MB },
   seller_document: { types: ["application/pdf", "image/png", "image/jpeg"], maxBytes: 10 * MB },
   // Re-encoded by the API (metadata stripped, resized) before buyers can see it.
   product_photo: { types: ["image/jpeg", "image/png", "image/webp"], maxBytes: 10 * MB },
@@ -38,6 +45,14 @@ export const UPLOAD_RULES: Record<UploadPurpose, { types: UploadContentType[]; m
   part_photo: { types: ["image/jpeg", "image/png", "image/webp"], maxBytes: 10 * MB },
   chat_photo: { types: ["image/jpeg", "image/png", "image/webp"], maxBytes: 10 * MB },
 };
+
+/**
+ * The store cover photo has the directory card's shape: 3:2 landscape.
+ * Stored as exactly width × height; a photo smaller than min* would look
+ * blurry on the card and is refused. `ratioTolerance` allows rounding by
+ * one or two pixels when a browser frames the photo.
+ */
+export const SELLER_COVER = { width: 1200, height: 800, minWidth: 900, minHeight: 600, ratioTolerance: 0.02 } as const;
 
 export const createUploadSchema = z.object({
   purpose: uploadPurposeSchema,

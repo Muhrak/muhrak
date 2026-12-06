@@ -1,0 +1,2 @@
+ALTER TABLE "seller_profiles" ADD COLUMN "cover_upload_id" uuid;--> statement-breakpoint
+ALTER TABLE "seller_profiles" ADD CONSTRAINT "seller_profiles_cover_upload_id_uploads_id_fk" FOREIGN KEY ("cover_upload_id") REFERENCES "public"."uploads"("id") ON DELETE no action ON UPDATE no action;

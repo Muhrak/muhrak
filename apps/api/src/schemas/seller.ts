@@ -120,9 +120,19 @@ export const sellerProfileSchema = z.object({
   brands: z.array(z.string()),
   vatRegistered: z.boolean(),
   logo: fileLinkSchema.nullable(),
+  /** Store cover photo on the directory card (6 Dec 2026). */
+  cover: fileLinkSchema.nullable(),
   updatedAt: z.string(),
 });
 export type SellerProfile = z.infer<typeof sellerProfileSchema>;
+
+/**
+ * PUT /v1/seller/cover (6 Dec 2026): set or replace the store cover photo.
+ * An upload with purpose seller_cover. It cannot be removed, only replaced
+ * (every seller needs one to be verified).
+ */
+export const setSellerCoverSchema = z.object({ uploadId: z.string().uuid() });
+export type SetSellerCoverInput = z.infer<typeof setSellerCoverSchema>;
 
 export const verificationSchema = z.object({
   status: verificationStatusSchema,
@@ -134,7 +144,9 @@ export const verificationSchema = z.object({
   requiredDocuments: z.array(documentTypeSchema),
   /** Required documents not uploaded yet. */
   missingDocuments: z.array(documentTypeSchema),
-  /** True when the profile and documents are complete and the status allows submitting. */
+  /** No store cover photo yet: required before submitting (6 Dec 2026). */
+  coverMissing: z.boolean(),
+  /** True when the profile, cover photo and documents are complete and the status allows submitting. */
   canSubmit: z.boolean(),
   /**
    * Verified sellers only: a replaced document or new company details are

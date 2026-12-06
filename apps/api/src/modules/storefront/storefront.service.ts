@@ -22,7 +22,7 @@ import {
   sellersPublishingInCategory,
 } from "../catalog";
 import { getVerifiedSellerProfile, getVerifiedSellerProfiles, listVerifiedSellerIds, listVerifiedSellersPage } from "../seller";
-import { getPublicLogoUrls } from "../upload";
+import { getPublicCoverUrls, getPublicLogoUrls } from "../upload";
 
 /**
  * Storefront: the public Sellers directory and seller profile pages (no
@@ -37,6 +37,17 @@ import { getPublicLogoUrls } from "../upload";
 const NEW_SELLER_DAYS = 30;
 const NOT_FOUND = "Seller not found";
 const PRODUCT_NOT_FOUND = "Product not found";
+
+const SUMMARY_CHARS = 160;
+
+/** The start of the "about" text on one line (the card shows two lines), cut at a word. */
+export function cardSummary(about: string): string {
+  const flat = about.replace(/\s+/g, " ").trim();
+  if (flat.length <= SUMMARY_CHARS) return flat;
+  const cut = flat.slice(0, SUMMARY_CHARS);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > SUMMARY_CHARS / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
 
 export async function getDirectory(query: SellerDirectoryQuery, now = new Date()): Promise<SellerDirectoryResponse> {
   const verifiedIds = await listVerifiedSellerIds();
@@ -56,9 +67,10 @@ export async function getDirectory(query: SellerDirectoryQuery, now = new Date()
     limit: STOREFRONT_PAGE_SIZE,
   });
   const ids = page.rows.map((row) => row.userId);
-  const [stats, logos] = await Promise.all([
+  const [stats, logos, covers] = await Promise.all([
     getSellerCatalogStats(ids),
     getPublicLogoUrls(page.rows.flatMap((row) => (row.logoUploadId ? [row.logoUploadId] : []))),
+    getPublicCoverUrls(page.rows.flatMap((row) => (row.coverUploadId ? [row.coverUploadId] : []))),
   ]);
 
   return {
@@ -72,7 +84,9 @@ export async function getDirectory(query: SellerDirectoryQuery, now = new Date()
         logoUrl: row.logoUploadId ? (logos.get(row.logoUploadId) ?? null) : null,
         productCount: stat?.productCount ?? 0,
         mainCategory: stat?.mainCategory ?? null,
-        coverPhotoUrl: stat?.coverPhotoUrl ?? null,
+        // The seller's own cover only (6 Dec 2026): a product photo is not cut for the card.
+        coverPhotoUrl: row.coverUploadId ? (covers.get(row.coverUploadId) ?? null) : null,
+        summary: cardSummary(row.about),
         isNew: row.verifiedAt !== null && now.getTime() - row.verifiedAt.getTime() < NEW_SELLER_DAYS * 86_400_000,
       };
     }),

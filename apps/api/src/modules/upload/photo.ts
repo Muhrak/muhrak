@@ -1,4 +1,5 @@
 import sharp, { type Metadata, type Sharp } from "sharp";
+import { SELLER_COVER } from "../../schemas";
 
 /**
  * Product photos are public, so the API never publishes the uploaded bytes.
@@ -57,6 +58,51 @@ export async function processProductPhoto(input: Uint8Array): Promise<{ large: U
         .toBuffer(),
     ]);
     return { large: new Uint8Array(large), thumb: new Uint8Array(thumb) };
+  } catch (error) {
+    throw new PhotoRejected(`encode failed: ${(error as Error).message.slice(0, 120)}`, "This photo could not be processed. Please choose another one.");
+  }
+}
+
+/**
+ * A store cover photo (6 Dec 2026): it must already have the directory
+ * card's 3:2 shape (the web app frames it) and be large enough not to look
+ * blurry; then it is re-encoded like product photos and resized to exactly
+ * SELLER_COVER width × height. Rotation from EXIF is applied before the
+ * shape is checked, so a portrait phone photo is judged as it looks.
+ */
+export async function processCover(input: Uint8Array): Promise<Uint8Array> {
+  const unreadable = "This photo could not be read. Please choose another one.";
+  let image: Sharp;
+  let meta: Metadata;
+  try {
+    image = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, failOn: "error", animated: false });
+    meta = await image.metadata();
+  } catch (error) {
+    throw new PhotoRejected(`decode failed: ${(error as Error).message.slice(0, 120)}`, unreadable);
+  }
+  if (!meta.width || !meta.height) throw new PhotoRejected("no dimensions", unreadable);
+  // EXIF orientations 5-8 turn the picture a quarter: width and height swap.
+  const turned = (meta.orientation ?? 1) >= 5;
+  const width = turned ? meta.height : meta.width;
+  const height = turned ? meta.width : meta.height;
+  const target = SELLER_COVER.width / SELLER_COVER.height;
+  if (Math.abs(width / height - target) / target > SELLER_COVER.ratioTolerance) {
+    throw new PhotoRejected(`shape ${width}x${height}`, "The cover photo must be landscape in a 3:2 shape, like the store card. Frame it again and upload.");
+  }
+  if (width < SELLER_COVER.minWidth || height < SELLER_COVER.minHeight) {
+    throw new PhotoRejected(
+      `too small ${width}x${height}`,
+      `This cover photo is too small. Use one at least ${SELLER_COVER.minWidth} × ${SELLER_COVER.minHeight} pixels.`,
+    );
+  }
+  try {
+    const out = await image
+      .rotate()
+      .resize({ width: SELLER_COVER.width, height: SELLER_COVER.height, fit: "cover", position: "centre" })
+      .flatten({ background: "#ffffff" })
+      .webp({ quality: 82 })
+      .toBuffer();
+    return new Uint8Array(out);
   } catch (error) {
     throw new PhotoRejected(`encode failed: ${(error as Error).message.slice(0, 120)}`, "This photo could not be processed. Please choose another one.");
   }

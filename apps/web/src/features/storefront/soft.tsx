@@ -141,6 +141,103 @@ export function LogoTile({ name, logoUrl, className, initialsClass }: { name: st
   );
 }
 
+/**
+ * The top of a seller card (developer request, 6 Dec 2026, from a reference):
+ * the store cover photo in the card's 3:2 shape, full width, with the logo on
+ * a white tab at the bottom left, so a logo of any shape sits on clean white
+ * and the cover fills the rest. `photo` replaces the cover image (the seller's
+ * framing tool shows the photo being framed there). Without a cover: the
+ * older pale tile with the logo in the middle.
+ */
+export function SellerCover({
+  name,
+  logoUrl,
+  coverUrl,
+  photo,
+  badge,
+  className,
+}: {
+  name: string;
+  logoUrl: string | null;
+  coverUrl: string | null;
+  photo?: ReactNode;
+  badge?: ReactNode;
+  className?: string;
+}) {
+  if (!photo && !coverUrl) {
+    return (
+      <div className={cn("relative flex aspect-[3/2] items-center justify-center bg-linear-to-b from-[#f5f8fc] to-[#e9f1f9]", className)}>
+        <LogoTile name={name} logoUrl={logoUrl} className="h-[46%] w-auto aspect-square rounded-[22px] shadow-sm" initialsClass="text-[32px]" />
+        {badge}
+      </div>
+    );
+  }
+  return (
+    <div className={cn("relative aspect-[3/2] overflow-hidden bg-[#eef2f7]", className)}>
+      {photo ?? (
+        // eslint-disable-next-line @next/next/no-img-element -- public cover from storage, already 1200 × 800
+        <img src={coverUrl!} alt="" className="absolute inset-0 size-full object-cover" />
+      )}
+      <span className="pointer-events-none absolute bottom-0 left-0 flex h-[28%] max-w-[64%] items-center rounded-tr-[18px] bg-white py-[2.5%] pr-[5%] pl-[4.5%]">
+        {logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- logo from storage, sized by CSS
+          <img src={logoUrl} alt={`${name} logo`} className="h-full w-auto max-w-full object-contain" referrerPolicy="no-referrer" />
+        ) : (
+          <span className="font-ai-serif text-[26px] leading-none text-ink-secondary">{initials(name)}</span>
+        )}
+      </span>
+      {badge}
+    </div>
+  );
+}
+
+/**
+ * Everything inside a directory card: cover with logo, then name, two lines
+ * of summary, place and product count. Used by the Sellers directory and by
+ * the seller's own preview while framing a cover (the same card, exactly).
+ */
+export function SellerCardFace({
+  name,
+  logoUrl,
+  coverUrl,
+  photo,
+  summary,
+  place,
+  productCount,
+  isNew = false,
+}: {
+  name: string;
+  logoUrl: string | null;
+  coverUrl: string | null;
+  photo?: ReactNode;
+  summary: string;
+  place: string;
+  productCount: number | null;
+  isNew?: boolean;
+}) {
+  return (
+    <>
+      <SellerCover
+        name={name}
+        logoUrl={logoUrl}
+        coverUrl={coverUrl}
+        photo={photo}
+        badge={isNew ? <span className="absolute top-3 left-3 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium tracking-[0.06em] text-ink">NEW</span> : null}
+      />
+      <div className="flex flex-1 flex-col gap-1.5 px-5 pt-4 pb-5 font-ai">
+        <p className="flex items-center gap-1.5 text-[17px] leading-tight font-medium text-ink">
+          <span className="min-w-0 truncate group-hover:underline">{name}</span>
+          <VerifiedMark className="size-[18px]" />
+        </p>
+        {summary ? <p className="line-clamp-2 text-[14px] leading-snug text-ink-tertiary">{summary}</p> : null}
+        <p className="mt-auto truncate pt-2 text-[12px] text-[#8b8d96]">
+          {[place, productCount === null ? null : `${productCount} ${productCount === 1 ? "product" : "products"}`].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+    </>
+  );
+}
+
 export function VerifiedMark({ className }: { className?: string }) {
   return <BadgeCheck aria-label="Verified by Muhrak" className={cn("shrink-0 fill-sky-blue text-white", className)} />;
 }

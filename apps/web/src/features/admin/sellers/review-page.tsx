@@ -190,6 +190,13 @@ function Review({ seller }: { seller: AdminSellerDetail }) {
         <div className="flex w-full shrink-0 flex-col gap-5 lg:w-[360px]">
           <Panel label="Company" className="gap-3">
             <h2 className="text-lg leading-[normal] font-medium text-text-strong">Company</h2>
+            {/* Store cover photo (6 Dec 2026): public on the directory once verified, so the admin sees it first. */}
+            {profile.cover ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URL
+              <img src={profile.cover.url} alt={`${profile.companyName} store cover`} className="aspect-[3/2] w-full rounded-[16px] object-cover" referrerPolicy="no-referrer" />
+            ) : (
+              <p className="text-[13px] text-text-subtle">No store cover photo.</p>
+            )}
             {profile.logo ? (
               // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URL
               <img src={profile.logo.url} alt={`${profile.companyName} logo`} className="size-16 rounded-[16px] object-cover" referrerPolicy="no-referrer" />

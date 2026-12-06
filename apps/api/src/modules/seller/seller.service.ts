@@ -118,6 +118,7 @@ function computeVerification(profile: SellerProfileRow | undefined, documents: S
   const current = new Map(documents.map((doc) => [doc.type, doc]));
   const missing = required.filter((type) => !current.has(type));
   const anyRejected = required.some((type) => current.get(type)?.status === "rejected");
+  const coverMissing = !profile?.coverUploadId;
   return {
     status,
     rejectionReason: profile?.rejectionReason ?? null,
@@ -125,7 +126,8 @@ function computeVerification(profile: SellerProfileRow | undefined, documents: S
     reviewedAt: profile?.reviewedAt?.toISOString() ?? null,
     requiredDocuments: required,
     missingDocuments: missing,
-    canSubmit: Boolean(profile) && missing.length === 0 && !anyRejected && (status === "draft" || status === "rejected"),
+    coverMissing,
+    canSubmit: Boolean(profile) && missing.length === 0 && !coverMissing && !anyRejected && (status === "draft" || status === "rejected"),
     updatePending: status === "approved" && updatePending,
   };
 }
@@ -160,7 +162,7 @@ async function imageLink(uploadId: string | null) {
 }
 
 async function toProfile(row: SellerProfileRow): Promise<SellerProfile> {
-  const logo = await imageLink(row.logoUploadId);
+  const [logo, cover] = await Promise.all([imageLink(row.logoUploadId), imageLink(row.coverUploadId)]);
   return {
     companyName: row.companyName,
     country: row.country as SellerProfile["country"],
@@ -171,6 +173,7 @@ async function toProfile(row: SellerProfileRow): Promise<SellerProfile> {
     brands: row.brands,
     vatRegistered: row.vatRegistered,
     logo,
+    cover,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -322,6 +325,26 @@ export async function submitDocument(
   return getAccount(userId);
 }
 
+/**
+ * Set or replace the store cover photo (6 Dec 2026). Allowed in every
+ * status, like the logo: it is not one of the details an admin checks
+ * against the documents, so it does not start a review. The upload must be
+ * the seller's own ready seller_cover (the upload module checked its shape)
+ * and is used once. The old cover file is kept (no deletes).
+ */
+export async function setCover(userId: string, uploadId: string): Promise<SellerAccount> {
+  const before = await repo.findProfile(userId);
+  if (!before) throw badRequest("Complete your company profile first.");
+  if (before.coverUploadId === uploadId) return getAccount(userId);
+  await attachUpload(userId, uploadId, "seller_cover");
+  await repo.inTransaction(async (tx) => {
+    const profile = await repo.lockProfile(tx, userId);
+    if (!profile) throw badRequest("Complete your company profile first.");
+    await repo.updateProfile(tx, userId, { coverUploadId: uploadId });
+  });
+  return getAccount(userId);
+}
+
 /** A VAT certificate fits a VAT-registered company, or a verified one asking to become VAT registered. */
 async function vatCertificateAllowed(profile: SellerProfileRow): Promise<boolean> {
   if (profile.vatRegistered) return true;
@@ -344,6 +367,7 @@ export async function submitForReview(userId: string, now = new Date()): Promise
         missingDocuments: verification.missingDocuments,
       });
     }
+    if (verification.coverMissing) throw new AppError(400, "cover_missing", "Add your store cover photo first.");
     if (!verification.canSubmit) throw badRequest("Replace the rejected documents before submitting again.");
     await transition(tx, profile, "pending", userId, now);
   });
@@ -743,6 +767,7 @@ export interface PublicSellerProfile {
   country: GccCountry;
   brands: string[];
   logoUploadId: string | null;
+  coverUploadId: string | null;
   verifiedAt: Date | null;
   createdAt: Date;
 }
@@ -756,6 +781,7 @@ function toPublicProfile(row: SellerProfileRow): PublicSellerProfile {
     country: row.country as GccCountry,
     brands: row.brands,
     logoUploadId: row.logoUploadId,
+    coverUploadId: row.coverUploadId,
     verifiedAt: row.reviewedAt,
     createdAt: row.createdAt,
   };

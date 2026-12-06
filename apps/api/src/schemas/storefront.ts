@@ -39,8 +39,10 @@ export const sellerCardSchema = z.object({
   productCount: z.number().int(),
   /** The seller's most common category, e.g. "Hydraulics". */
   mainCategory: z.string().nullable(),
-  /** Photo of their newest live product, for the card. */
+  /** The seller's store cover photo (3:2), behind the logo on the card (6 Dec 2026). */
   coverPhotoUrl: z.string().url().nullable(),
+  /** The start of the seller's "about" text, for two lines on the card (may be empty). */
+  summary: z.string(),
   /** Verified in the last 30 days. */
   isNew: z.boolean(),
 });

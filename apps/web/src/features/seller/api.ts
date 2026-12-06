@@ -58,6 +58,13 @@ export function useSubmitDocument() {
   );
 }
 
+/** Set or replace the store cover photo (an upload with purpose seller_cover). */
+export function useSetCover() {
+  return useAccountWrite((uploadId: string) =>
+    authedRequest(SIDE, "/v1/seller/cover", sellerAccountSchema, { method: "PUT", body: { uploadId } }),
+  );
+}
+
 export function useSubmitForReview() {
   return useAccountWrite(() =>
     authedRequest(SIDE, "/v1/seller/verification/submit", sellerAccountSchema, { method: "POST" }),

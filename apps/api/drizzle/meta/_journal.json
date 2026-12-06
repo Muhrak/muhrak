@@ -218,6 +218,13 @@
       "when": 1796300759218,
       "tag": "0030_closed_revanche",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796539810706,
+      "tag": "0031_safe_earthquake",
+      "breakpoints": true
     }
   ]
 }

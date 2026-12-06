@@ -38,6 +38,7 @@ const service = await import("./seller.service");
 
 const SELLER = "11111111-1111-4111-8111-111111111111";
 const UPLOAD = "33333333-3333-4333-8333-333333333333";
+const COVER = "77777777-7777-4777-8777-777777777777";
 const now = new Date("2026-11-12T10:00:00Z");
 
 function profile(overrides: Partial<SellerProfileRow> = {}): SellerProfileRow {
@@ -52,6 +53,7 @@ function profile(overrides: Partial<SellerProfileRow> = {}): SellerProfileRow {
     brands: [],
     vatRegistered: false,
     logoUploadId: null,
+    coverUploadId: COVER,
     verificationStatus: "draft",
     rejectionReason: null,
     submittedAt: null,
@@ -144,6 +146,42 @@ describe("verification state machine", () => {
   });
 });
 
+describe("setCover", () => {
+  const NEW_COVER = "88888888-8888-4888-8888-888888888888";
+
+  it("attaches the seller's own upload as a cover and saves it, in every status", async () => {
+    for (const status of ["draft", "pending", "approved", "rejected"] as const) {
+      vi.clearAllMocks();
+      given(profile({ verificationStatus: status }));
+      await service.setCover(SELLER, NEW_COVER);
+      expect(upload.attachUpload).toHaveBeenCalledWith(SELLER, NEW_COVER, "seller_cover");
+      expect(repo.updateProfile).toHaveBeenCalledWith(expect.anything(), SELLER, { coverUploadId: NEW_COVER });
+      // A cover is not a reviewed detail: no status change.
+      expect(statusChanges()).toEqual([]);
+    }
+  });
+
+  it("refuses without a company profile, before using up the upload", async () => {
+    given(undefined);
+    await expect(service.setCover(SELLER, NEW_COVER)).rejects.toMatchObject({ status: 400 });
+    expect(upload.attachUpload).not.toHaveBeenCalled();
+  });
+
+  it("does not save when the upload cannot be attached (someone else's, wrong purpose, used)", async () => {
+    given(profile());
+    vi.mocked(upload.attachUpload).mockRejectedValueOnce(Object.assign(new Error("no"), { status: 400 }));
+    await expect(service.setCover(SELLER, NEW_COVER)).rejects.toMatchObject({ status: 400 });
+    expect(repo.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("sending the current cover again changes nothing (double submit)", async () => {
+    given(profile({ coverUploadId: NEW_COVER }));
+    await service.setCover(SELLER, NEW_COVER);
+    expect(upload.attachUpload).not.toHaveBeenCalled();
+    expect(repo.updateProfile).not.toHaveBeenCalled();
+  });
+});
+
 describe("submitForReview", () => {
   it("moves a complete draft to pending and records who did it", async () => {
     given(profile(), ALL_DOCS);
@@ -160,6 +198,14 @@ describe("submitForReview", () => {
       details: { missingDocuments: ["vat_certificate"] },
     });
     expect(repo.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("refuses without a store cover photo, even with every document", async () => {
+    given(profile({ coverUploadId: null }), ALL_DOCS);
+    const account = await service.getAccount(SELLER);
+    expect(account.verification).toMatchObject({ coverMissing: true, canSubmit: false });
+    await expect(service.submitForReview(SELLER, now)).rejects.toMatchObject({ status: 400, code: "cover_missing" });
+    expect(statusChanges()).toEqual([]);
   });
 
   it("refuses without a profile, when already pending, and when already approved", async () => {

@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { PhotoRejected, processProductPhoto } from "./photo";
+import { PhotoRejected, processCover, processProductPhoto } from "./photo";
 
 /** A real JPEG carrying EXIF with a GPS position, a camera model and a "rotate 90°" orientation. */
 async function phonePhoto(width = 3000, height = 2000): Promise<Uint8Array> {
@@ -57,5 +57,39 @@ describe("processProductPhoto", () => {
   it("refuses a truncated JPEG", async () => {
     const photo = await phonePhoto();
     await expect(processProductPhoto(photo.slice(0, Math.floor(photo.length / 3)))).rejects.toBeInstanceOf(PhotoRejected);
+  });
+});
+
+/** A plain JPEG without EXIF rotation. */
+async function plainPhoto(width: number, height: number): Promise<Uint8Array> {
+  return new Uint8Array(await sharp({ create: { width, height, channels: 3, background: { r: 40, g: 90, b: 160 } } }).jpeg().toBuffer());
+}
+
+describe("processCover (store cover photo, 3:2)", () => {
+  it("re-encodes a framed photo to exactly 1200 × 800 WebP with no metadata", async () => {
+    const out = await processCover(await plainPhoto(1500, 1000));
+    const meta = await sharp(out).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["webp", 1200, 800]);
+    expect(meta.exif).toBeUndefined();
+  });
+
+  it("allows a pixel of rounding, and enlarges 900 × 600 to the card size", async () => {
+    expect((await sharp(await processCover(await plainPhoto(1201, 800))).metadata()).width).toBe(1200);
+    expect((await sharp(await processCover(await plainPhoto(900, 600))).metadata()).height).toBe(800);
+  });
+
+  it("refuses a photo of another shape (square, portrait, wide banner)", async () => {
+    for (const [w, h] of [[1200, 1200], [800, 1200], [2400, 800], [1600, 900]] as const) {
+      await expect(processCover(await plainPhoto(w, h))).rejects.toMatchObject({ userMessage: expect.stringContaining("3:2") });
+    }
+  });
+
+  it("judges the shape after EXIF rotation: a 3000 × 2000 photo turned 90° is portrait", async () => {
+    await expect(processCover(await phonePhoto(3000, 2000))).rejects.toBeInstanceOf(PhotoRejected);
+  });
+
+  it("refuses a photo too small for the card, and something that is not an image", async () => {
+    await expect(processCover(await plainPhoto(600, 400))).rejects.toMatchObject({ userMessage: expect.stringContaining("too small") });
+    await expect(processCover(new TextEncoder().encode("<svg onload=alert(1)>"))).rejects.toBeInstanceOf(PhotoRejected);
   });
 });

@@ -59,6 +59,7 @@ function profile(overrides: Partial<SellerProfileRow> = {}): SellerProfileRow {
     brands: [],
     vatRegistered: false,
     logoUploadId: null,
+    coverUploadId: null,
     verificationStatus: "pending",
     rejectionReason: null,
     submittedAt: now,

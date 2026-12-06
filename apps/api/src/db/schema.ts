@@ -167,10 +167,9 @@ export const jobs = pgTable(
 // ---------------------------------------------------------------- upload
 
 /**
- * "seller_cover" is no longer used (store cover photos were dropped on
- * 12 Nov 2026). "part_photo" (Day 8) is a buyer's private photo for
- * Muhrak AI photo search. "seller_cover" stays in the database enum because removing an enum
- * value means rebuilding the type; nothing can create one any more.
+ * "seller_cover" (dropped on 12 Nov 2026, back on 6 Dec 2026 at the
+ * developer's request) is the store cover photo on the directory card.
+ * "part_photo" (Day 8) is a buyer's private photo for Muhrak AI photo search.
  */
 export const uploadPurpose = pgEnum("upload_purpose", ["seller_logo", "seller_cover", "seller_document", "product_photo", "part_photo", "chat_photo"]);
 export const uploadStatus = pgEnum("upload_status", ["pending", "ready", "rejected"]);
@@ -230,6 +229,8 @@ export const sellerProfiles = pgTable(
     brands: text("brands").array().notNull().default([]),
     vatRegistered: boolean("vat_registered").notNull(),
     logoUploadId: uuid("logo_upload_id").references(() => uploads.id),
+    /** Store cover photo on the directory card (6 Dec 2026). Required to submit for verification. */
+    coverUploadId: uuid("cover_upload_id").references(() => uploads.id),
     verificationStatus: verificationStatus("verification_status").notNull().default("draft"),
     rejectionReason: text("rejection_reason"),
     // Millisecond precision (like JavaScript dates) so admin list cursors are exact.
