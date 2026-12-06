@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
  * centred. 150 px fits the longest status label measured on the platform
  * ("Waiting for the seller", 148 px); a longer one is cut with "…" instead of
  * stretching the badge. "md" is for a sentence (the maintenance page's
- * "Back by … Gulf time"), not a status, and keeps its own width.
+ * "Back by … Oman time"), not a status, and keeps its own width.
  */
 
 export type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral" | "accent" | "muted";

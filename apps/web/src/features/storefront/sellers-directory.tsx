@@ -187,14 +187,14 @@ function CardLabel({ children }: { children: string | null }) {
  */
 const SAMPLE_SELLERS: readonly { name: string; place: string; productCount: number }[] = [
   { name: "Sample Seller 1", place: "Muscat, Oman", productCount: 42 },
-  { name: "Sample Seller 2", place: "Dubai, United Arab Emirates", productCount: 87 },
-  { name: "Sample Seller 3", place: "Riyadh, Saudi Arabia", productCount: 31 },
-  { name: "Sample Seller 4", place: "Doha, Qatar", productCount: 120 },
-  { name: "Sample Seller 5", place: "Kuwait City, Kuwait", productCount: 56 },
-  { name: "Sample Seller 6", place: "Manama, Bahrain", productCount: 24 },
+  { name: "Sample Seller 2", place: "Muscat, Oman", productCount: 87 },
+  { name: "Sample Seller 3", place: "Salalah, Oman", productCount: 31 },
+  { name: "Sample Seller 4", place: "Nizwa, Oman", productCount: 120 },
+  { name: "Sample Seller 5", place: "Sur, Oman", productCount: 56 },
+  { name: "Sample Seller 6", place: "Ibri, Oman", productCount: 24 },
   { name: "Sample Seller 7", place: "Sohar, Oman", productCount: 68 },
-  { name: "Sample Seller 8", place: "Sharjah, United Arab Emirates", productCount: 39 },
-  { name: "Sample Seller 9", place: "Dammam, Saudi Arabia", productCount: 15 },
+  { name: "Sample Seller 8", place: "Barka, Oman", productCount: 39 },
+  { name: "Sample Seller 9", place: "Duqm, Oman", productCount: 15 },
 ];
 
 function SampleCard({ sample }: { sample: (typeof SAMPLE_SELLERS)[number] }) {

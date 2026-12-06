@@ -1,5 +1,6 @@
 "use client";
 
+import { countryOptions } from "@/lib/market";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { GCC_COUNTRY_NAMES, gccCountrySchema, type SellerAccount, type SellerProfileInput, type UploadPurpose } from "@/schemas";
@@ -58,7 +59,8 @@ function valuesFrom(account: SellerAccount | undefined, fallbackName: string): F
   const requested = account?.profileUpdate?.status === "pending" ? account.profileUpdate : null;
   return {
     companyName: requested?.companyName ?? profile?.companyName ?? fallbackName,
-    country: requested?.country ?? profile?.country ?? "",
+    // New sellers start in Oman, where Muhrak works today (6 Dec 2026).
+    country: requested?.country ?? profile?.country ?? "OM",
     city: profile?.city ?? "",
     phone: profile?.phone ?? "",
     website: profile?.website?.replace(/^https:\/\//, "") ?? "",
@@ -302,7 +304,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
                   <option value="" disabled>
                     Choose a country
                   </option>
-                  {gccCountrySchema.options.map((code) => (
+                  {countryOptions(account?.profile?.country).map((code) => (
                     <option key={code} value={code}>
                       {GCC_COUNTRY_NAMES[code]}
                     </option>

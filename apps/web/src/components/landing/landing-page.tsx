@@ -23,7 +23,7 @@ export function LandingPage() {
       <StatsStrip
         soft
         stats={[
-          { label: "COVERAGE", value: "6 GCC countries" },
+          { label: "COVERAGE", value: "All of Oman" },
           { label: "SELLERS", value: "Verified by Muhrak" },
           { label: "PHOTO SEARCH", value: "Muhrak AI" },
           { label: "PAYMENT", value: "Cash on delivery" },
@@ -37,7 +37,7 @@ export function LandingPage() {
           { title: "Snap a photo", text: "Not sure what it’s called? Muhrak AI identifies the part from a single photo." },
           { title: "Verified sellers", text: "Every manufacturer and distributor is checked before they can quote." },
           { title: "Compare quotes", text: "See prices and delivery times side by side, then choose the best." },
-          { title: "Across the GCC", text: "Sellers in six countries, so the part you need is never far away." },
+          { title: "Across Oman", text: "Sellers from Muscat to Salalah, so the part you need is never far away." },
         ]}
         glass={{
           0: { src: "/landing/glass-piston.png", x: -70, y: 220, size: 250 },
@@ -64,7 +64,7 @@ export function LandingPage() {
       <Cta
         // Points to the other side (developer request, 30 Nov 2026): the buyer CTAs are already above.
         heading={["Are you a seller?", "Sell your parts on Muhrak."]}
-        text="Get quote requests from buyers across the GCC who need parts today."
+        text="Get quote requests from buyers across Oman who need parts today."
         button={{ href: "/sell", label: "Start selling" }}
         // Seller tone: the seller landing's orange aurora.
         glow="aurora"

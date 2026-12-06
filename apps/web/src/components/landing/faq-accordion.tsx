@@ -10,7 +10,7 @@ export const BUYER_FAQ: FaqItem[] = [
   {
     question: "What is Muhrak?",
     answer:
-      "Muhrak is the spare parts marketplace for the Gulf. Search verified sellers, or snap a photo and Muhrak AI finds the part for you.",
+      "Muhrak is the spare parts marketplace for Oman. Search verified sellers, or snap a photo and Muhrak AI finds the part for you.",
   },
   {
     question: "How does Muhrak AI identify a part?",
@@ -23,8 +23,8 @@ export const BUYER_FAQ: FaqItem[] = [
       "Yes. Every seller sends us their commercial registration and business documents, and our team approves them before they can send quotes.",
   },
   {
-    question: "Which countries do you cover?",
-    answer: "All six GCC countries: Oman, the United Arab Emirates, Saudi Arabia, Qatar, Kuwait and Bahrain.",
+    question: "Where does Muhrak work?",
+    answer: "All of Oman, with sellers and buyers across the country.",
   },
   {
     question: "Do I pay to request a quote?",

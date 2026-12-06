@@ -4,7 +4,7 @@ import { SellersDirectory } from "@/features/storefront/sellers-directory";
 
 export const metadata: Metadata = {
   title: "Sellers · Muhrak",
-  description: "Verified spare parts sellers across the GCC: manufacturers, distributors and parts suppliers.",
+  description: "Verified spare parts sellers in Oman: manufacturers, distributors and parts suppliers.",
 };
 
 export default function SellersPage() {

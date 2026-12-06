@@ -61,7 +61,7 @@ export function MaintenanceOverlay() {
       >
         <span className="font-medium">
           Planned maintenance{upcoming.scope === "whole_site" ? "" : ` (${MAINTENANCE_SCOPE_LABELS[upcoming.scope]})`}:{" "}
-          {formatGulfRange(upcoming.startsAt, upcoming.endsAt)} Gulf time.
+          {formatGulfRange(upcoming.startsAt, upcoming.endsAt)} Oman time.
         </span>{" "}
         <span className="break-words text-white/80">{upcoming.message}</span>
       </div>

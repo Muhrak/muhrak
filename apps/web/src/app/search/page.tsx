@@ -4,7 +4,7 @@ import { SearchPage } from "@/features/search/search-page";
 
 export const metadata: Metadata = {
   title: "Find a part · Muhrak",
-  description: "Search spare parts from verified sellers across the GCC by part number, part name or machine, and ask for a quote.",
+  description: "Search spare parts from verified sellers in Oman by part number, part name or machine, and ask for a quote.",
 };
 
 export default function Page() {

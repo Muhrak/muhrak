@@ -136,8 +136,8 @@ export function MaintenancePage() {
                 ) : null}
                 <fieldset disabled={busy} className="flex flex-col gap-4 disabled:opacity-60">
                   <div className="grid gap-3.5 sm:grid-cols-2">
-                    <DateField label="Starts" hint="Gulf time" value={startsAt} onChange={setStartsAt} />
-                    <DateField label="Ends" hint="Gulf time" value={endsAt} onChange={setEndsAt} min={startsAt} />
+                    <DateField label="Starts" hint="Oman time" value={startsAt} onChange={setStartsAt} />
+                    <DateField label="Ends" hint="Oman time" value={endsAt} onChange={setEndsAt} min={startsAt} />
                   </div>
                   <div className="flex flex-col gap-2">
                     <p id="scope-label" className="text-[13px] leading-[normal] text-text-muted">What goes offline</p>
@@ -253,13 +253,13 @@ function StatusCard({
     icon = <Circle tone="on" />;
     title = "Maintenance mode is on";
     text = `${scopeText(active.scope)} has been offline since ${formatGulfDayTime(active.startsAt)}${
-      active.endsAt ? `, back by ${formatGulfTime(active.endsAt)} Gulf time.` : " Gulf time. It stays on until you turn it off."
+      active.endsAt ? `, back by ${formatGulfTime(active.endsAt)} Oman time.` : " Oman time. It stays on until you turn it off."
     } The admin console stays up.`;
   } else if (scheduled) {
     icon = <Circle tone="scheduled" />;
     title = "Maintenance is scheduled";
     const warnFrom = new Date(new Date(scheduled.startsAt).getTime() - MAINTENANCE_WARNING_HOURS * 3_600_000).toISOString();
-    text = `${scopeText(scheduled.scope)} goes offline ${formatGulfRange(scheduled.startsAt, scheduled.endsAt)} Gulf time. Users see a warning banner from ${formatGulfDayTime(warnFrom)}.`;
+    text = `${scopeText(scheduled.scope)} goes offline ${formatGulfRange(scheduled.startsAt, scheduled.endsAt)} Oman time. Users see a warning banner from ${formatGulfDayTime(warnFrom)}.`;
   } else {
     icon = <Circle tone="off" />;
     title = "Maintenance mode is off";
@@ -453,7 +453,7 @@ function ConfirmDialog({ dialog, onClose }: { dialog: DialogKind; onClose: () =>
       summary = `${scopeText(dialog.scope)} goes offline as soon as you confirm. Buyers and sellers see the maintenance page; the admin console stays up.`;
       break;
     case "schedule":
-      summary = `${scopeText(dialog.scope)} goes offline ${formatGulfRange(dialog.startsAt, dialog.endsAt)} Gulf time.`;
+      summary = `${scopeText(dialog.scope)} goes offline ${formatGulfRange(dialog.startsAt, dialog.endsAt)} Oman time.`;
       break;
     case "end":
       summary = `${scopeText(dialog.window.scope)} comes back online for everyone as soon as you confirm.`;
@@ -507,7 +507,7 @@ function ConfirmDialog({ dialog, onClose }: { dialog: DialogKind; onClose: () =>
         <blockquote className="rounded-[12px] bg-surface px-4 py-3 text-[13px] leading-[1.4] break-words whitespace-pre-line text-text-muted">{message}</blockquote>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           {dialog.kind === "start" ? (
-            <DateField label="Back by (optional)" hint={`Gulf time, at most ${MAINTENANCE_MAX_HOURS} h`} value={until} onChange={setUntil} />
+            <DateField label="Back by (optional)" hint={`Oman time, at most ${MAINTENANCE_MAX_HOURS} h`} value={until} onChange={setUntil} />
           ) : null}
           <div className="flex flex-col gap-2">
             <label htmlFor="maintenance-password" className="text-[13px] leading-[normal] text-text-muted">Your admin password</label>

@@ -30,7 +30,7 @@ const SELLER_FAQ: FaqItem[] = [
   {
     question: "Who can sell on Muhrak?",
     answer:
-      "Manufacturers, distributors and parts sellers registered in the GCC. Create a seller account, add your company details and start listing in minutes.",
+      "Manufacturers, distributors and parts sellers registered in Oman. Create a seller account, add your company details and start listing in minutes.",
   },
   {
     question: "How do quote requests reach me?",
@@ -43,8 +43,8 @@ const SELLER_FAQ: FaqItem[] = [
       "You upload your commercial registration, VAT certificate, owner ID and bank proof. Our team reviews them, and once approved your store shows as verified.",
   },
   {
-    question: "Which countries can I sell to?",
-    answer: "Buyers in all six GCC countries: Oman, the United Arab Emirates, Saudi Arabia, Qatar, Kuwait and Bahrain.",
+    question: "Where can I sell?",
+    answer: "Buyers all over Oman.",
   },
   {
     question: "Does it cost anything to start?",
@@ -58,7 +58,7 @@ export function SellerLandingPage() {
       <Hero />
       <StatsStrip
         stats={[
-          { label: "COVERAGE", value: "6 GCC countries" },
+          { label: "COVERAGE", value: "All of Oman" },
           { label: "PAYMENT", value: "Cash on delivery" },
           { label: "QUOTE REQUESTS", value: "Muhrak AI" },
           { label: "LISTING FEES", value: "Zero to start" },
@@ -81,7 +81,7 @@ export function SellerLandingPage() {
           { title: "Get quote requests", text: "Muhrak AI sends you buyers who need the exact parts you stock." },
           { title: "Verified storefront", text: "A company profile that builds trust with workshops and fleets." },
           { title: "One dashboard", text: "Reply to requests, manage products and track orders in one place." },
-          { title: "Across the GCC", text: "Sell to buyers in six countries from a single seller account." },
+          { title: "Across Oman", text: "Sell to buyers all over Oman from a single seller account." },
         ]}
         glass={{
           0: { src: "/sell/glass-price-tag.png", x: -70, y: 220, size: 250 },
@@ -105,7 +105,7 @@ export function SellerLandingPage() {
       <Cta
         // Points to the other side (developer request, 30 Nov 2026): the seller CTAs are already above.
         heading={["Looking for a part?", "Buy on Muhrak."]}
-        text="Snap a photo, get quotes from verified sellers across the GCC."
+        text="Snap a photo, get quotes from verified sellers in Oman."
         button={{ href: "/", label: "Find a part" }}
         // Buyer tone: the buyer landing's Muhrak AI blue glow.
         glow="soft"
@@ -167,10 +167,10 @@ function Hero() {
 
       {/* Figma y positions: eyebrow 170, headline 212, text 400, email 488, note 566, logos 650 (nav is 84 px). */}
       <div className="relative flex flex-1 flex-col items-center justify-center px-4 pb-[8svh] text-center lg:block lg:pt-[min(86px,calc(86*var(--hv)))] lg:pb-0">
-        <p className="text-[13px] leading-[1.3] tracking-[0.06em] text-[rgba(74,77,89,0.9)]">SELL ON THE GULF’S SPARE PARTS MARKETPLACE</p>
+        <p className="text-[13px] leading-[1.3] tracking-[0.06em] text-[rgba(74,77,89,0.9)]">SELL ON OMAN’S SPARE PARTS MARKETPLACE</p>
         <h1 className="mx-auto mt-6 max-w-[1000px] bg-linear-to-b from-ink via-[#292b36] via-55% to-[#737585] bg-clip-text text-[40px] leading-none font-medium tracking-[-0.04em] text-transparent sm:text-[56px] lg:mt-[min(25px,calc(25*var(--hv)))] lg:text-[min(80px,calc(80*var(--hv)))]">
           <span className="block">Grow your parts business,</span>
-          <span className="block">sell across the Gulf.</span>
+          <span className="block">sell across Oman.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-[760px] text-base leading-[1.5] text-ink-secondary lg:mt-[min(28px,calc(28*var(--hv)))] lg:text-[17px]">
           Workshops, fleets and contractors search Muhrak for parts every day.

@@ -54,7 +54,7 @@ const BENEFITS = [
   "Verified badge on your store and products",
   "Rank higher when buyers search",
   "Buyers can see you are a real business",
-  "Reply to quote requests from buyers across the Gulf",
+  "Reply to quote requests from buyers across Oman",
 ];
 
 export function Verification() {

@@ -24,12 +24,12 @@ const GLOW: Record<ScreenTone, string> = {
 
 const PULSE: Record<ScreenTone, string> = { buyer: "bg-sky-blue", seller: "bg-seller-orange" };
 
-/** "Back by 03:30 Gulf time" or, on another day, "Back by Mon 24 Nov, 01:00 Gulf time". */
+/** "Back by 03:30 Oman time" or, on another day, "Back by Mon 24 Nov, 01:00 Oman time". */
 export function backBy(endsAt: string | null, now = new Date()): string | null {
   if (!endsAt) return null;
   const end = new Date(endsAt);
   const sameDay = end.getTime() - now.getTime() < 20 * 3_600_000;
-  return `Back by ${sameDay ? formatGulfTime(endsAt) : formatGulfDayTime(endsAt)} Gulf time`;
+  return `Back by ${sameDay ? formatGulfTime(endsAt) : formatGulfDayTime(endsAt)} Oman time`;
 }
 
 function Content({ message, endsAt, tone, small }: { message: string; endsAt: string | null; tone: ScreenTone; small: boolean }) {

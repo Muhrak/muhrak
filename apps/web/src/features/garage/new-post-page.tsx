@@ -1,5 +1,6 @@
 "use client";
 
+import { countryOptions } from "@/lib/market";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ChevronDown, ImagePlus, Minus, Plus, X } from "lucide-react";
@@ -341,7 +342,7 @@ function PostForm() {
         </Field>
         <Field id="garage-country" label="Country">
           <SelectBox id="garage-country" {...register("deliveryCountry")}>
-            {gccCountrySchema.options.map((code) => (
+            {countryOptions().map((code) => (
               <option key={code} value={code}>
                 {GCC_COUNTRY_NAMES[code]}
               </option>

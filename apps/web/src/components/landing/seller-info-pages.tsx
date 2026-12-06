@@ -86,7 +86,7 @@ export function HowToSellPage() {
       title="How to sell on Muhrak"
       intro={
         <p>
-          Muhrak brings you quote requests from workshops, fleets and contractors across the GCC. You agree the price with the buyer in chat, deliver the
+          Muhrak brings you quote requests from workshops, fleets and contractors across Oman. You agree the price with the buyer in chat, deliver the
           parts, and the buyer pays you in cash on delivery.
         </p>
       }

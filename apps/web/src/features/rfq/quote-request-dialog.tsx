@@ -1,5 +1,6 @@
 "use client";
 
+import { countryOptions } from "@/lib/market";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
@@ -291,7 +292,7 @@ function FormView({
         </Field>
         <Field id="rfq-country" label="Country">
           <SelectBox id="rfq-country" {...register("deliveryCountry")}>
-            {gccCountrySchema.options.map((code) => (
+            {countryOptions().map((code) => (
               <option key={code} value={code}>
                 {GCC_COUNTRY_NAMES[code]}
               </option>

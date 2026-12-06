@@ -1508,6 +1508,20 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   Seller 1-9", no logo or cover, no blue tick, not links, labelled "Sample"
   above each card. **Remove them before this goes to main/production.**
 
+### Oman only in the UI (Sun 6 Dec, developer decision)
+- Muhrak works in Oman for now. All copy says Oman instead of the GCC or
+  the Gulf: page titles and descriptions, buyer and seller landing (stat
+  "COVERAGE: All of Oman", the "Across Oman" card, seller headline "sell
+  across Oman", eyebrow), both FAQs ("Where does Muhrak work?"), terms,
+  verification benefits, the email footer ("Spare parts across Oman"), and
+  maintenance times ("Oman time"; same Asia/Muscat zone as before).
+- Country selects (company profile, quote request, garage post) offer only
+  Oman (`MARKET_COUNTRIES` in `src/lib/market.ts`), plus a country already
+  saved on an older record so it still shows. New seller profiles start
+  with Oman. The API and database still accept all six GCC countries
+  (no schema change), so adding a country later is a change to that file
+  and the copy. Sample seller cards moved to Omani cities.
+
 ## Decisions and rules (the developer set these; do not change without asking)
 
 Design:

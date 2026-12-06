@@ -33,7 +33,7 @@ const manrope = Manrope({
 
 export const metadata: Metadata = {
   title: "Muhrak",
-  description: "Find heavy equipment and vehicle spare parts across the GCC.",
+  description: "Find heavy equipment and vehicle spare parts in Oman.",
 };
 
 // Light theme first (developer decision, 11 Nov 2026).

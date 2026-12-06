@@ -27,7 +27,7 @@ function layout(title: string, bodyHtml: string): string {
           <tr><td style="font-size:24px;line-height:1.3;padding-bottom:12px;">${escapeHtml(title)}</td></tr>
           ${bodyHtml}
         </table>
-        <p style="font-size:12px;color:#8e8e96;margin-top:16px;">Muhrak · Spare parts across the GCC</p>
+        <p style="font-size:12px;color:#8e8e96;margin-top:16px;">Muhrak · Spare parts across Oman</p>
       </td></tr>
     </table>
   </body>

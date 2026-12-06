@@ -4,7 +4,7 @@ import { EmailUs, LegalPage, type LegalSection } from "@/components/legal/legal-
 
 export const metadata: Metadata = {
   title: "Terms and conditions · Muhrak",
-  description: "The rules for using Muhrak, the spare parts marketplace for buyers and sellers in the GCC.",
+  description: "The rules for using Muhrak, the spare parts marketplace for buyers and sellers in Oman.",
 };
 
 const sections: LegalSection[] = [
@@ -14,7 +14,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Muhrak is an online marketplace for spare parts for heavy equipment and vehicles in the GCC. It helps buyers find a part (by photo, part
+          Muhrak is an online marketplace for spare parts for heavy equipment and vehicles in Oman. It helps buyers find a part (by photo, part
           number or description), ask sellers for a price, agree a quotation in chat and place an order. These terms are a binding agreement between you
           and Muhrak, the operator of this website. Muhrak is based in the Sultanate of Oman.
         </p>
