@@ -67,8 +67,21 @@ export type Tone = Extract<BadgeTone, "success" | "warning" | "danger" | "neutra
  * Badge with the icon and the words; `compact` (lists) the icon alone, with
  * the words on hover or row focus (components/ui/status-icon.tsx).
  */
-export function StatusChip({ tone, icon, children, compact = false }: { tone: Tone; icon: LucideIcon; children: string; compact?: boolean }) {
-  return <StatusIcon status={{ label: children, tone, icon }} withLabel={!compact} />;
+export function StatusChip({
+  tone,
+  icon,
+  children,
+  compact = false,
+  tip,
+}: {
+  tone: Tone;
+  icon: LucideIcon;
+  children: string;
+  compact?: boolean;
+  /** Compact only: which side the hover label opens on ("right" after a heading, so it never covers it). */
+  tip?: "left" | "right";
+}) {
+  return <StatusIcon status={{ label: children, tone, icon }} withLabel={!compact} tip={tip} />;
 }
 
 export const DOCUMENT_STATUS: Record<DocumentStatus, { label: string; tone: Tone; icon: LucideIcon }> = {

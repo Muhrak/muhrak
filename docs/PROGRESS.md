@@ -1388,8 +1388,18 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   the API key cannot delete S3 objects, so ~10 small test files remain in
   the staging bucket under `public/covers/`, `files/seller_document/`,
   `pending/`).
+- **Moved the same day (developer request):** the cover section is on
+  **Company profile** (below the form, with the logo; `#store-cover`), not
+  on Verification, which is about documents. Verification still needs it:
+  the status card says so and links there while it is missing.
+- **Icon-only badges (developer rule, 6 Dec 2026):** the Verification
+  page's long pills (location "Oman", status, document and update
+  states) and the cover's Required/Added are now icon marks
+  (`StatusChip compact`, words on hover; `tip="right"` after a heading).
+- Fix: without a cover the logo tile stretched the card tall (a percentage
+  height in an aspect-ratio box); it is now sized by width.
 - **Existing verified sellers have no cover**: their cards show the old
-  logo tile until they add one on the Verification page.
+  logo tile until they add one on Company profile.
 - Buyer landing: the "How Muhrak works" chip above "What's in it for you?"
   now reads "Why buy on Muhrak" (developer request).
 

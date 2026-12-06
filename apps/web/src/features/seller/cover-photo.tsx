@@ -2,7 +2,6 @@
 
 import { GCC_COUNTRY_NAMES, SELLER_COVER, type SellerAccount } from "@/schemas";
 import { CircleCheck, ImagePlus, Minus, Plus } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { useToast } from "@/components/ui/toast";
 import { SellerCardFace, softCard } from "@/features/storefront/soft";
@@ -13,7 +12,8 @@ import { useSetCover } from "./api";
 import { focusRing, StatusChip } from "./parts";
 
 /**
- * Store cover photo (developer request, 6 Dec 2026): asked for at
+ * Store cover photo (developer request, 6 Dec 2026), on the Company profile
+ * page with the logo (moved from Verification the same day): needed at
  * verification and required to submit. It fills the seller's card in the
  * Sellers directory, with the logo on a white tab at the bottom left.
  *
@@ -109,7 +109,10 @@ async function renderCover(picked: Picked, frame: Frame): Promise<File> {
   return new File([blob], "cover.jpg", { type: "image/jpeg" });
 }
 
-export function CoverPhotoSection({ account }: { account: SellerAccount }) {
+/** Where the Verification page links to when the cover is missing. */
+export const COVER_SECTION_ID = "store-cover";
+
+export function CoverPhotoSection({ account, logoUrl }: { account: SellerAccount; /** The logo shown on the preview (a just-picked, unsaved one included). */ logoUrl: string | null }) {
   const { profile, verification } = account;
   const toast = useToast();
   const setCover = useSetCover();
@@ -125,16 +128,16 @@ export function CoverPhotoSection({ account }: { account: SellerAccount }) {
   // Free the local photo when it is replaced or the page closes.
   useEffect(() => () => void (picked && URL.revokeObjectURL(picked.url)), [picked]);
 
+  // Opened from Verification's "Add your store cover photo": the page loaded its data first, so scroll here now.
+  useEffect(() => {
+    if (window.location.hash === `#${COVER_SECTION_ID}`) document.getElementById(COVER_SECTION_ID)?.scrollIntoView({ block: "start" });
+  }, []);
+
   if (!profile) {
     return (
-      <section aria-label="Store cover photo" className="flex flex-col gap-2 rounded-[24px] bg-panel px-5 py-[22px] shadow-raised sm:px-6">
+      <section id={COVER_SECTION_ID} aria-label="Store cover photo" className="flex scroll-mt-6 flex-col gap-2 rounded-[24px] bg-panel px-5 py-[22px] shadow-raised sm:px-6">
         <h2 className="text-lg leading-[normal] font-medium text-text-strong">Store cover photo</h2>
-        <p className="text-sm leading-normal text-text-muted">
-          <Link href="/seller/company-profile" className={cn("rounded-sm font-medium text-text-strong underline", focusRing)}>
-            Complete your company profile
-          </Link>{" "}
-          first, then add the cover photo for your store card.
-        </p>
+        <p className="text-sm leading-normal text-text-muted">Save your company details first, then add the cover photo for your store card.</p>
       </section>
     );
   }
@@ -279,6 +282,7 @@ export function CoverPhotoSection({ account }: { account: SellerAccount }) {
 
   return (
     <section
+      id={COVER_SECTION_ID}
       aria-label="Store cover photo"
       onDragOver={(event) => {
         event.preventDefault();
@@ -287,15 +291,15 @@ export function CoverPhotoSection({ account }: { account: SellerAccount }) {
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
       className={cn(
-        "flex flex-col gap-6 rounded-[24px] bg-panel px-5 py-[22px] shadow-raised sm:px-6 lg:flex-row lg:items-center",
+        "flex scroll-mt-6 flex-col gap-6 rounded-[24px] bg-panel px-5 py-[22px] shadow-raised sm:px-6 lg:flex-row lg:items-center",
         dragging && "ring-2 ring-side-accent/60",
       )}
     >
-      <div className="w-full max-w-[340px] shrink-0 self-center lg:self-auto">
+      <div className="w-full max-w-[340px] shrink-0 self-center">
         <div className={cn("flex flex-col overflow-hidden", softCard)}>
           <SellerCardFace
             name={profile.companyName}
-            logoUrl={profile.logo?.url ?? null}
+            logoUrl={logoUrl}
             coverUrl={profile.cover?.url ?? null}
             photo={photo}
             summary={profile.about.replace(/\s+/g, " ").trim()}
@@ -309,10 +313,11 @@ export function CoverPhotoSection({ account }: { account: SellerAccount }) {
       <div className="flex min-w-0 flex-1 flex-col gap-3 leading-[normal]">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="text-lg font-medium text-text-strong">Store cover photo</h2>
+          {/* Icon only (developer rule, 6 Dec 2026): the words show on hover and to screen readers. */}
           {verification.coverMissing ? (
-            <StatusChip tone="warning" icon={ImagePlus}>Required</StatusChip>
+            <StatusChip compact tip="right" tone="warning" icon={ImagePlus}>Required for verification</StatusChip>
           ) : (
-            <StatusChip tone="success" icon={CircleCheck}>Added</StatusChip>
+            <StatusChip compact tip="right" tone="success" icon={CircleCheck}>Added</StatusChip>
           )}
         </div>
         <p className="text-sm leading-normal text-text-muted">

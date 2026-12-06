@@ -18,7 +18,7 @@ import { getDocumentLink, useSellerAccount, useSubmitDocument, useSubmitForRevie
 import { DOCUMENT_STATUS, focusRing, inputClass, StatusChip, type Tone, VERIFICATION_STATUS } from "./parts";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
-import { CoverPhotoSection } from "./cover-photo";
+import { COVER_SECTION_ID } from "./cover-photo";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { FileCheck, FileUp, FileWarning, Hourglass, MapPin } from "lucide-react";
 
@@ -143,8 +143,6 @@ function VerificationView({ account }: { account: SellerAccount }) {
 
       <StatusCard account={account} />
 
-      <CoverPhotoSection account={account} />
-
       <div className="flex flex-1 flex-col gap-5 lg:flex-row lg:items-stretch">
         <section aria-label="Documents" className="flex min-w-0 flex-1 flex-col rounded-[24px] bg-panel shadow-raised px-5 py-[22px] sm:px-6">
           <h2 className="pb-2.5 text-lg leading-[normal] font-medium text-text-strong">Documents</h2>
@@ -212,14 +210,16 @@ function StatusCard({ account }: { account: SellerAccount }) {
     draft: {
       title: "Not verified yet",
       text: profile
-        ? "Add your store cover photo and upload the documents below, then submit them for review."
+        ? verification.coverMissing
+          ? "Upload the documents below and add your store cover photo on Company profile, then submit them for review."
+          : "Upload the documents below, then submit them for review."
         : "Complete your company profile first, then upload your documents.",
       icon: "file",
       tone: "neutral",
       hint:
         verification.missingDocuments.length > 0
           ? verification.coverMissing
-            ? "Add the cover photo and every document to submit"
+            ? "Upload every document and add the cover photo to submit"
             : "Upload every document to submit"
           : verification.coverMissing
             ? "Add your store cover photo to submit"
@@ -246,7 +246,7 @@ function StatusCard({ account }: { account: SellerAccount }) {
       text: verification.rejectionReason ?? "Some documents were not accepted. Replace them and submit again.",
       icon: "help-circle",
       tone: "danger",
-      hint: verification.coverMissing ? "Add your store cover photo, replace the rejected documents, then submit again" : "Replace the rejected documents, then submit again",
+      hint: verification.coverMissing ? "Replace the rejected documents, add your store cover photo, then submit again" : "Replace the rejected documents, then submit again",
     },
   };
   const view = content[verification.status];
@@ -271,15 +271,20 @@ function StatusCard({ account }: { account: SellerAccount }) {
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="text-[22px] font-medium text-text-strong">{view.title}</h2>
           {verification.status === "approved" && profile ? (
-            <StatusChip tone="success" icon={MapPin}>{GCC_COUNTRY_NAMES[profile.country]}</StatusChip>
+            <StatusChip compact tip="right" tone="success" icon={MapPin}>{GCC_COUNTRY_NAMES[profile.country]}</StatusChip>
           ) : verification.status === "pending" ? null : (
-            <StatusChip tone={VERIFICATION_STATUS[verification.status].tone} icon={VERIFICATION_STATUS[verification.status].icon}>{VERIFICATION_STATUS[verification.status].label}</StatusChip>
+            <StatusChip compact tip="right" tone={VERIFICATION_STATUS[verification.status].tone} icon={VERIFICATION_STATUS[verification.status].icon}>{VERIFICATION_STATUS[verification.status].label}</StatusChip>
           )}
         </div>
         <p className="text-sm break-words text-text-subtle">{view.text}</p>
         {!profile ? (
           <Link href="/seller/company-profile" className={cn("mt-1 w-fit rounded-sm text-sm font-medium text-text-strong underline", focusRing)}>
             Complete company profile
+          </Link>
+        ) : verification.coverMissing ? (
+          // The cover lives with the logo on Company profile (6 Dec 2026); it is still needed to submit.
+          <Link href={`/seller/company-profile#${COVER_SECTION_ID}`} className={cn("mt-1 w-fit rounded-sm text-sm font-medium text-text-strong underline", focusRing)}>
+            Add your store cover photo
           </Link>
         ) : null}
       </div>
@@ -382,7 +387,7 @@ function DocumentRow({
           <p className="text-sm font-medium text-text-strong">{DOCUMENT_LABELS[type]}</p>
           <p className={cn("truncate text-xs", doc?.status === "rejected" ? "text-destructive" : "text-text-subtle")}>{detail}</p>
         </div>
-        <StatusChip tone={status.tone} icon={status.icon}>{status.label}</StatusChip>
+        <StatusChip compact tone={status.tone} icon={status.icon}>{status.label}</StatusChip>
         <div className="flex gap-2">
           {doc ? (
             <button
@@ -419,7 +424,7 @@ function DocumentRow({
             update.status === "rejected" ? "bg-destructive/8" : "bg-surface",
           )}
         >
-          <StatusChip tone={update.status === "rejected" ? "danger" : "warning"} icon={update.status === "rejected" ? FileWarning : Hourglass}>{update.status === "rejected" ? "Update not accepted" : "Update in review"}</StatusChip>
+          <StatusChip compact tip="right" tone={update.status === "rejected" ? "danger" : "warning"} icon={update.status === "rejected" ? FileWarning : Hourglass}>{update.status === "rejected" ? "Update not accepted" : "Update in review"}</StatusChip>
           <span className={cn("min-w-0 flex-1", update.status === "rejected" ? "text-destructive" : "text-text-body")}>
             {update.status === "rejected"
               ? `${update.rejectionReason ?? "Not accepted."} Your current document stays in use.`

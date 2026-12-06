@@ -18,6 +18,7 @@ import { useSaveProfile, useSellerAccount } from "./api";
 import { describedBy, FieldBlock, focusRing, initials, inputClass } from "./parts";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
+import { CoverPhotoSection } from "./cover-photo";
 import { PageLoader } from "@/components/ui/logo-loader";
 
 /**
@@ -383,6 +384,9 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           <BrandChips brands={brands} onChange={setBrands} />
         </form>
       </div>
+
+      {/* Store cover photo (6 Dec 2026): with the logo here, not on Verification (documents only). */}
+      <CoverPhotoSection account={account} logoUrl={logo?.previewUrl ?? account.profile?.logo?.url ?? null} />
     </>
   );
 }

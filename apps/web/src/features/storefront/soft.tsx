@@ -167,7 +167,8 @@ export function SellerCover({
   if (!photo && !coverUrl) {
     return (
       <div className={cn("relative flex aspect-[3/2] items-center justify-center bg-linear-to-b from-[#f5f8fc] to-[#e9f1f9]", className)}>
-        <LogoTile name={name} logoUrl={logoUrl} className="h-[46%] w-auto aspect-square rounded-[22px] shadow-sm" initialsClass="text-[32px]" />
+        {/* Sized by width: a percentage height does not resolve in an aspect-ratio box (the logo's own size took over). */}
+        <LogoTile name={name} logoUrl={logoUrl} className="aspect-square w-[34%] rounded-[22px] shadow-sm" initialsClass="text-[32px]" />
         {badge}
       </div>
     );
