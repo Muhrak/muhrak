@@ -8,7 +8,7 @@ import {
   type SellerDocument,
 } from "@/schemas";
 import Link from "next/link";
-import { useId, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/layout/icon";
 import { FormError } from "@/features/auth/field";
 import { acceptFor, checkFile, describeRules, uploadFile } from "@/features/upload/upload-file";
@@ -24,7 +24,8 @@ import { VerifiedMark } from "@/features/storefront/soft";
 
 /**
  * Figma "Seller – Verification" (396:6512), dark frame converted to the
- * light Seller Centre palette: status card, documents list, upload panel
+ * light Seller Centre palette: status card, documents list (each row opens
+ * its own upload area; no separate upload card since 6 Dec 2026)
  * and "Why verify".
  *
  * Verified sellers (developer decision, 21 Nov 2026): "Replace" first asks
@@ -71,15 +72,12 @@ function VerificationView({ account }: { account: SellerAccount }) {
   const toast = useToast();
   const current = new Map(documents.map((doc) => [doc.type, doc]));
   const updates = new Map(documentUpdates.map((doc) => [doc.type, doc]));
-  const [selected, setSelected] = useState<DocumentType>(
-    verification.missingDocuments[0] ?? verification.requiredDocuments[0] ?? "commercial_registration",
-  );
   const locked = verification.status === "pending";
   const verified = verification.status === "approved";
   const canChange = Boolean(profile) && !locked;
   const showSubmit = verification.status === "draft" || verification.status === "rejected";
-  /** Verified: the document the seller confirmed replacing (the upload panel shows only after the alert). */
-  const [confirmedType, setConfirmedType] = useState<DocumentType | null>(null);
+  /** The row whose upload area is open (one at a time). Verified sellers confirm first. */
+  const [open, setOpen] = useState<DocumentType | null>(null);
   const [asking, setAsking] = useState<DocumentType | null>(null);
   // Asking to become VAT registered: the VAT certificate is needed for that review too.
   const rows =
@@ -92,7 +90,7 @@ function VerificationView({ account }: { account: SellerAccount }) {
       setAsking(type);
       return;
     }
-    setSelected(type);
+    setOpen(type);
   }
 
   return (
@@ -127,7 +125,7 @@ function VerificationView({ account }: { account: SellerAccount }) {
           confirmLabel="Continue"
           onCancel={() => setAsking(null)}
           onConfirm={() => {
-            setConfirmedType(asking);
+            setOpen(asking);
             setAsking(null);
           }}
         >
@@ -157,29 +155,15 @@ function VerificationView({ account }: { account: SellerAccount }) {
                 divider={index > 0}
                 canChange={canChange}
                 onUpload={() => startUpload(type)}
-              />
+                open={canChange && open === type}
+              >
+                <InlineUpload key={type} type={type} asUpdate={verified} onClose={() => setOpen(null)} />
+              </DocumentRow>
             ))}
           </ul>
         </section>
 
         <div className="flex w-full shrink-0 flex-col gap-5 lg:w-[360px]">
-          {locked ? null : verified && !confirmedType ? (
-            <section aria-label="Update a document" className="flex flex-col gap-2 rounded-[24px] bg-panel shadow-raised px-6 py-[22px]">
-              <h2 className="text-lg leading-[normal] font-medium text-text-strong">Update a document</h2>
-              <p className="text-sm leading-normal text-text-muted">
-                Click Replace next to a document. Your company stays verified while Muhrak reviews the new file.
-              </p>
-            </section>
-          ) : (
-            <UploadPanel
-              key={verified ? `update-${confirmedType}` : selected}
-              type={verified && confirmedType ? confirmedType : selected}
-              hasProfile={Boolean(profile)}
-              replacing={current.has(verified && confirmedType ? confirmedType : selected)}
-              asUpdate={verified}
-              onDone={verified ? () => setConfirmedType(null) : undefined}
-            />
-          )}
           <section aria-label="Why verify" className="flex flex-1 flex-col gap-3 rounded-[24px] bg-panel shadow-raised px-6 py-[22px]">
             <h2 className="text-lg leading-[normal] font-medium text-text-strong">Why verify</h2>
             <ul className="flex flex-col gap-3">
@@ -337,6 +321,8 @@ function DocumentRow({
   divider,
   canChange,
   onUpload,
+  open,
+  children,
 }: {
   type: DocumentType;
   doc: SellerDocument | undefined;
@@ -346,6 +332,10 @@ function DocumentRow({
   divider: boolean;
   canChange: boolean;
   onUpload: () => void;
+  /** The upload area is open under this row (its Upload/Replace button hides meanwhile). */
+  open: boolean;
+  /** The upload area, shown under the row while open. */
+  children?: ReactNode;
 }) {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string>();
@@ -414,7 +404,7 @@ function DocumentRow({
               {opening ? "Opening…" : "View"}
             </button>
           ) : null}
-          {canChange ? (
+          {canChange && !open ? (
             <button
               type="button"
               onClick={onUpload}
@@ -429,6 +419,7 @@ function DocumentRow({
           ) : null}
         </div>
       </div>
+      {open ? children : null}
       {update ? (
         <div
           className={cn(
@@ -458,20 +449,22 @@ function DocumentRow({
   );
 }
 
-/** Side card: upload (or replace) the selected document, by drag and drop or the file chooser. */
-function UploadPanel({
+/**
+ * The upload area that opens under a document row (developer request,
+ * 6 Dec 2026: inside the Documents list, not a separate card): the optional
+ * document number, a drop zone with "Browse files", and Cancel. Verified
+ * sellers reach it only after confirming the replacement; their file goes
+ * to Muhrak as an update for review.
+ */
+function InlineUpload({
   type,
-  hasProfile,
-  replacing,
-  asUpdate = false,
-  onDone,
+  asUpdate,
+  onClose,
 }: {
   type: DocumentType;
-  hasProfile: boolean;
-  replacing: boolean;
   /** Verified seller: the file is sent as an update for review. */
-  asUpdate?: boolean;
-  onDone?: () => void;
+  asUpdate: boolean;
+  onClose: () => void;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const numberId = useId();
@@ -479,13 +472,10 @@ function UploadPanel({
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string>();
-  const [done, setDone] = useState<string>();
   const submitDocument = useSubmitDocument();
   const toast = useToast();
-  const disabled = !hasProfile || busy;
 
   async function send(file: File) {
-    setDone(undefined);
     const problem = checkFile("seller_document", file);
     if (problem) return setError(problem);
     setError(undefined);
@@ -493,13 +483,9 @@ function UploadPanel({
     try {
       const uploadId = await uploadFile("seller", "seller_document", file);
       await submitDocument.mutateAsync({ type, uploadId, documentNumber: documentNumber.trim() || null });
-      setDocumentNumber("");
-      if (asUpdate) {
-        toast.success(`${DOCUMENT_LABELS[type]} sent for review.`, "Your current one stays in use until it is approved.");
-        onDone?.();
-        return;
-      }
-      setDone(`${DOCUMENT_LABELS[type]} uploaded.`);
+      if (asUpdate) toast.success(`${DOCUMENT_LABELS[type]} sent for review.`, "Your current one stays in use until it is approved.");
+      else toast.success(`${DOCUMENT_LABELS[type]} uploaded.`);
+      onClose();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "The upload did not finish. Please try again.");
     } finally {
@@ -516,38 +502,19 @@ function UploadPanel({
   function onDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDragging(false);
-    if (disabled) return;
+    if (busy) return;
     const file = event.dataTransfer.files[0];
     if (file) void send(file);
   }
 
   return (
-    <section aria-label={`Upload ${DOCUMENT_LABELS[type]}`} className="flex flex-col gap-3 rounded-[24px] bg-panel shadow-raised px-6 py-[22px]">
-      <div className="flex items-start gap-2">
-        <h2 className="min-w-0 flex-1 text-lg leading-[normal] font-medium text-text-strong">
-          {asUpdate ? "New file: " : replacing ? "Replace " : ""}
-          {DOCUMENT_LABELS[type]}
-        </h2>
-        {asUpdate && onDone ? (
-          <button type="button" onClick={onDone} disabled={busy} className={cn("rounded-sm text-[13px] font-medium text-text-muted hover:text-text-strong", focusRing)}>
-            Cancel
-          </button>
-        ) : null}
-      </div>
+    <div role="group" aria-label={`Upload ${DOCUMENT_LABELS[type]}`} className="mb-4 flex flex-col gap-3 rounded-[16px] bg-surface p-4 sm:ml-[54px]">
       {asUpdate ? <p className="text-[13px] leading-normal text-text-muted">Sent to Muhrak for review. Your current file stays in use until it is approved.</p> : null}
-
-      {!hasProfile ? (
-        <p className="text-sm leading-normal text-text-muted">
-          <Link href="/seller/company-profile" className={cn("rounded-sm font-medium text-text-strong underline", focusRing)}>
-            Complete your company profile
-          </Link>{" "}
-          before uploading documents.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+        <div className="flex flex-col gap-1.5 sm:w-[220px] sm:shrink-0">
           <label htmlFor={numberId} className="flex items-center gap-1.5 leading-[normal]">
-            <span className="text-sm font-medium text-text-strong">{NUMBER_LABEL[type].label}</span>
-            <span className="text-[13px] text-text-subtle">Optional</span>
+            <span className="text-[13px] font-medium text-text-strong">{NUMBER_LABEL[type].label}</span>
+            <span className="text-xs text-text-subtle">Optional</span>
           </label>
           <input
             id={numberId}
@@ -556,51 +523,51 @@ function UploadPanel({
             placeholder={NUMBER_LABEL[type].placeholder}
             onChange={(event) => setDocumentNumber(event.target.value)}
             disabled={busy}
-            className={cn(inputClass, "h-11 text-[15px]")}
+            className={cn(inputClass, "h-10 bg-panel text-sm")}
           />
         </div>
-      )}
-
-      <div
-        onDragOver={(event) => {
-          event.preventDefault();
-          if (!disabled) setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={onDrop}
-        aria-disabled={disabled}
-        className={cn(
-          "flex flex-col items-center gap-2 rounded-[16px] border-[1.5px] border-dashed px-4 py-[22px] text-center leading-[normal]",
-          dragging ? "border-side-accent bg-seller-orange/5" : "border-black/22",
-          disabled && "opacity-50",
-        )}
-      >
-        <Icon name="upload" className="size-[22px] text-text-strong" />
-        <p className="text-sm font-medium text-text-strong">{busy ? "Uploading…" : "Drop the file here"}</p>
-        <p className="text-xs text-text-subtle">{describeRules("seller_document")}</p>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => fileInput.current?.click()}
+        <div
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!busy) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          aria-disabled={busy}
           className={cn(
-            "flex h-[34px] items-center justify-center rounded-full bg-sidebar-bg px-4 text-[13px] font-medium text-white hover:opacity-90 disabled:cursor-not-allowed",
-            focusRing,
+            "flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-[12px] border-[1.5px] border-dashed bg-panel px-4 py-3 text-center leading-[normal]",
+            dragging ? "border-side-accent bg-seller-orange/5" : "border-black/22",
+            busy && "opacity-60",
           )}
         >
-          Browse files
-        </button>
-        <input ref={fileInput} type="file" accept={acceptFor("seller_document")} className="hidden" onChange={onChange} />
+          <Icon name="upload" className="size-[18px] text-text-strong" />
+          <div className="flex flex-col gap-0.5 text-left">
+            <p className="text-[13px] font-medium text-text-strong">{busy ? "Uploading…" : "Drop the file here"}</p>
+            <p className="text-xs text-text-subtle">{describeRules("seller_document")}</p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => fileInput.current?.click()}
+            className={cn("flex h-[34px] items-center justify-center rounded-full bg-sidebar-bg px-4 text-[13px] font-medium text-white hover:opacity-90 disabled:cursor-not-allowed", focusRing)}
+          >
+            Browse files
+          </button>
+          <input ref={fileInput} type="file" accept={acceptFor("seller_document")} className="hidden" onChange={onChange} />
+        </div>
       </div>
-
-      {error ? (
-        <p role="alert" className="text-[13px] leading-[normal] text-destructive">
-          {error}
-        </p>
-      ) : done ? (
-        <p role="status" className="text-[13px] leading-[normal] text-text-muted">
-          {done}
-        </p>
-      ) : null}
-    </section>
+      <div className="flex items-center gap-3">
+        {error ? (
+          <p role="alert" className="min-w-0 flex-1 text-[13px] leading-normal text-destructive">
+            {error}
+          </p>
+        ) : (
+          <span className="flex-1" />
+        )}
+        <button type="button" onClick={onClose} disabled={busy} className={cn("rounded-sm text-[13px] font-medium text-text-muted hover:text-text-strong disabled:opacity-50", focusRing)}>
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }

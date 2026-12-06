@@ -1405,6 +1405,11 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   city and country as a plain text label (no location icon). Other
   statuses keep their status icon. No icon next to "Add cover photo" (the
   button says it; the line under it says it is needed for verification).
+- Verification documents (developer request): no separate upload card.
+  Upload / Replace on a row opens the upload area right under that row
+  (document number, drop zone, Browse files, Cancel), one row at a time;
+  verified sellers confirm the replacement first, as before. The right
+  column keeps only "Why verify".
 - Fix: without a cover the logo tile stretched the card tall (a percentage
   height in an aspect-ratio box); it is now sized by width.
 - **Existing verified sellers have no cover**: their cards show the old
