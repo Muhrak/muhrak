@@ -19,6 +19,7 @@ import { describedBy, FieldBlock, focusRing, inputClass } from "./parts";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { StoreCoverEditor } from "./cover-photo";
+import { VerifiedMark } from "@/features/storefront/soft";
 import { PageLoader } from "@/components/ui/logo-loader";
 
 /**
@@ -212,6 +213,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           hasProfile={Boolean(account.profile)}
           coverUrl={account.profile?.cover?.url ?? null}
           coverMissing={account.verification.coverMissing}
+          verified={verified}
         />
 
         {confirming ? (
@@ -408,10 +410,13 @@ function StorePreview({
   hasProfile,
   coverUrl,
   coverMissing,
+  verified,
 }: {
   hasProfile: boolean;
   coverUrl: string | null;
   coverMissing: boolean;
+  /** The company is verified: the blue mark after the name. */
+  verified: boolean;
   name: string;
   location: string;
   about: string;
@@ -443,7 +448,11 @@ function StorePreview({
       <div className="flex flex-col gap-5 px-7 pt-5 pb-7">
         <div className="flex flex-col gap-3.5">
           <div className="flex min-w-0 flex-col gap-1.5 leading-[normal]">
-            <p className="text-2xl font-medium tracking-[-0.01em] break-words text-text-strong">{name}</p>
+            <p className="flex items-center gap-2 text-2xl font-medium tracking-[-0.01em] text-text-strong">
+              <span className="min-w-0 break-words">{name}</span>
+              {/* Verified: the blue mark buyers see (developer request, 6 Dec 2026). */}
+              {verified ? <VerifiedMark className="size-[22px]" /> : null}
+            </p>
             {/* No "Seller account" chip: the sidebar already says it (developer rule, 2 Dec 2026). */}
             {location ? <p className="text-sm text-text-muted">{location}</p> : null}
           </div>
