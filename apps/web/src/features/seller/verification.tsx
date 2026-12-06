@@ -20,7 +20,8 @@ import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { COVER_SECTION_ID } from "./cover-photo";
 import { PageLoader } from "@/components/ui/logo-loader";
-import { FileCheck, FileUp, FileWarning, Hourglass, MapPin } from "lucide-react";
+import { FileCheck, FileUp, FileWarning, Hourglass } from "lucide-react";
+import { LogoTile, VerifiedMark } from "@/features/storefront/soft";
 
 /**
  * Figma "Seller – Verification" (396:6512), dark frame converted to the
@@ -199,6 +200,7 @@ function VerificationView({ account }: { account: SellerAccount }) {
 
 function StatusCard({ account }: { account: SellerAccount }) {
   const { profile, documents, verification } = account;
+  const verified = verification.status === "approved";
   const required = verification.requiredDocuments;
   const relevant = documents.filter((doc) => required.includes(doc.type));
   const approvedCount = relevant.filter((doc) => doc.status === "approved").length;
@@ -264,18 +266,31 @@ function StatusCard({ account }: { account: SellerAccount }) {
       aria-label="Verification status"
       className="flex flex-col gap-[18px] rounded-[24px] bg-panel shadow-raised px-5 py-[22px] sm:flex-row sm:items-center sm:px-6"
     >
-      <span className={cn("flex size-[60px] shrink-0 items-center justify-center rounded-full", iconBg[view.tone])}>
-        <Icon name={view.icon} className="size-7" />
-      </span>
+      {/* Verified (developer request, 6 Dec 2026): the company's own logo and the blue verified mark, as buyers see them; no status icons. */}
+      {verified && profile ? (
+        <LogoTile
+          name={profile.companyName}
+          logoUrl={profile.logo?.url ?? null}
+          className="size-[60px] rounded-[16px] bg-white ring-1 ring-black/8 [&_img]:p-1.5"
+          initialsClass="text-[22px]"
+        />
+      ) : (
+        <span className={cn("flex size-[60px] shrink-0 items-center justify-center rounded-full", iconBg[view.tone])}>
+          <Icon name={view.icon} className="size-7" />
+        </span>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1 leading-[normal]">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-[22px] font-medium text-text-strong">{view.title}</h2>
-          {verification.status === "approved" && profile ? (
-            <StatusChip compact tip="right" tone="success" icon={MapPin}>{GCC_COUNTRY_NAMES[profile.country]}</StatusChip>
+          {verified ? (
+            <VerifiedMark className="size-[22px]" />
           ) : verification.status === "pending" ? null : (
             <StatusChip compact tip="right" tone={VERIFICATION_STATUS[verification.status].tone} icon={VERIFICATION_STATUS[verification.status].icon}>{VERIFICATION_STATUS[verification.status].label}</StatusChip>
           )}
         </div>
+        {verified && profile ? (
+          <p className="text-[13px] font-medium text-text-muted">{[profile.city, GCC_COUNTRY_NAMES[profile.country]].filter(Boolean).join(", ")}</p>
+        ) : null}
         <p className="text-sm break-words text-text-subtle">{view.text}</p>
         {!profile ? (
           <Link href="/seller/company-profile" className={cn("mt-1 w-fit rounded-sm text-sm font-medium text-text-strong underline", focusRing)}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { SELLER_COVER } from "@/schemas";
-import { ImagePlus, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useToast } from "@/components/ui/toast";
 import { SellerCover } from "@/features/storefront/soft";
@@ -9,7 +9,7 @@ import { uploadFile } from "@/features/upload/upload-file";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useSetCover } from "./api";
-import { focusRing, StatusChip } from "./parts";
+import { focusRing } from "./parts";
 
 /**
  * Store cover photo (developer request, 6 Dec 2026), in the Company profile
@@ -365,14 +365,12 @@ export function StoreCoverEditor({
             >
               {coverUrl ? "Change cover" : "Add cover photo"}
             </button>
-            {/* Icon only (developer rule, 6 Dec 2026): the words show on hover and to screen readers. */}
-            {coverMissing ? <StatusChip compact tip="right" tone="warning" icon={ImagePlus}>Cover photo required for verification</StatusChip> : null}
           </div>
         )}
         {!picked && coverMissing ? (
           <p className="text-xs leading-normal text-text-subtle">
             {hasProfile
-              ? `Add a landscape photo of your shop, warehouse or parts (at least ${SELLER_COVER.minWidth} × ${SELLER_COVER.minHeight}). It fills your card in the Sellers directory.`
+              ? `Needed for verification. Add a landscape photo of your shop, warehouse or parts (at least ${SELLER_COVER.minWidth} × ${SELLER_COVER.minHeight}). It fills your card in the Sellers directory.`
               : "Save your company details first, then add the cover photo."}
           </p>
         ) : null}

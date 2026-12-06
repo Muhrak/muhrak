@@ -1399,6 +1399,11 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   page's long pills (location "Oman", status, document and update
   states) and the cover's Required/Added are now icon marks
   (`StatusChip compact`, words on hover; `tip="right"` after a heading).
+- Verified status card (developer request): the company logo instead of
+  the green tick, the blue verified mark after "Verified seller", and the
+  city and country as a plain text label (no location icon). Other
+  statuses keep their status icon. No icon next to "Add cover photo" (the
+  button says it; the line under it says it is needed for verification).
 - Fix: without a cover the logo tile stretched the card tall (a percentage
   height in an aspect-ratio box); it is now sized by width.
 - **Existing verified sellers have no cover**: their cards show the old
