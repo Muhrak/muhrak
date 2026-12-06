@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { useSearchParams } from "next/navigation";
 import { FormError } from "@/features/auth/field";
 import { ApiError } from "@/lib/api";
@@ -23,9 +24,7 @@ export function EditProduct({ id }: { id: string }) {
   return (
     <>
       {publishError ? (
-        <p role="alert" className="rounded-[16px] bg-seller-orange/12 px-5 py-3.5 text-sm text-text-strong">
-          Saved as a draft, but not published: {publishError === "failed" ? "something went wrong." : publishError}
-        </p>
+        <InlineAlert tone="warning" size="sm" title={<>Saved as a draft, but not published: {publishError === "failed" ? "something went wrong." : publishError}</>} />
       ) : null}
       {/* A new version (after a save elsewhere) starts a fresh form. */}
       <ProductForm key={`${product.data.id}-${product.data.version}`} product={product.data} />

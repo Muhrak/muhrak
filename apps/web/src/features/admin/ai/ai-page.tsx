@@ -1,8 +1,10 @@
 "use client";
 
+import { CircleAlertIcon } from "@/components/icons/status-icons";
+import { InlineAlert } from "@/components/ui/alert";
+import { PowerIcon, PowerOffIcon } from "@/components/icons/status-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminAiStatusSchema, type AdminAiStatus, type AdminAiSwitchInput } from "@/schemas";
-import { CircleAlert, Power, PowerOff } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { StatusIcon } from "@/components/ui/status-icon";
@@ -51,9 +53,7 @@ export function AiPage() {
       {status.isPending ? (
         <PageLoader />
       ) : status.isError ? (
-        <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          Could not load the AI status. Reload the page.
-        </p>
+        <InlineAlert tone="error" size="sm" title="Could not load the AI status. Reload the page." />
       ) : (
         <AiView status={status.data} />
       )}
@@ -74,7 +74,7 @@ function AiView({ status }: { status: AdminAiStatus }) {
       <Panel label="AI status" className="gap-4">
         <div className="flex flex-wrap items-center gap-4">
           <StatusIcon
-            status={status.running ? { label: "On for users", tone: "success", icon: Power } : { label: "Off for users", tone: "warning", icon: PowerOff }}
+            status={status.running ? { label: "On for users", tone: "success", icon: PowerIcon } : { label: "Off for users", tone: "warning", icon: PowerOffIcon }}
             tip="right"
           />
           <div className="flex min-w-0 flex-1 flex-col gap-1 leading-[normal]">
@@ -99,10 +99,7 @@ function AiView({ status }: { status: AdminAiStatus }) {
           </button>
         </div>
         {!status.serverReady ? (
-          <p className="flex items-start gap-2 rounded-[14px] bg-admin-orange/10 px-4 py-3 text-sm text-text-body">
-            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-admin-orange" />
-            The server setting keeps AI off (AI_ENABLED or the provider key). This switch only works once the server allows AI.
-          </p>
+          <InlineAlert tone="warning" size="sm" title="The server setting keeps AI off (AI_ENABLED or the provider key). This switch only works once the server allows AI." />
         ) : null}
       </Panel>
 
@@ -148,7 +145,7 @@ function AiView({ status }: { status: AdminAiStatus }) {
               {status.history.map((entry) => (
                 <li key={entry.at} className="flex items-start gap-3 border-t border-line py-3 first:border-t-0">
                   <StatusIcon
-                    status={entry.switchedOn ? { label: "Switched on", tone: "success", icon: Power } : { label: "Switched off", tone: "warning", icon: PowerOff }}
+                    status={entry.switchedOn ? { label: "Switched on", tone: "success", icon: PowerIcon } : { label: "Switched off", tone: "warning", icon: PowerOffIcon }}
                     tip="right"
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5 leading-snug">
@@ -205,7 +202,7 @@ function Tile({ label, value, note, alert = false, children }: { label: string; 
     <div className={cn(raised, "flex flex-col gap-1.5 rounded-[24px] bg-panel px-[26px] py-[22px] leading-[normal]")}>
       <p className="flex items-center gap-1.5 text-[15px] text-text-body">
         {label}
-        {alert ? <CircleAlert aria-hidden className="size-4 text-admin-orange" /> : null}
+        {alert ? <CircleAlertIcon aria-hidden strokeWidth={1.75} className="size-4 text-admin-orange" /> : null}
       </p>
       <p className={cn("text-[40px] font-light tracking-[-0.02em] tabular-nums", alert ? "text-admin-orange" : "text-text-strong")}>{value}</p>
       {children ?? <p className="min-h-4 text-[13px] text-text-subtle">{note}</p>}

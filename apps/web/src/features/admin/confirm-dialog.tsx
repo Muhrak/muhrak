@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -113,9 +114,7 @@ export function ConfirmDialog({
             />
           </div>
           {message ? (
-            <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-              {message}
-            </p>
+            <InlineAlert tone="error" size="sm" title={message} />
           ) : null}
           <div className="flex flex-wrap justify-end gap-2.5">
             <button

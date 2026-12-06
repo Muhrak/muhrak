@@ -1,8 +1,8 @@
+import { CircleCheckIcon, CircleDashedIcon, CircleXIcon, ClockIcon, FileWarningIcon, type IconComponent, ShieldCheckIcon } from "@/components/icons/status-icons";
 import { GCC_COUNTRY_NAMES, type DocumentStatus, type DocumentType, type GccCountry, type VerificationStatus } from "@/schemas";
 import type { ReactNode } from "react";
 import type { BadgeTone } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { BadgeCheck, CircleCheck, CircleDashed, CircleX, FileWarning, Hourglass, type LucideIcon } from "lucide-react";
 import { StatusIcon } from "@/components/ui/status-icon";
 
 export const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-brand-blue/40";
@@ -15,21 +15,21 @@ export type Tone = Extract<BadgeTone, "success" | "warning" | "danger" | "neutra
  * Badge with the icon and the words; `compact` (lists) the icon alone, with
  * the words on hover or row focus (components/ui/status-icon.tsx).
  */
-export function StatusChip({ tone, icon, children, compact = false }: { tone: Tone; icon: LucideIcon; children: string; compact?: boolean }) {
+export function StatusChip({ tone, icon, children, compact = false }: { tone: Tone; icon: IconComponent; children: string; compact?: boolean }) {
   return <StatusIcon status={{ label: children, tone, icon }} withLabel={!compact} />;
 }
 
-export const VERIFICATION: Record<VerificationStatus, { label: string; tone: Tone; icon: LucideIcon }> = {
-  draft: { label: "Not submitted", tone: "neutral", icon: CircleDashed },
-  pending: { label: "In review", tone: "warning", icon: Hourglass },
-  approved: { label: "Verified", tone: "success", icon: BadgeCheck },
-  rejected: { label: "Changes needed", tone: "danger", icon: FileWarning },
+export const VERIFICATION: Record<VerificationStatus, { label: string; tone: Tone; icon: IconComponent }> = {
+  draft: { label: "Not submitted", tone: "neutral", icon: CircleDashedIcon },
+  pending: { label: "In review", tone: "warning", icon: ClockIcon },
+  approved: { label: "Verified", tone: "success", icon: ShieldCheckIcon },
+  rejected: { label: "Changes needed", tone: "danger", icon: FileWarningIcon },
 };
 
-export const DOCUMENT_STATUS: Record<DocumentStatus, { label: string; tone: Tone; icon: LucideIcon }> = {
-  pending: { label: "Not reviewed", tone: "neutral", icon: Hourglass },
-  approved: { label: "Approved", tone: "success", icon: CircleCheck },
-  rejected: { label: "Rejected", tone: "danger", icon: CircleX },
+export const DOCUMENT_STATUS: Record<DocumentStatus, { label: string; tone: Tone; icon: IconComponent }> = {
+  pending: { label: "Not reviewed", tone: "neutral", icon: ClockIcon },
+  approved: { label: "Approved", tone: "success", icon: CircleCheckIcon },
+  rejected: { label: "Rejected", tone: "danger", icon: CircleXIcon },
 };
 
 /** Short names for the queue's "documents" column, as in Figma ("CR, VAT, bank proof"). */

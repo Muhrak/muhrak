@@ -1,9 +1,9 @@
 "use client";
 
+import { BanIcon, CircleCheckIcon, ClockIcon, type IconComponent, PackageCheckIcon, PackageIcon, PackageXIcon, RotateIcon, ShieldCheckIcon, ThumbsUpIcon, TruckIcon, WalletIcon } from "@/components/icons/status-icons";
 import { formatMoney, type Order, type OrderStatus } from "@/schemas";
 import type { PortalSide } from "@/features/auth/paths";
 import type { BadgeTone } from "@/components/ui/badge";
-import { Ban, BadgeCheck, CheckCheck, Hourglass, Package, PackageCheck, PackageX, RotateCcw, ThumbsUp, Truck, Wallet, type LucideIcon } from "lucide-react";
 
 /** Order screens (Day 12): small shared pieces. Every number comes from the API. */
 
@@ -15,30 +15,30 @@ export const orderDate = (iso: string) => dateFormat.format(new Date(iso));
 export const orderDateTime = (iso: string) => dateTimeFormat.format(new Date(iso));
 
 /** What each side needs to hear about the status. */
-export function orderStatus(status: OrderStatus, side: PortalSide): { label: string; tone: Tone; icon: LucideIcon; mark: BadgeTone } {
+export function orderStatus(status: OrderStatus, side: PortalSide): { label: string; tone: Tone; icon: IconComponent; mark: BadgeTone } {
   switch (status) {
     case "placed":
-      return { label: side === "seller" ? "New · to confirm" : "Waiting for the seller", tone: side === "seller" ? "new" : "neutral", icon: Hourglass, mark: side === "seller" ? "success" : "info" };
+      return { label: side === "seller" ? "New · to confirm" : "Waiting for the seller", tone: side === "seller" ? "new" : "neutral", icon: ClockIcon, mark: side === "seller" ? "success" : "info" };
     case "confirmed":
-      return { label: side === "seller" ? "Confirmed · to pack" : "Confirmed", tone: "done", icon: ThumbsUp, mark: side === "seller" ? "success" : "info" };
+      return { label: side === "seller" ? "Confirmed · to pack" : "Confirmed", tone: "done", icon: ThumbsUpIcon, mark: side === "seller" ? "success" : "info" };
     case "refused":
-      return { label: "Refused at delivery", tone: "closed", icon: PackageX, mark: "danger" };
+      return { label: "Refused at delivery", tone: "closed", icon: PackageXIcon, mark: "danger" };
     case "awaiting_payment":
-      return { label: side === "buyer" ? "To pay" : "Awaiting payment", tone: side === "buyer" ? "new" : "neutral", icon: Wallet, mark: side === "buyer" ? "success" : "info" };
+      return { label: side === "buyer" ? "To pay" : "Awaiting payment", tone: side === "buyer" ? "new" : "neutral", icon: WalletIcon, mark: side === "buyer" ? "success" : "info" };
     case "paid":
-      return { label: side === "seller" ? "Paid · to pack" : "Paid", tone: "done", icon: BadgeCheck, mark: side === "seller" ? "success" : "info" };
+      return { label: side === "seller" ? "Paid · to pack" : "Paid", tone: "done", icon: ShieldCheckIcon, mark: side === "seller" ? "success" : "info" };
     case "packed":
-      return { label: side === "seller" ? "Packed · to ship" : "Packed", tone: "done", icon: Package, mark: side === "seller" ? "success" : "info" };
+      return { label: side === "seller" ? "Packed · to ship" : "Packed", tone: "done", icon: PackageIcon, mark: side === "seller" ? "success" : "info" };
     case "shipped":
-      return { label: side === "seller" ? "Shipped · to deliver" : "On its way", tone: side === "seller" ? "new" : "done", icon: Truck, mark: side === "seller" ? "success" : "info" };
+      return { label: side === "seller" ? "Shipped · to deliver" : "On its way", tone: side === "seller" ? "new" : "done", icon: TruckIcon, mark: side === "seller" ? "success" : "info" };
     case "delivered":
-      return { label: side === "buyer" ? "Delivered · confirm" : "Delivered", tone: side === "buyer" ? "new" : "done", icon: PackageCheck, mark: side === "buyer" ? "success" : "info" };
+      return { label: side === "buyer" ? "Delivered · confirm" : "Delivered", tone: side === "buyer" ? "new" : "done", icon: PackageCheckIcon, mark: side === "buyer" ? "success" : "info" };
     case "completed":
-      return { label: "Completed", tone: "closed", icon: CheckCheck, mark: "success" };
+      return { label: "Completed", tone: "closed", icon: CircleCheckIcon, mark: "success" };
     case "cancelled":
-      return { label: "Cancelled", tone: "closed", icon: Ban, mark: "danger" };
+      return { label: "Cancelled", tone: "closed", icon: BanIcon, mark: "danger" };
     case "refunded":
-      return { label: "Refunded", tone: "closed", icon: RotateCcw, mark: "muted" };
+      return { label: "Refunded", tone: "closed", icon: RotateIcon, mark: "muted" };
   }
 }
 

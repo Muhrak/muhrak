@@ -1,7 +1,7 @@
+import { BanIcon, CircleXIcon, ClockIcon, ClockOffIcon, type IconComponent, InboxIcon, ReceiptIcon, ReplyIcon } from "@/components/icons/status-icons";
 import { RFQ_NEEDED_BY_LABELS, UNIT_LABELS, type RfqStatus, type ProductUnit, type RfqNeededBy } from "@/schemas";
 import { cn } from "@/lib/utils";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Ban, CircleX, Hourglass, Inbox, ReceiptText, Reply, TimerOff, type LucideIcon } from "lucide-react";
 import type { StatusIconInfo } from "@/components/ui/status-icon";
 
 /** Pieces shared by the buyer "Inquiries & RFQs" and the seller "RFQ Inbox" pages. */
@@ -51,7 +51,7 @@ type Tone = "new" | "neutral" | "done" | "closed";
 const BADGE: Record<Tone, BadgeTone> = { new: "success", neutral: "neutral", done: "accent", closed: "muted" };
 
 /** A status with its icon (Buyer Centre shows icons, 2 Dec 2026), for `StatusIcon`. */
-export function statusIcon(status: { label: string; tone: Tone; icon: LucideIcon; mark?: BadgeTone }): StatusIconInfo {
+export function statusIcon(status: { label: string; tone: Tone; icon: IconComponent; mark?: BadgeTone }): StatusIconInfo {
   return { label: status.label, tone: status.mark ?? BADGE[status.tone], icon: status.icon };
 }
 
@@ -66,18 +66,18 @@ export function RfqChip({ tone, children }: { tone: Tone; children: string }) {
  * colour across the Buyer Centre: green = your turn or done well, blue = with
  * the seller, red = refused or cancelled, grey = closed.
  */
-export function buyerStatus(status: RfqStatus): { label: string; tone: Tone; icon: LucideIcon; mark: BadgeTone } {
+export function buyerStatus(status: RfqStatus): { label: string; tone: Tone; icon: IconComponent; mark: BadgeTone } {
   switch (status) {
     case "open":
-      return { label: "Waiting", tone: "neutral", icon: Hourglass, mark: "info" };
+      return { label: "Waiting", tone: "neutral", icon: ClockIcon, mark: "info" };
     case "quoted":
-      return { label: "Quoted", tone: "done", icon: ReceiptText, mark: "success" };
+      return { label: "Quoted", tone: "done", icon: ReceiptIcon, mark: "success" };
     case "declined":
-      return { label: "Declined", tone: "closed", icon: CircleX, mark: "danger" };
+      return { label: "Declined", tone: "closed", icon: CircleXIcon, mark: "danger" };
     case "cancelled":
-      return { label: "Cancelled", tone: "closed", icon: Ban, mark: "danger" };
+      return { label: "Cancelled", tone: "closed", icon: BanIcon, mark: "danger" };
     case "expired":
-      return { label: "Expired", tone: "closed", icon: TimerOff, mark: "muted" };
+      return { label: "Expired", tone: "closed", icon: ClockOffIcon, mark: "muted" };
   }
 }
 
@@ -85,18 +85,18 @@ export function buyerStatus(status: RfqStatus): { label: string; tone: Tone; ico
  * Status for the seller (the person who should reply). Same colour meaning
  * as the buyer's: green = your turn, blue = with the buyer, grey = closed.
  */
-export function sellerStatus(status: RfqStatus): { label: string; tone: Tone; icon: LucideIcon; mark: BadgeTone } {
+export function sellerStatus(status: RfqStatus): { label: string; tone: Tone; icon: IconComponent; mark: BadgeTone } {
   switch (status) {
     case "open":
-      return { label: "New request", tone: "new", icon: Inbox, mark: "success" };
+      return { label: "New request", tone: "new", icon: InboxIcon, mark: "success" };
     case "quoted":
-      return { label: "Replied", tone: "done", icon: Reply, mark: "info" };
+      return { label: "Replied", tone: "done", icon: ReplyIcon, mark: "info" };
     case "declined":
-      return { label: "Declined", tone: "closed", icon: CircleX, mark: "muted" };
+      return { label: "Declined", tone: "closed", icon: CircleXIcon, mark: "muted" };
     case "cancelled":
-      return { label: "Cancelled by buyer", tone: "closed", icon: Ban, mark: "danger" };
+      return { label: "Cancelled by buyer", tone: "closed", icon: BanIcon, mark: "danger" };
     case "expired":
-      return { label: "Expired", tone: "closed", icon: TimerOff, mark: "muted" };
+      return { label: "Expired", tone: "closed", icon: ClockOffIcon, mark: "muted" };
   }
 }
 

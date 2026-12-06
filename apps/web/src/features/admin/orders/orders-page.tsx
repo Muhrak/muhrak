@@ -1,7 +1,8 @@
 "use client";
 
+import { CircleAlertIcon } from "@/components/icons/status-icons";
 import { formatMoney, type AdminOrderView } from "@/schemas";
-import { CircleAlert, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -42,7 +43,7 @@ function Kpis() {
         <div key={card.label} className={cn(raised, "flex flex-col gap-1.5 rounded-[24px] bg-panel px-[26px] py-[22px] leading-[normal]")}>
           <p className="flex items-center gap-1.5 text-[15px] text-text-body">
             {card.label}
-            {card.alert ? <CircleAlert aria-hidden className="size-4 text-admin-orange" /> : null}
+            {card.alert ? <CircleAlertIcon aria-hidden strokeWidth={1.75} className="size-4 text-admin-orange" /> : null}
           </p>
           <p className={cn("text-[46px] font-light tracking-[-0.02em]", card.alert ? "text-admin-orange" : "text-text-strong")}>{card.value ?? "–"}</p>
           <p className="min-h-4 text-[13px] text-text-subtle">{card.note}</p>
@@ -130,7 +131,7 @@ function AllOrders() {
                 <td className="py-2 pr-4">
                   <Link href={`/admin/orders/${order.id}`} className={cn("flex items-center gap-2 rounded-sm font-medium text-text-strong", focusRing)}>
                     {order.reference}
-                    {order.problemOpen ? <StatusIcon status={{ label: "Problem reported", tone: "warning", icon: CircleAlert }} tip="right" /> : null}
+                    {order.problemOpen ? <StatusIcon status={{ label: "Problem reported", tone: "warning", icon: CircleAlertIcon }} tip="right" /> : null}
                   </Link>
                 </td>
                 <td className="max-w-[180px] truncate pr-4">{order.buyerName}</td>

@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ChevronDown, ImagePlus, Minus, Plus, X } from "lucide-react";
 import Link from "next/link";
@@ -364,9 +365,7 @@ function PostForm() {
       <p className="text-[13px] text-ink-tertiary">{GARAGE_NO_CONTACT}</p>
 
       {errors.root?.server ? (
-        <p role="alert" className="rounded-[12px] bg-destructive/8 px-4 py-3 text-sm text-destructive">
-          {errors.root.server.message}
-        </p>
+        <InlineAlert tone="error" size="sm" title={errors.root.server.message} />
       ) : null}
 
       <div className="flex flex-col-reverse gap-3 border-t border-black/8 pt-6 sm:flex-row sm:justify-end">

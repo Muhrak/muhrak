@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
 import Image from "next/image";
@@ -330,9 +331,7 @@ function FormView({
       </div>
 
       {errors.root?.server ? (
-        <p role="alert" className="rounded-[12px] bg-destructive/8 px-4 py-3 text-sm text-destructive">
-          {errors.root.server.message}
-        </p>
+        <InlineAlert tone="error" size="sm" title={errors.root.server.message} />
       ) : null}
 
       <div className="h-px w-full bg-black/8" />

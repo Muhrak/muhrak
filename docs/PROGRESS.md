@@ -1448,6 +1448,32 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   Changes side by side (each change with an on/off icon mark, who, reason
   and time). The switch rules are unchanged (password + reason, audited).
 
+### New icon pack for status icons, badges and alerts (Sun 6 Dec, developer request)
+- Source: `refs/muhrak ai/icon packs.jpeg` ("Essential, Outline (Stroke)").
+  It is only a picture, so the icons are redrawn as SVG in
+  `src/components/icons/status-icons.tsx`: 24 grid, 1.5 stroke, round
+  ends, circles r 8.75. Traced from the pack: clock, info, warning
+  triangle, shield, file, archive, eye, pencil, minus circle, broadcast.
+  The pack has no check, thumbs up, box, truck, wallet, receipt, inbox or
+  user icons, so those are drawn on the same grid and shapes (about 36 in all).
+- **Status icons and status badges:** `StatusIcon` / `StatusChip` /
+  `Badge` take the new icons (type `IconComponent`). Every status map uses
+  them: orders (waiting = clock, confirmed = thumbs up, completed = check
+  circle, cancelled = ban, packed/delivered/refused = box, shipped = truck,
+  to pay = wallet), requests, quotations, products, verification and
+  documents, users, garage posts, AI on/off, toasts, maintenance. Role chips
+  (buyer cart, seller store) stay lucide (they are not statuses).
+- **Inline alerts:** new shared `InlineAlert` (`src/components/ui/alert.tsx`):
+  a soft tinted box with a hairline edge like the badges, plus the tone's icon:
+  success, error, warning, info, wait (clock), loading (turning). `size="sm"`
+  is a one-line message; `action` is a button at the end; `dark` is for the
+  admin login. It replaces the order page's `Notice` ("Order complete."),
+  `FormError` / `FormNotice` and every hand-made alert box (admin pages,
+  product form, chat safety warning, company profile notes, verify email,
+  password reset). Fix: "This order was refunded." showed a turning loader
+  (old `info` tone); "Checking your payment…" now uses `loading`.
+- Typecheck and lint pass. Not yet checked on screen.
+
 ## Decisions and rules (the developer set these; do not change without asking)
 
 Design:

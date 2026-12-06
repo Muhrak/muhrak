@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "@/components/icons/status-icons";
 import { cn } from "@/lib/utils";
 import { Badge, BADGE_TONES, type BadgeTone } from "./badge";
 
@@ -24,7 +24,8 @@ const ICON_COLOUR: Record<BadgeTone, string> = {
 export interface StatusIconInfo {
   label: string;
   tone: BadgeTone;
-  icon: LucideIcon;
+  /** From components/icons/status-icons (Muhrak's icon pack). */
+  icon: IconComponent;
 }
 
 export function StatusIcon({
@@ -48,7 +49,7 @@ export function StatusIcon({
   const Icon = status.icon;
   if (withLabel) {
     return (
-      <Badge tone={status.tone} icon={<Icon className={ICON_COLOUR[status.tone]} />} className={className}>
+      <Badge tone={status.tone} icon={<Icon className={ICON_COLOUR[status.tone]} strokeWidth={2} />} className={className}>
         {status.label}
       </Badge>
     );
@@ -62,7 +63,7 @@ export function StatusIcon({
         BADGE_TONES[status.tone].surface,
       )}
     >
-      <Icon aria-hidden className={cn(glass ? "size-4" : "size-[15px]", ICON_COLOUR[status.tone])} strokeWidth={2} />
+      <Icon aria-hidden className={cn(glass ? "size-[18px]" : "size-[17px]", ICON_COLOUR[status.tone])} strokeWidth={1.75} />
     </span>
   );
   return (

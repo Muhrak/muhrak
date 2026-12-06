@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, CircleAlert, Clock, Loader2 } from "lucide-react";
+import { InlineAlert } from "@/components/ui/alert";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { formatMoney, ORDER_LIMITS, orderDeclineSchema, orderProblemSchema, orderRefuseSchema, type Order } from "@/schemas";
 import type { PortalSide } from "@/features/auth/paths";
 import { statusIcon } from "@/features/rfq/parts";
@@ -197,27 +198,6 @@ function OrderDetail({ side, id, checking, onBack }: { side: PortalSide; id: str
 
 // ---------------------------------------------------------------- buyer
 
-function Notice({ tone, title, children }: { tone: "info" | "wait" | "success" | "error"; title: string; children?: ReactNode }) {
-  const Icon = tone === "success" ? CheckCircle2 : tone === "error" ? CircleAlert : tone === "wait" ? Clock : Loader2;
-  return (
-    <div
-      role={tone === "error" ? "alert" : "status"}
-      className={cn(
-        "flex gap-3 rounded-[16px] p-4",
-        tone === "success" ? "bg-success/12" : tone === "error" ? "bg-destructive/8" : "bg-surface",
-      )}
-    >
-      <Icon
-        aria-hidden
-        className={cn("mt-0.5 size-5 shrink-0", tone === "info" && "animate-spin text-text-muted", tone === "wait" && "text-text-muted", tone === "success" && "text-success", tone === "error" && "text-destructive")}
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="text-[15px] font-medium text-text-strong">{title}</p>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 
@@ -226,16 +206,16 @@ function ProblemNotice({ order, side }: { order: Order; side: PortalSide }) {
   if (!order.problemReportedAt) return null;
   if (order.problemResolvedAt) {
     return (
-      <Notice tone="success" title="Muhrak resolved the problem.">
+      <InlineAlert tone="success" title="Muhrak resolved the problem.">
         <p className="text-sm break-words text-text-body">{order.problemResolution}</p>
         <p className="text-[13px] break-words text-text-muted">Reported: {order.problemNote}</p>
-      </Notice>
+      </InlineAlert>
     );
   }
   return (
-    <Notice tone="error" title={side === "buyer" ? "You reported a problem. Muhrak will follow up." : "The buyer reported a problem. Muhrak will follow up."}>
+    <InlineAlert tone="error" title={side === "buyer" ? "You reported a problem. Muhrak will follow up." : "The buyer reported a problem. Muhrak will follow up."}>
       <p className="text-sm break-words text-text-body">{order.problemNote}</p>
-    </Notice>
+    </InlineAlert>
   );
 }
 
@@ -266,26 +246,26 @@ function BuyerState({ order, checking }: { order: Order; checking: boolean }) {
     if (checking && !failed) return <CheckingPayment />;
     return (
       <>
-        {failed ? <Notice tone="error" title="The payment did not go through. No money was taken; you can try again." /> : null}
+        {failed ? <InlineAlert tone="error" title="The payment did not go through. No money was taken; you can try again." /> : null}
         <PayBox order={order} />
       </>
     );
   }
   if (order.status === "cancelled") {
     return (
-      <Notice tone="error" title="This order was cancelled.">
+      <InlineAlert tone="error" title="This order was cancelled.">
         <p className="text-sm text-text-body">{order.cancelReason ?? ""}. The quotation can be confirmed again while it is valid.</p>
-      </Notice>
+      </InlineAlert>
     );
   }
-  if (order.status === "refunded") return <Notice tone="info" title="This order was refunded." />;
+  if (order.status === "refunded") return <InlineAlert tone="info" title="This order was refunded." />;
   return (
-    <Notice tone="success" title={`Paid${order.paidAt ? ` on ${orderDate(order.paidAt)}` : ""}. Thank you.`}>
+    <InlineAlert tone="success" title={`Paid${order.paidAt ? ` on ${orderDate(order.paidAt)}` : ""}. Thank you.`}>
       <p className="text-sm text-text-body">
         {order.seller.companyName} will prepare your order and deliver within {order.deliveryDays} day{order.deliveryDays === 1 ? "" : "s"}. Muhrak holds the payment and pays the seller
         only after you receive it.
       </p>
-    </Notice>
+    </InlineAlert>
   );
 }
 
@@ -297,11 +277,11 @@ function CheckingPayment() {
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <Notice tone="info" title="Checking your payment…">
+    <InlineAlert tone="loading" title="Checking your payment…">
       <p className="text-sm text-text-body">
         {slow ? "This is taking longer than usual. You can leave this page; the order updates as soon as the payment is confirmed." : "This usually takes a few seconds. Please keep this page open."}
       </p>
-    </Notice>
+    </InlineAlert>
   );
 }
 
@@ -353,11 +333,11 @@ function BuyerCashState({ order }: { order: Order }) {
     case "placed":
       return (
         <div className="flex flex-col gap-3">
-          <Notice tone="wait" title={`Waiting for ${order.seller.companyName} to confirm.`}>
+          <InlineAlert tone="wait" title={`Waiting for ${order.seller.companyName} to confirm.`}>
             <p className="text-sm text-text-body">
               {order.sellerRespondBy ? `They have until ${orderDateTime(order.sellerRespondBy)}. ` : ""}You pay {cash} in cash when the parts arrive. Nothing to pay now.
             </p>
-          </Notice>
+          </InlineAlert>
           <CancelControl order={order} />
         </div>
       );
@@ -365,11 +345,11 @@ function BuyerCashState({ order }: { order: Order }) {
     case "packed":
       return (
         <div className="flex flex-col gap-3">
-          <Notice tone="success" title={order.status === "packed" ? `${order.seller.companyName} packed your order.` : `${order.seller.companyName} confirmed your order.`}>
+          <InlineAlert tone="success" title={order.status === "packed" ? `${order.seller.companyName} packed your order.` : `${order.seller.companyName} confirmed your order.`}>
             <p className="text-sm text-text-body">
               Delivery within {days(order.deliveryDays)}. Have {cash} ready in cash for the delivery.
             </p>
-          </Notice>
+          </InlineAlert>
           <CancelControl order={order} />
         </div>
       );
@@ -378,9 +358,9 @@ function BuyerCashState({ order }: { order: Order }) {
         <div className="flex flex-col gap-3">
           {problem}
           {open ? null : (
-            <Notice tone="success" title={`On its way. Pay ${cash} in cash when it arrives.`}>
+            <InlineAlert tone="success" title={`On its way. Pay ${cash} in cash when it arrives.`}>
               {order.courier || order.trackingNumber ? <p className="text-sm text-text-body">{shippingLine(order)}</p> : null}
-            </Notice>
+            </InlineAlert>
           )}
           {order.problemReportedAt ? null : <ProblemControl order={order} />}
         </div>
@@ -398,7 +378,7 @@ function BuyerCashState({ order }: { order: Order }) {
       return (
         <div className="flex flex-col gap-3">
           {problem}
-          <Notice tone="success" title="Order complete. Thank you for ordering on Muhrak." />
+          <InlineAlert tone="success" title="Order complete. Thank you for ordering on Muhrak." />
         </div>
       );
     case "cancelled": {
@@ -406,19 +386,19 @@ function BuyerCashState({ order }: { order: Order }) {
       return (
         <div className="flex flex-col gap-3">
           {problem}
-          <Notice tone="error" title={text.title}>
+          <InlineAlert tone="error" title={text.title}>
             <p className="text-sm text-text-body">{text.detail}</p>
-          </Notice>
+          </InlineAlert>
         </div>
       );
     }
     case "refused":
       return (
-        <Notice tone="error" title="The seller marked this order as refused at delivery.">
+        <InlineAlert tone="error" title="The seller marked this order as refused at delivery.">
           <p className="text-sm break-words text-text-body">
             {order.refuseReason ? `Their note: ${order.refuseReason}. ` : ""}If that is not right, contact Muhrak.
           </p>
-        </Notice>
+        </InlineAlert>
       );
     default:
       return null;
@@ -573,19 +553,19 @@ function SellerState({ order }: { order: Order }) {
   if (order.paymentMethod === "cash_on_delivery") return <SellerCashState order={order} />;
   if (order.status === "awaiting_payment") {
     return (
-      <Notice tone="info" title="Waiting for the buyer to pay.">
+      <InlineAlert tone="info" title="Waiting for the buyer to pay.">
         <p className="text-sm text-text-body">Do not send anything yet. You will see the delivery address once Muhrak confirms the payment.</p>
-      </Notice>
+      </InlineAlert>
     );
   }
-  if (order.status === "cancelled") return <Notice tone="error" title={`Cancelled: ${order.cancelReason ?? "not paid"}.`} />;
+  if (order.status === "cancelled") return <InlineAlert tone="error" title={`Cancelled: ${order.cancelReason ?? "not paid"}.`} />;
   if (order.status === "paid") {
     return (
-      <Notice tone="success" title={`Paid${order.paidAt ? ` on ${orderDate(order.paidAt)}` : ""}. Please prepare the order.`}>
+      <InlineAlert tone="success" title={`Paid${order.paidAt ? ` on ${orderDate(order.paidAt)}` : ""}. Please prepare the order.`}>
         <p className="text-sm text-text-body">
           Deliver within {order.deliveryDays} day{order.deliveryDays === 1 ? "" : "s"}. Muhrak pays you {order.sellerAmount ? formatMoney(order.sellerAmount) : ""} after the buyer receives it.
         </p>
-      </Notice>
+      </InlineAlert>
     );
   }
   return null;
@@ -613,18 +593,18 @@ function SellerCashState({ order }: { order: Order }) {
       ) : (
         <div className="flex flex-col gap-3">
           {problem}
-          <Notice tone="success" title="Delivered and cash received.">
+          <InlineAlert tone="success" title="Delivered and cash received.">
             <p className="text-sm text-text-body">
               {order.completeAfter ? `The order completes on ${orderDateTime(order.completeAfter)} unless the buyer reports a problem.` : "Waiting for the buyer to confirm."}
             </p>
-          </Notice>
+          </InlineAlert>
         </div>
       );
     case "completed":
       return (
         <div className="flex flex-col gap-3">
           {problem}
-          <Notice tone="success" title="Order complete." />
+          <InlineAlert tone="success" title="Order complete." />
         </div>
       );
     case "cancelled": {
@@ -632,17 +612,17 @@ function SellerCashState({ order }: { order: Order }) {
       return (
         <div className="flex flex-col gap-3">
           {problem}
-          <Notice tone="error" title={text.title}>
+          <InlineAlert tone="error" title={text.title}>
             <p className="text-sm text-text-body">{text.detail}</p>
-          </Notice>
+          </InlineAlert>
         </div>
       );
     }
     case "refused":
       return (
-        <Notice tone="error" title="Marked as refused at delivery.">
+        <InlineAlert tone="error" title="Marked as refused at delivery.">
           {order.refuseReason ? <p className="text-sm break-words text-text-body">{order.refuseReason}</p> : null}
-        </Notice>
+        </InlineAlert>
       );
     default:
       return null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { Eye } from "lucide-react";
 import Image from "next/image";
 import { useState, type ComponentProps, type ReactNode } from "react";
@@ -101,9 +102,7 @@ function FieldFrame({
 export function FormError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-      {message}
-    </p>
+    <InlineAlert tone="error" size="sm" title={message} />
   );
 }
 
@@ -111,8 +110,6 @@ export function FormError({ message }: { message?: string }) {
 export function FormNotice({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="status" className="rounded-[12px] bg-black/4 px-4 py-3 text-sm text-ink-secondary">
-      {message}
-    </p>
+    <InlineAlert tone="info" size="sm" title={message} />
   );
 }

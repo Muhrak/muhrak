@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleMinusIcon, ClockOffIcon, FileCheckIcon, type IconComponent, RotateIcon, ThumbsUpIcon } from "@/components/icons/status-icons";
 import { ChevronDown, FileDown, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -11,7 +12,6 @@ import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { downloadQuotePdf, useRfqQuotes, useWithdrawQuote } from "./api";
-import { FileCheck, Handshake, RefreshCw, TimerOff, Undo2, type LucideIcon } from "lucide-react";
 import { StatusIcon } from "@/components/ui/status-icon";
 
 /**
@@ -23,9 +23,9 @@ import { StatusIcon } from "@/components/ui/status-icon";
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Muscat" });
 export const quoteDate = (iso: string) => dateFormat.format(new Date(iso));
 
-const QUOTE_ICON: Record<QuoteStatus, LucideIcon> = { active: FileCheck, accepted: Handshake, superseded: RefreshCw, expired: TimerOff, withdrawn: Undo2 };
+const QUOTE_ICON: Record<QuoteStatus, IconComponent> = { active: FileCheckIcon, accepted: ThumbsUpIcon, superseded: RotateIcon, expired: ClockOffIcon, withdrawn: CircleMinusIcon };
 
-export function quoteStatus(status: QuoteStatus): { label: string; tone: "new" | "closed"; icon: LucideIcon } {
+export function quoteStatus(status: QuoteStatus): { label: string; tone: "new" | "closed"; icon: IconComponent } {
   return {
     label: status === "active" ? "Valid" : status === "superseded" ? "Replaced" : QUOTE_STATUS_LABELS[status],
     tone: status === "active" || status === "accepted" ? "new" : "closed",

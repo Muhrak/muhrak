@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import {
   MAINTENANCE_MAX_HOURS,
   MAINTENANCE_SCOPE_LABELS,
@@ -9,7 +10,8 @@ import {
   type MaintenanceScope,
   type MaintenanceWindow,
 } from "@/schemas";
-import { ShieldCheck, X } from "lucide-react";
+import { X } from "lucide-react";
+import { ShieldCheckIcon } from "@/components/icons/status-icons";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/layout/icon";
 import { MaintenanceCard, MaintenanceScreen } from "@/features/maintenance/screen";
@@ -115,9 +117,7 @@ export function MaintenancePage() {
       {state.isPending ? (
         <PageLoader />
       ) : state.isError ? (
-        <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          Could not load the maintenance status. Reload the page.
-        </p>
+        <InlineAlert tone="error" size="sm" title="Could not load the maintenance status. Reload the page." />
       ) : (
         <>
           <StatusCard data={state.data} onTurnOn={openStart} onTurnOff={(item) => setDialog({ kind: "end", window: item })} onCancel={(item) => setDialog({ kind: "cancel", window: item })} />
@@ -180,12 +180,10 @@ export function MaintenancePage() {
                     <p className="text-[15px] text-text-strong">Admins can still log in</p>
                     <p className="text-xs text-text-subtle">The admin console never goes offline, so you can always turn maintenance off</p>
                   </div>
-                  <StatusChip tone="success" icon={ShieldCheck}>Always on</StatusChip>
+                  <StatusChip tone="success" icon={ShieldCheckIcon}>Always on</StatusChip>
                 </div>
                 {formError ? (
-                  <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                    {formError}
-                  </p>
+                  <InlineAlert tone="error" size="sm" title={formError} />
                 ) : null}
                 <div className="mt-auto flex flex-wrap justify-end gap-2.5 pt-4">
                   <button
@@ -526,7 +524,7 @@ function ConfirmDialog({ dialog, onClose }: { dialog: DialogKind; onClose: () =>
             <p className="text-xs leading-[1.35] text-text-subtle">Asked for every change, so a signed-in browser alone cannot take the site offline.</p>
           </div>
           {error ? (
-            <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>
+            <InlineAlert tone="error" size="sm" title={error} />
           ) : null}
           <div className="flex flex-wrap justify-end gap-2.5">
             <button

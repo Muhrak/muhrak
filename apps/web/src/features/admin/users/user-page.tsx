@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import type { AdminUserDetail } from "@/schemas";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
@@ -28,9 +29,7 @@ export function UserPage({ userId }: { userId: string }) {
       {detail.isPending ? (
         <PageLoader />
       ) : detail.isError ? (
-        <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {detail.error instanceof ApiError && detail.error.status === 404 ? "This user does not exist." : "Could not load this user. Reload the page."}
-        </p>
+        <InlineAlert tone="error" size="sm" title={detail.error instanceof ApiError && detail.error.status === 404 ? "This user does not exist." : "Could not load this user. Reload the page."} />
       ) : (
         <Account user={detail.data} />
       )}
@@ -297,7 +296,7 @@ function ActionDialog({ user, kind, onClose }: { user: AdminUserDetail; kind: Ex
             </>
           ) : null}
           {error ? (
-            <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>
+            <InlineAlert tone="error" size="sm" title={error} />
           ) : null}
           <div className="flex flex-wrap justify-end gap-2.5">
             <button

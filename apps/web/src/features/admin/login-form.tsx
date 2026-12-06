@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
@@ -120,9 +121,7 @@ function LoginFormBody() {
         <CodeBoxes code={code} error={errors.totpCode?.message} field={register("totpCode")} />
 
         {serverError ? (
-          <p role="alert" className="rounded-[12px] bg-red-500/12 px-4 py-3 text-sm text-red-300">
-            {serverError}
-          </p>
+          <InlineAlert tone="error" size="sm" dark title={serverError} />
         ) : null}
       </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { DOCUMENT_LABELS, GCC_COUNTRY_NAMES, type AdminSellerDetail, type SellerDocument } from "@/schemas";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
@@ -29,9 +30,7 @@ export function ReviewPage({ userId }: { userId: string }) {
       {detail.isPending ? (
         <PageLoader />
       ) : detail.isError ? (
-        <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {detail.error instanceof ApiError && detail.error.status === 404 ? "This seller does not exist." : "Could not load this seller. Reload the page."}
-        </p>
+        <InlineAlert tone="error" size="sm" title={detail.error instanceof ApiError && detail.error.status === 404 ? "This seller does not exist." : "Could not load this seller. Reload the page."} />
       ) : (
         // Re-mount the form when the server data changes, so stale choices never survive.
         <Review
@@ -155,9 +154,7 @@ function Review({ seller }: { seller: AdminSellerDetail }) {
                 />
               </div>
               {localError || serverError ? (
-                <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                  {localError ?? serverError}
-                </p>
+                <InlineAlert tone="error" size="sm" title={localError ?? serverError} />
               ) : null}
               <div className="flex flex-wrap justify-end gap-3">
                 <button
@@ -343,9 +340,7 @@ function UpdatesPanel({ seller }: { seller: AdminSellerDetail }) {
         ))}
       </ul>
       {localError || serverError ? (
-        <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {localError ?? serverError}
-        </p>
+        <InlineAlert tone="error" size="sm" title={localError ?? serverError} />
       ) : null}
       <div className="flex justify-end">
         <button

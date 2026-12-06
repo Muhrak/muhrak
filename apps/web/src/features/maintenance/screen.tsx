@@ -1,4 +1,4 @@
-import { Clock } from "lucide-react";
+import { ClockIcon } from "@/components/icons/status-icons";
 import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -51,7 +51,7 @@ function Content({ message, endsAt, tone, small }: { message: string; endsAt: st
         {message}
       </p>
       {back ? (
-        <Badge tone={tone === "seller" ? "warning" : "info"} size="md" icon={<Clock />} className={small ? "mt-4" : "mt-7"}>
+        <Badge tone={tone === "seller" ? "warning" : "info"} size="md" icon={<ClockIcon strokeWidth={2} />} className={small ? "mt-4" : "mt-7"}>
           {back}
         </Badge>
       ) : null}

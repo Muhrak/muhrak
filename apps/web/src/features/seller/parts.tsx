@@ -1,8 +1,8 @@
+import { CircleCheckIcon, CircleDashedIcon, CircleXIcon, ClockIcon, FileWarningIcon, type IconComponent, ShieldCheckIcon } from "@/components/icons/status-icons";
 import type { DocumentStatus, VerificationStatus } from "@/schemas";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { BadgeTone } from "@/components/ui/badge";
-import { BadgeCheck, CircleCheck, CircleDashed, CircleX, FileWarning, Hourglass, type LucideIcon } from "lucide-react";
 import { StatusIcon } from "@/components/ui/status-icon";
 
 /**
@@ -75,7 +75,7 @@ export function StatusChip({
   tip,
 }: {
   tone: Tone;
-  icon: LucideIcon;
+  icon: IconComponent;
   children: string;
   compact?: boolean;
   /** Compact only: which side the hover label opens on ("right" after a heading, so it never covers it). */
@@ -84,17 +84,17 @@ export function StatusChip({
   return <StatusIcon status={{ label: children, tone, icon }} withLabel={!compact} tip={tip} />;
 }
 
-export const DOCUMENT_STATUS: Record<DocumentStatus, { label: string; tone: Tone; icon: LucideIcon }> = {
-  pending: { label: "In review", tone: "neutral", icon: Hourglass },
-  approved: { label: "Approved", tone: "success", icon: CircleCheck },
-  rejected: { label: "Rejected", tone: "danger", icon: CircleX },
+export const DOCUMENT_STATUS: Record<DocumentStatus, { label: string; tone: Tone; icon: IconComponent }> = {
+  pending: { label: "In review", tone: "neutral", icon: ClockIcon },
+  approved: { label: "Approved", tone: "success", icon: CircleCheckIcon },
+  rejected: { label: "Rejected", tone: "danger", icon: CircleXIcon },
 };
 
-export const VERIFICATION_STATUS: Record<VerificationStatus, { label: string; tone: Tone; icon: LucideIcon }> = {
-  draft: { label: "Not submitted", tone: "neutral", icon: CircleDashed },
-  pending: { label: "In review", tone: "warning", icon: Hourglass },
-  approved: { label: "Verified", tone: "success", icon: BadgeCheck },
-  rejected: { label: "Changes needed", tone: "danger", icon: FileWarning },
+export const VERIFICATION_STATUS: Record<VerificationStatus, { label: string; tone: Tone; icon: IconComponent }> = {
+  draft: { label: "Not submitted", tone: "neutral", icon: CircleDashedIcon },
+  pending: { label: "In review", tone: "warning", icon: ClockIcon },
+  approved: { label: "Verified", tone: "success", icon: ShieldCheckIcon },
+  rejected: { label: "Changes needed", tone: "danger", icon: FileWarningIcon },
 };
 
 /** Up to two initials for the logo placeholder, e.g. "Najd Equipment" → "NE". */

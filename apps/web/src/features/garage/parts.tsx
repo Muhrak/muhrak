@@ -1,4 +1,5 @@
-import { CircleCheck, ImageOff, Radio, ShieldX, TimerOff, type LucideIcon } from "lucide-react";
+import { BroadcastIcon, CircleCheckIcon, ClockOffIcon, type IconComponent, ShieldXIcon } from "@/components/icons/status-icons";
+import { ImageOff } from "lucide-react";
 import Link from "next/link";
 import { GARAGE_CONDITION_LABELS, GARAGE_STATUS_LABELS, type GaragePostCard, type GaragePostStatus } from "@/schemas";
 import type { BadgeTone } from "@/components/ui/badge";
@@ -34,7 +35,7 @@ export function daysLeft(expiresAt: string, now = Date.now()): number {
  * words on hover and on the post itself (`withLabel`).
  */
 const STATUS_TONES: Record<GaragePostStatus, BadgeTone> = { open: "success", closed: "muted", expired: "muted", removed: "danger" };
-export const GARAGE_STATUS_ICONS: Record<GaragePostStatus, LucideIcon> = { open: Radio, closed: CircleCheck, expired: TimerOff, removed: ShieldX };
+export const GARAGE_STATUS_ICONS: Record<GaragePostStatus, IconComponent> = { open: BroadcastIcon, closed: CircleCheckIcon, expired: ClockOffIcon, removed: ShieldXIcon };
 
 export function StatusChip({ status, withLabel = false, className }: { status: GaragePostStatus; withLabel?: boolean; className?: string }) {
   return <StatusIcon status={{ label: GARAGE_STATUS_LABELS[status], tone: STATUS_TONES[status], icon: GARAGE_STATUS_ICONS[status] }} withLabel={withLabel} tip="right" glass={!withLabel} className={className} />;

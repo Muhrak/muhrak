@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { forgotPasswordSchema, resetPasswordSchema } from "@/schemas";
 import { useMutation } from "@tanstack/react-query";
@@ -135,9 +136,7 @@ function BackToLogin({ side }: { side: PortalSide }) {
 function Done({ message, action }: { message: string; action: { href: string; label: string } }) {
   return (
     <div className="flex flex-col">
-      <p role="status" className="rounded-[12px] bg-black/4 px-4 py-3.5 text-sm leading-normal text-ink-secondary">
-        {message}
-      </p>
+      <InlineAlert tone="success" size="sm" title={message} />
       <Link href={action.href} className={cn("mt-7", primaryButtonClass)}>
         {action.label}
       </Link>

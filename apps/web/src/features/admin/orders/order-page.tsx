@@ -1,7 +1,9 @@
 "use client";
 
+import { CircleAlertIcon } from "@/components/icons/status-icons";
+import { InlineAlert } from "@/components/ui/alert";
 import { formatMoney, type AdminOrderDetail, type ResolveOutcome } from "@/schemas";
-import { ArrowLeft, CircleAlert, Lock } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { PageLoader } from "@/components/ui/logo-loader";
@@ -28,9 +30,7 @@ export function OrderPage({ orderId }: { orderId: string }) {
       {detail.isPending ? (
         <PageLoader />
       ) : detail.isError ? (
-        <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {detail.error instanceof ApiError && detail.error.status === 404 ? "This order does not exist." : "Could not load this order. Reload the page."}
-        </p>
+        <InlineAlert tone="error" size="sm" title={detail.error instanceof ApiError && detail.error.status === 404 ? "This order does not exist." : "Could not load this order. Reload the page."} />
       ) : (
         <OrderView data={detail.data} />
       )}
@@ -69,19 +69,15 @@ function OrderView({ data }: { data: AdminOrderDetail }) {
           )}
         >
           <div className="flex items-center gap-2">
-            {problemOpen ? <CircleAlert aria-hidden className="size-5 text-admin-orange" /> : null}
+            {problemOpen ? <CircleAlertIcon aria-hidden strokeWidth={1.75} className="size-5 text-admin-orange" /> : null}
             <h2 className="text-lg font-medium text-text-strong">{problemOpen ? "The buyer reported a problem" : "Problem report (resolved)"}</h2>
           </div>
           <p className="text-[13px] text-text-muted">Reported {formatDateTime(problem.reportedAt)}</p>
           <p className="text-sm leading-[1.45] break-words whitespace-pre-line text-text-body">{problem.note}</p>
           {problem.resolvedAt ? (
-            <div className="rounded-[14px] bg-success/10 px-4 py-3 text-sm leading-[1.45] text-text-body">
-              <p className="font-medium text-text-strong">
-                Resolved {formatDateTime(problem.resolvedAt)}
-                {problem.resolvedByName ? ` by ${problem.resolvedByName}` : ""}
-              </p>
-              <p className="break-words whitespace-pre-line">{problem.resolution}</p>
-            </div>
+            <InlineAlert tone="success" title={<>Resolved {formatDateTime(problem.resolvedAt)}{problem.resolvedByName ? ` by ${problem.resolvedByName}` : ""}</>}>
+              <p className="text-sm leading-[1.45] break-words whitespace-pre-line text-text-body">{problem.resolution}</p>
+            </InlineAlert>
           ) : actions.resolve.length > 0 ? (
             <div className="flex flex-col gap-2 pt-1">
               <p className="text-[13px] text-text-muted">Talk to both sides (their details are below), then decide. Both are emailed your note.</p>
@@ -388,7 +384,7 @@ function ActionDialog({ data, dialog, onClose }: { data: AdminOrderDetail; dialo
             />
           </div>
           {error ? (
-            <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>
+            <InlineAlert tone="error" size="sm" title={error} />
           ) : null}
           <div className="flex flex-wrap justify-end gap-2.5">
             <button

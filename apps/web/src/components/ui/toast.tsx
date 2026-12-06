@@ -1,6 +1,7 @@
 "use client";
 
-import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from "@/components/icons/status-icons";
+import { X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -54,9 +55,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 const TONE = {
-  success: { icon: CircleCheck, className: "text-success" },
-  error: { icon: CircleAlert, className: "text-sidebar-danger" },
-  info: { icon: Info, className: "text-sky-sky" },
+  success: { icon: CircleCheckIcon, className: "text-success" },
+  error: { icon: CircleAlertIcon, className: "text-sidebar-danger" },
+  info: { icon: InfoIcon, className: "text-sky-sky" },
 } as const;
 
 function Toast({ item, onClose }: { item: ToastItem; onClose: (id: number) => void }) {

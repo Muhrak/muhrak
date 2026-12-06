@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CONDITION_LABELS,
@@ -382,12 +383,17 @@ export function ProductForm({ product }: { product: Product | null }) {
       </div>
 
       {stale ? (
-        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 rounded-[16px] bg-seller-orange/12 px-5 py-4 text-sm text-text-strong">
-          This product was changed in another window. Reload to get the latest version (your unsaved changes here will be lost).
-          <button type="button" onClick={() => window.location.reload()} className={cn("font-semibold underline", focusRing)}>
-            Reload
-          </button>
-        </div>
+        <InlineAlert
+          tone="warning"
+          size="sm"
+          className="shrink-0"
+          title="This product was changed in another window. Reload to get the latest version (your unsaved changes here will be lost)."
+          action={
+            <button type="button" onClick={() => window.location.reload()} className={cn("text-sm font-semibold underline", focusRing)}>
+              Reload
+            </button>
+          }
+        />
       ) : null}
 
       {product && !archived ? (

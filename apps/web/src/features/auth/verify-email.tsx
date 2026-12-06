@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { emailCodeSchema } from "@/schemas";
 import { useMutation } from "@tanstack/react-query";
@@ -80,11 +81,11 @@ export function VerifyCodeStep({ email, side, sendOnOpen = false }: { email: str
 
   return (
     <form method="post" noValidate onSubmit={handleSubmit((values) => mutation.mutate(values))} className="flex flex-col">
-      <p role="status" className="rounded-[12px] bg-black/4 px-4 py-3.5 text-sm leading-normal text-ink-secondary">
-        <span className="block font-medium text-ink">Check your inbox</span>
-        We sent a 6-digit code to <span className="font-medium text-ink">{email}</span>. Enter it below to verify your email. It
-        expires in 10 minutes.
-      </p>
+      <InlineAlert tone="info" title="Check your inbox">
+        <p className="text-sm leading-normal text-ink-secondary">
+          We sent a 6-digit code to <span className="font-medium text-ink">{email}</span>. Enter it below to verify your email. It expires in 10 minutes.
+        </p>
+      </InlineAlert>
       <div className="mt-[18px] flex flex-col gap-[18px]">
         <Field
           id="code"

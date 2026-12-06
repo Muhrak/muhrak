@@ -1,5 +1,7 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
+import { FileCheckIcon, FileUpIcon } from "@/components/icons/status-icons";
 import {
   DOCUMENT_LABELS,
   GCC_COUNTRY_NAMES,
@@ -19,7 +21,7 @@ import { DOCUMENT_STATUS, focusRing, initials, inputClass, StatusChip, type Tone
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { PageLoader } from "@/components/ui/logo-loader";
-import { FileCheck, FileUp, FileWarning, Hourglass } from "lucide-react";
+import { FileWarning, Hourglass } from "lucide-react";
 import { VerifiedMark } from "@/features/storefront/soft";
 
 /**
@@ -132,9 +134,7 @@ function VerificationView({ account }: { account: SellerAccount }) {
           <p>Your company stays verified. The Muhrak team reviews the new file before it replaces the current one.</p>
           <p>Until it is approved, your current document stays in use. We email you when the review is done.</p>
           {asking === "bank_proof" ? (
-            <p className="rounded-[12px] bg-seller-orange/10 px-3.5 py-2.5 text-sm text-text-strong">
-              Payouts to you are paused until the new bank details are approved. This protects your money if someone else gets into your account.
-            </p>
+            <InlineAlert tone="warning" size="sm" title="Payouts to you are paused until the new bank details are approved. This protects your money if someone else gets into your account." />
           ) : null}
         </ConfirmDialog>
       ) : null}
@@ -343,9 +343,9 @@ function DocumentRow({
   const [blockedUrl, setBlockedUrl] = useState<string>();
 
   const status = !doc
-    ? { label: "Required", tone: "warning" as const, icon: FileUp }
+    ? { label: "Required", tone: "warning" as const, icon: FileUpIcon }
     : doc.status === "pending" && !submitted
-      ? { label: "Uploaded", tone: "neutral" as const, icon: FileCheck }
+      ? { label: "Uploaded", tone: "neutral" as const, icon: FileCheckIcon }
       : DOCUMENT_STATUS[doc.status];
   const detail =
     doc?.status === "rejected" && doc.rejectionReason

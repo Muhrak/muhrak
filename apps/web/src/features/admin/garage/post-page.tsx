@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { GARAGE_CONDITION_LABELS, GARAGE_STATUS_LABELS, RFQ_NEEDED_BY_LABELS, type AdminGaragePost } from "@/schemas";
 import { ArrowLeft, ImageOff } from "lucide-react";
 import Link from "next/link";
@@ -27,9 +28,7 @@ export function GaragePostPage({ postId }: { postId: string }) {
       {detail.isPending ? (
         <PageLoader />
       ) : detail.isError ? (
-        <p role="alert" className="rounded-[12px] bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {detail.error instanceof ApiError && detail.error.status === 404 ? "This post does not exist." : "Could not load this post. Reload the page."}
-        </p>
+        <InlineAlert tone="error" size="sm" title={detail.error instanceof ApiError && detail.error.status === 404 ? "This post does not exist." : "Could not load this post. Reload the page."} />
       ) : (
         <PostView post={detail.data} />
       )}

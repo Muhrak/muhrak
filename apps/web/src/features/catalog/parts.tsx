@@ -1,6 +1,6 @@
+import { ArchiveIcon, EyeIcon, type IconComponent, PackageXIcon, PencilIcon, TriangleAlertIcon } from "@/components/icons/status-icons";
 import { CURRENCY_DECIMALS, formatMoney, UNIT_LABELS, type Money, type ProductStatus, type ProductStatusAction, type ProductUnit } from "@/schemas";
 import { StatusChip, type Tone } from "@/features/seller/parts";
-import { Archive, Eye, PackageX, PencilLine, TriangleAlert, type LucideIcon } from "lucide-react";
 
 /** Toast after a status change (products list and product page). */
 export const STATUS_DONE: Record<ProductStatusAction, string> = {
@@ -14,12 +14,12 @@ export const STATUS_DONE: Record<ProductStatusAction, string> = {
 export const LOW_STOCK = 2;
 
 /** Figma status chips: Live, Low stock, Out of stock; plus Draft and Archived. */
-export function productStatusChip(status: ProductStatus, stock: number | null): { label: string; tone: Tone; icon: LucideIcon } {
-  if (status === "archived") return { label: "Archived", tone: "neutral", icon: Archive };
-  if (status === "draft") return { label: "Draft", tone: "neutral", icon: PencilLine };
-  if (stock === 0) return { label: "Out of stock", tone: "danger", icon: PackageX };
-  if (stock !== null && stock <= LOW_STOCK) return { label: "Low stock", tone: "warning", icon: TriangleAlert };
-  return { label: "Live", tone: "success", icon: Eye };
+export function productStatusChip(status: ProductStatus, stock: number | null): { label: string; tone: Tone; icon: IconComponent } {
+  if (status === "archived") return { label: "Archived", tone: "neutral", icon: ArchiveIcon };
+  if (status === "draft") return { label: "Draft", tone: "neutral", icon: PencilIcon };
+  if (stock === 0) return { label: "Out of stock", tone: "danger", icon: PackageXIcon };
+  if (stock !== null && stock <= LOW_STOCK) return { label: "Low stock", tone: "warning", icon: TriangleAlertIcon };
+  return { label: "Live", tone: "success", icon: EyeIcon };
 }
 
 /** `compact` in lists (the icon, words on hover); the product page shows icon + words. */

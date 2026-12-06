@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { GCC_COUNTRY_NAMES, gccCountrySchema, type SellerAccount, type SellerProfileInput, type UploadPurpose } from "@/schemas";
 import { ChevronDown, X } from "lucide-react";
@@ -230,9 +231,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
             <p>Your company stays verified. A new company name, country or VAT status must match your documents, so the Muhrak team checks it first.</p>
             <p>Until it is approved, your store, products and quotations keep showing your current details. Your other changes are saved now.</p>
             {confirming.vatRegistered && !account.profile?.vatRegistered ? (
-              <p className="rounded-[12px] bg-seller-orange/10 px-3.5 py-2.5 text-sm text-text-strong">
-                Becoming VAT registered: upload your VAT certificate on the Verification page so it can be reviewed with this change.
-              </p>
+              <InlineAlert tone="warning" size="sm" title="Becoming VAT registered: upload your VAT certificate on the Verification page so it can be reviewed with this change." />
             ) : null}
           </ConfirmDialog>
         ) : null}
@@ -248,23 +247,13 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           <h2 className="text-xl leading-[normal] font-medium text-text-strong">Company details</h2>
           <FormError message={errors.root?.server?.message} />
           {underReview ? (
-            <p role="note" className="rounded-[12px] bg-surface px-4 py-3 text-sm leading-normal text-text-body">
-              Your company is being reviewed, so the company name, country and VAT status are locked until the review is done.
-            </p>
+            <InlineAlert tone="wait" size="sm" title="Your company is being reviewed, so the company name, country and VAT status are locked until the review is done." />
           ) : verified && account.profileUpdate?.status === "pending" && account.profile ? (
-            <p role="note" className="rounded-[12px] bg-seller-orange/10 px-4 py-3 text-sm leading-normal text-text-strong">
-              Your new company details are being reviewed by Muhrak. Until they are approved, your store shows{" "}
-              <strong>{account.profile.companyName}</strong>, {GCC_COUNTRY_NAMES[account.profile.country]}, VAT registered:{" "}
-              {account.profile.vatRegistered ? "yes" : "no"}.
-            </p>
+            <InlineAlert tone="wait" size="sm" title={<>Your new company details are being reviewed by Muhrak. Until they are approved, your store shows <strong>{account.profile.companyName}</strong>, {GCC_COUNTRY_NAMES[account.profile.country]}, VAT registered: {account.profile.vatRegistered ? "yes" : "no"}.</>} />
           ) : verified && account.profileUpdate?.status === "rejected" ? (
-            <p role="note" className="rounded-[12px] bg-destructive/8 px-4 py-3 text-sm leading-normal text-destructive">
-              Your requested company details were not accepted: {account.profileUpdate.rejectionReason ?? "no reason given"}. Your approved details stay in use.
-            </p>
+            <InlineAlert tone="error" size="sm" title={<>Your requested company details were not accepted: {account.profileUpdate.rejectionReason ?? "no reason given"}. Your approved details stay in use.</>} />
           ) : verified ? (
-            <p role="note" className="rounded-[12px] bg-surface px-4 py-3 text-sm leading-normal text-text-body">
-              A new company name, country or VAT status is reviewed by Muhrak before it shows on your store. You stay verified meanwhile.
-            </p>
+            <InlineAlert tone="info" size="sm" title="A new company name, country or VAT status is reviewed by Muhrak before it shows on your store. You stay verified meanwhile." />
           ) : null}
 
           <div className="flex flex-col gap-4 sm:flex-row">

@@ -1,7 +1,10 @@
 "use client";
 
+import { ShieldAlertIcon } from "@/components/icons/status-icons";
+import { InlineAlert } from "@/components/ui/alert";
+import { type IconComponent, PencilIcon } from "@/components/icons/status-icons";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FileText, ImagePlus, Loader2, MessagesSquare, PencilLine, Search, SendHorizontal, ShieldAlert, type LucideIcon } from "lucide-react";
+import { ArrowLeft, FileText, ImagePlus, Loader2, MessagesSquare, Search, SendHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -557,15 +560,17 @@ function Thread({ side, channel, userId, who, onBack }: { side: PortalSide; chan
 
       <form onSubmit={send} className="flex shrink-0 flex-col gap-2 border-t border-line px-3 py-2.5 sm:px-5">
         {warned ? (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[14px] bg-[#fff4e5] px-4 py-2.5 text-sm text-text-strong">
-            <ShieldAlert aria-hidden className="size-5 shrink-0 text-[#b45309]" />
-            <p className="min-w-0 flex-1 leading-snug">
-              This looks like a phone number, email or messenger name. Keep the deal and the payment on Muhrak: payments made outside are not protected.
-            </p>
-            <button type="submit" className={cn("rounded-full bg-text-strong px-4 py-1.5 text-sm font-medium text-white hover:opacity-90", focusRing)}>
-              Send anyway
-            </button>
-          </div>
+          <InlineAlert
+            tone="warning"
+            size="sm"
+            icon={ShieldAlertIcon}
+            title="This looks like a phone number, email or messenger name. Keep the deal and the payment on Muhrak: payments made outside are not protected."
+            action={
+              <button type="submit" className={cn("rounded-full bg-text-strong px-4 py-1.5 text-sm font-medium text-white hover:opacity-90", focusRing)}>
+                Send anyway
+              </button>
+            }
+          />
         ) : null}
         {error ? (
           <p role="alert" className="text-sm text-destructive">
@@ -711,22 +716,24 @@ function GarageDraft({ rfq, onSent, onBack }: { rfq: SellerRfq; onSent: () => vo
               {neededByLabel(rfq.neededBy)} · Deliver to {rfq.deliveryCity}
             </span>
           </span>
-          <StatusIcon status={{ label: "Draft, not sent yet", tone: "neutral", icon: PencilLine }} />
+          <StatusIcon status={{ label: "Draft, not sent yet", tone: "neutral", icon: PencilIcon }} />
         </div>
         <p className="max-w-[440px] text-center text-[12px] text-text-subtle">This card and your message are sent together. Then send your quotation in the chat.</p>
       </div>
 
       <form onSubmit={submit} className="flex shrink-0 flex-col gap-2 border-t border-line px-3 py-2.5 sm:px-5">
         {warned ? (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[14px] bg-[#fff4e5] px-4 py-2.5 text-sm text-text-strong">
-            <ShieldAlert aria-hidden className="size-5 shrink-0 text-[#b45309]" />
-            <p className="min-w-0 flex-1 leading-snug">
-              This looks like a phone number, email or messenger name. Keep the deal and the payment on Muhrak: payments made outside are not protected.
-            </p>
-            <button type="submit" className={cn("rounded-full bg-text-strong px-4 py-1.5 text-sm font-medium text-white hover:opacity-90", focusRing)}>
-              Send anyway
-            </button>
-          </div>
+          <InlineAlert
+            tone="warning"
+            size="sm"
+            icon={ShieldAlertIcon}
+            title="This looks like a phone number, email or messenger name. Keep the deal and the payment on Muhrak: payments made outside are not protected."
+            action={
+              <button type="submit" className={cn("rounded-full bg-text-strong px-4 py-1.5 text-sm font-medium text-white hover:opacity-90", focusRing)}>
+                Send anyway
+              </button>
+            }
+          />
         ) : null}
         {error ? (
           <p role="alert" className="text-sm text-destructive">
@@ -837,7 +844,7 @@ function CardView({
   icon?: ReactNode;
   title: string;
   lines: string[];
-  status: { label: string; tone: Parameters<typeof RfqChip>[0]["tone"]; icon: LucideIcon; mark?: BadgeTone };
+  status: { label: string; tone: Parameters<typeof RfqChip>[0]["tone"]; icon: IconComponent; mark?: BadgeTone };
   at: string;
 }) {
   return (
