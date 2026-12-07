@@ -13,16 +13,17 @@ import { cn } from "@/lib/utils";
  * the sheet gives the rounded corners and the shadow. On phones it stays a
  * card on the grey page (56 px top bar + 24/28 px padding).
  *
- * Heights: the sheet is the window less 12 px above and below; the Seller
- * Centre is zoomed to 85% on desktop, so its height is divided by 0.85.
+ * Heights: the sheet is the window less 12 px above and below and the pile
+ * of other pages under it (`--pile`, page-stack.tsx); both Centres are
+ * zoomed to 85% on desktop, so the height is divided by 0.85.
  */
 export function WorkspacePanel({
-  side,
   title,
   description,
   actions,
   children,
 }: {
+  /** Which Centre; both now share one layout (kept for callers). */
   side: "buyer" | "seller";
   title: string;
   description?: string;
@@ -35,7 +36,8 @@ export function WorkspacePanel({
         "flex h-[calc(100dvh-108px)] min-h-[520px] flex-col overflow-hidden rounded-[24px] bg-panel shadow-raised",
         // Desktop: edge to edge in the sheet (the main area's padding is px-10, pt-[30px], pb-7).
         "lg:-mx-10 lg:-mt-[30px] lg:-mb-7 lg:rounded-none lg:shadow-none",
-        side === "seller" ? "lg:h-[calc((100dvh-24px)/0.85)]" : "lg:h-[calc(100dvh-24px)]",
+        // Both Centres are zoomed to 85% on desktop; the sheet is the window less its margins and the pile below it.
+        "lg:h-[calc((100dvh-24px-var(--pile,0px))/0.85)]",
       )}
     >
       <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-5 py-3 lg:px-7 lg:py-4">

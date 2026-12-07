@@ -1582,6 +1582,17 @@ reported)" or "Completed by Muhrak". The "Muhrak pays you…" line on the
 seller side shows only for paid online orders (phase 2), never for cash, so
 it stays.
 
+### Stacked pages on every side; Buyer Centre at 85% again (Mon 7 Dec, developer request)
+- The pile of pages and the rise from it (page-stack.tsx, `usePageStack`)
+  now run in the Seller Centre, the Buyer Centre and the admin console
+  (`features/admin/shell.tsx`, menu order from `nav.ts`).
+- The Buyer Centre page content is zoomed to 85% on desktop like the Seller
+  Centre (it felt zoomed in). Full-height screens (WorkspacePanel, the
+  buyer dashboard, the product form) use
+  `(100dvh - 24px - var(--pile)) / 0.85`: the sheet less its margins and
+  the pile, in zoomed units. Checked on screen at 1440 × 900: buyer
+  dashboard, Messenger and Orders fit with no extra scrollbar; admin Orders.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,

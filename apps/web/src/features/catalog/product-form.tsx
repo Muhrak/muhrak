@@ -330,9 +330,9 @@ export function ProductForm({ product }: { product: Product | null }) {
 
   // Wide screens (developer rule, 2 Dec 2026): the page fits the sheet like the tool screens. The title bar with
   // Save / Publish stays put; two columns below (photos and basics | description and search details) scroll on
-  // their own when needed. Seller Centre: main is zoomed to 85% and padded 30 + 28 px; the sheet is the window less 24 px.
+  // their own when needed. Seller Centre: main is zoomed to 85% and padded 30 + 28 px; the sheet is the window less 24 px and the pile.
   return (
-    <div className="flex flex-col gap-5 xl:h-[calc((100dvh-24px)/0.85-58px)] xl:min-h-0">
+    <div className="flex flex-col gap-5 xl:h-[calc((100dvh-24px-var(--pile,0px))/0.85-58px)] xl:min-h-0">
       <div className="flex shrink-0 flex-col gap-4 xl:flex-row xl:items-end xl:gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px]">

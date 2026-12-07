@@ -42,7 +42,7 @@ export function BuyerDashboard() {
   return (
     // Desktop: the whole dashboard fits one screen, no page scroll (developer request, 21 Nov 2026).
     // The main area has 30 px above and 28 px below; the panels at the bottom take what is left.
-    <div className="flex flex-1 flex-col gap-5 lg:h-[calc(100dvh-58px)] lg:max-h-[calc(100dvh-58px)] lg:min-h-[600px]">
+    <div className="flex flex-1 flex-col gap-5 lg:h-[calc((100dvh-24px-var(--pile,0px))/0.85-58px)] lg:max-h-[calc((100dvh-24px-var(--pile,0px))/0.85-58px)] lg:min-h-[600px]">
       {/* Welcome card and Muhrak AI card side by side (developer request, 17 Nov 2026). */}
       <div className="grid shrink-0 gap-5 lg:grid-cols-2">
         <section aria-label="Your account" className="flex flex-col justify-between gap-6 rounded-[24px] bg-panel shadow-raised px-5 py-6 sm:px-7">

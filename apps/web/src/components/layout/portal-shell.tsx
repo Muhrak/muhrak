@@ -3,11 +3,11 @@
 import { Menu, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { LANDING_PATH, type PortalSide } from "@/features/auth/paths";
 import { cn } from "@/lib/utils";
 import { PortalSidebar } from "./portal-sidebar";
-import { SHEET_STEP_PX, SheetPile, useRiseFromPile, useSheetCount } from "./page-stack";
+import { SHEET_FRAME, SheetPile, useMenuSlugs, usePageStack } from "./page-stack";
 import { LogoLoader } from "@/components/ui/logo-loader";
 import { ChatProvider } from "@/features/chat/chat-provider";
 
@@ -20,11 +20,8 @@ import { ChatProvider } from "@/features/chat/chat-provider";
  */
 export function PortalShell({ side, children }: { side: PortalSide; children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // Seller Centre: the other menu pages lie under the open one, and a picked page rises from the pile (page-stack.tsx).
-  const sheets = useSheetCount(side, side === "seller");
-  const sheet = useRef<HTMLDivElement>(null);
-  const pile = useRef<HTMLDivElement>(null);
-  useRiseFromPile(side, sheet, pile, sheets);
+  // The other menu pages lie under the open one, and a picked page rises from the pile (page-stack.tsx).
+  const { sheets, sheet, pile, frameStyle } = usePageStack(useMenuSlugs(side));
 
   // Sidebar links close the drawer themselves (onNavigate); Escape closes it too.
   useEffect(() => {
@@ -59,10 +56,10 @@ export function PortalShell({ side, children }: { side: PortalSide; children: Re
           </div>
         ) : null}
 
-        {/* The sheet's frame; below it, room for the pile of other pages (Seller Centre). */}
+        {/* The sheet's frame; below it, room for the pile of other pages. */}
         <div
-          className="relative flex min-w-0 flex-1 flex-col lg:my-3 lg:mr-3 lg:mb-[calc(12px+var(--pile))] lg:min-h-0"
-          style={{ "--pile": `${sheets * SHEET_STEP_PX}px` } as CSSProperties}
+          className={SHEET_FRAME}
+          style={frameStyle}
         >
           <SheetPile count={sheets} ref={pile} />
           <div
@@ -91,12 +88,11 @@ export function PortalShell({ side, children }: { side: PortalSide; children: Re
             <main
               className={cn(
                 "flex flex-1 flex-col gap-5 px-4 pt-6 pb-7 sm:px-6 lg:px-10 lg:pt-[30px]",
-                // Seller Centre on laptops and desktops: everything in the page at
-                // 85%, like a zoomed-out browser (developer request, 18 Nov 2026).
-                // Pages here have no pop-up dialogs, which a zoomed parent would
-                // misplace; keep it that way. The Buyer Centre is at full size again
-                // (developer request, 19 Nov 2026; it was zoomed from 16 Nov).
-                side === "seller" && "lg:[zoom:0.85]",
+                // Both Centres on laptops and desktops: everything in the page at
+                // 85%, like a zoomed-out browser (Seller Centre since 18 Nov 2026;
+                // the Buyer Centre the same again on 7 Dec 2026, developer request).
+                // Pop-ups are native <dialog>s (top layer); keep them that way.
+                "lg:[zoom:0.85]",
               )}
             >
               {children}

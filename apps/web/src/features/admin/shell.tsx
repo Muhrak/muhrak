@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { AccountMenu } from "@/components/layout/account-menu";
 import { Icon } from "@/components/layout/icon";
+import { SHEET_FRAME, SheetPile, usePageStack } from "@/components/layout/page-stack";
 import { useSignOut } from "@/features/auth/hooks";
 import { useSession } from "@/features/auth/session";
 import { cn } from "@/lib/utils";
@@ -83,8 +84,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
  * light edge), so the console reads in layers instead of flat (developer
  * request, 2 Dec 2026). A drawer below `lg`.
  */
+/** Menu pages in sidebar order, for the pile of pages under the open one. */
+const ADMIN_SLUGS = navGroups(undefined).flatMap((group) => group.items.map((item) => item.href.split("/")[2] ?? ""));
+
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  // The other menu pages lie under the open one, and a picked page rises from the pile (page-stack.tsx).
+  const { sheets, sheet, pile, frameStyle } = usePageStack(ADMIN_SLUGS);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
@@ -113,10 +119,13 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           </button>
         </div>
       ) : null}
+      <div className={SHEET_FRAME} style={frameStyle}>
+      <SheetPile count={sheets} ref={pile} />
       <div
+        ref={sheet}
         className={cn(
-          "relative flex min-w-0 flex-1 flex-col bg-surface",
-          "lg:my-3 lg:mr-3 lg:overflow-y-auto lg:rounded-[30px] lg:[scrollbar-color:rgba(10,11,18,0.18)_transparent] lg:[scrollbar-width:thin]",
+          "relative flex min-w-0 flex-1 flex-col bg-surface lg:min-h-0",
+          "lg:origin-bottom lg:overflow-y-auto lg:rounded-[30px] lg:[scrollbar-color:rgba(10,11,18,0.18)_transparent] lg:[scrollbar-width:thin]",
           // The sheet: lifted off the dark frame, with a faint light rim on its edge.
           "lg:shadow-[0_24px_60px_-18px_rgba(0,0,0,0.55),-14px_0_40px_-22px_rgba(0,0,0,0.6),inset_0_0_0_1px_rgba(255,255,255,0.7)]",
         )}
@@ -134,6 +143,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           </button>
         </header>
         <main className="flex flex-1 flex-col gap-5 px-4 pt-6 pb-7 sm:px-6 lg:px-10 lg:pt-[30px]">{children}</main>
+      </div>
       </div>
     </div>
   );
