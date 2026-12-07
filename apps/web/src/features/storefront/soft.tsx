@@ -216,7 +216,7 @@ export function SellerCardFace({
   place: string;
   productCount: number | null;
   isNew?: boolean;
-  /** Sample cards (UI only) are not verified sellers, so no blue tick. */
+  /** Every card in the directory is a verified seller, so the blue tick shows (false hides it). */
   verified?: boolean;
 }) {
   return (

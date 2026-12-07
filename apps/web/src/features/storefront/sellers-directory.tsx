@@ -8,7 +8,6 @@ import { Footer, SiteNav } from "@/components/landing/sections";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSellerDirectory } from "./api";
-import { SAMPLE_CARD } from "./sample-manufacturer";
 import { Pagination } from "./parts";
 import { Chip, SearchPill, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
 
@@ -39,7 +38,6 @@ const PAGES = {
     none: "No sellers here yet",
     noneText: "Verified sellers will appear here.",
     showAll: "Show all sellers",
-    sample: "Sample Seller",
   },
   manufacturer: {
     path: "/manufacturers",
@@ -53,7 +51,6 @@ const PAGES = {
     none: "No manufacturers here yet",
     noneText: "Verified manufacturers will appear here.",
     showAll: "Show all manufacturers",
-    sample: "Sample Manufacturer",
   },
 } as const;
 
@@ -68,8 +65,6 @@ export function SellersDirectory({ kind = "seller" }: { kind?: "seller" | "manuf
 
   const directory = useSellerDirectory({ q: q || undefined, category: category || undefined, kind, sort, page });
   const data = directory.data;
-  // Sample cards fill the grid while there is only one real seller (developer request, 6 Dec 2026): the first page of "All" only.
-  const showSamples = !q && !category && page === 1;
 
   function go(next: { q?: string; category?: string; sort?: string; page?: number }) {
     const merged = { q, category, sort, page: 1, ...next };
@@ -145,7 +140,7 @@ export function SellersDirectory({ kind = "seller" }: { kind?: "seller" | "manuf
             <p role="alert" className="py-20 text-center text-sm text-destructive">
               {copy.error}
             </p>
-          ) : data && (data.items.length > 0 || showSamples) ? (
+          ) : data && data.items.length > 0 ? (
             <>
               <ul className="grid grid-cols-1 gap-x-5 gap-y-9 min-[560px]:grid-cols-2 lg:grid-cols-3">
                 {data.items.map((seller) => (
@@ -154,21 +149,6 @@ export function SellersDirectory({ kind = "seller" }: { kind?: "seller" | "manuf
                     <SellerCardView seller={seller} />
                   </li>
                 ))}
-                {/* Manufacturers: one clickable sample manufacturer with products (UI only, 7 Dec 2026). */}
-                {showSamples && kind === "manufacturer" ? (
-                  <li className="flex flex-col gap-2.5">
-                    <CardLabel>Sample</CardLabel>
-                    <SellerCardView seller={SAMPLE_CARD} />
-                  </li>
-                ) : null}
-                {showSamples && kind === "seller"
-                  ? SAMPLE_SELLERS.map((sample) => (
-                      <li key={sample.name} className="flex flex-col gap-2.5">
-                        <CardLabel>Sample</CardLabel>
-                        <SampleCard sample={{ ...sample, name: sample.name.replace("Sample Seller", copy.sample) }} />
-                      </li>
-                    ))
-                  : null}
               </ul>
               <div className="mt-14">
                 <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(next) => go({ page: next })} />
@@ -218,30 +198,4 @@ function SellerCardView({ seller }: { seller: SellerCard }) {
 /** The small capitals line above a card (the reference's "BEST SELLER"); kept even when empty so the rows line up. */
 function CardLabel({ children }: { children: string | null }) {
   return <p className="h-4 text-[12px] leading-4 font-medium tracking-[0.06em] text-ink-secondary uppercase">{children}</p>;
-}
-
-/**
- * SAMPLE CARDS, UI ONLY (developer request, 6 Dec 2026): nine made-up
- * sellers so the grid can be judged while Muhrak has one real seller.
- * Not links, not in the API, marked "Sample" above each card.
- * Remove before this page goes to production (the main branch).
- */
-const SAMPLE_SELLERS: readonly { name: string; place: string; productCount: number }[] = [
-  { name: "Sample Seller 1", place: "Muscat, Oman", productCount: 42 },
-  { name: "Sample Seller 2", place: "Muscat, Oman", productCount: 87 },
-  { name: "Sample Seller 3", place: "Salalah, Oman", productCount: 31 },
-  { name: "Sample Seller 4", place: "Nizwa, Oman", productCount: 120 },
-  { name: "Sample Seller 5", place: "Sur, Oman", productCount: 56 },
-  { name: "Sample Seller 6", place: "Ibri, Oman", productCount: 24 },
-  { name: "Sample Seller 7", place: "Sohar, Oman", productCount: 68 },
-  { name: "Sample Seller 8", place: "Barka, Oman", productCount: 39 },
-  { name: "Sample Seller 9", place: "Duqm, Oman", productCount: 15 },
-];
-
-function SampleCard({ sample }: { sample: (typeof SAMPLE_SELLERS)[number] }) {
-  return (
-    <div aria-label={`${sample.name} (sample card)`} className={cn("flex h-full flex-col overflow-hidden", softCard)}>
-      <SellerCardFace name={sample.name} logoUrl={null} coverUrl={null} summary="" place={sample.place} productCount={sample.productCount} verified={false} />
-    </div>
-  );
 }

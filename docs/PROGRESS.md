@@ -10,8 +10,9 @@ Last updated: Mon 7 Dec 2026 (Day 19: local real run, two fixes, staging checkli
 **Testing phase (developer decision, Mon 7 Dec 2026):** one environment
 only, the current Vercel + Railway setup deployed from `develop`. No
 separate production environment until the developer asks for one (see the
-note on Day 18 in `docs/PLAN.md`). Testers use this environment, so the
-UI-only sample cards and sample manufacturer are visible to them.
+note on Day 18 in `docs/PLAN.md`). The UI-only sample cards and sample
+manufacturer were removed on 7 Dec (developer request): testers see only
+real sellers and manufacturers.
 
 Days 1 to 5 are done (Day 5 on Sat 14 Nov, after the restructuring of the
 same day), and the landing pages are done early. Maintenance mode in the
@@ -1535,6 +1536,14 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - Same day, follow-up: the photo is smaller (at most 460 px; columns 460 + 500,
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
+
+### Sample sellers and sample manufacturer removed (Mon 7 Dec, developer request)
+The nine "Sample Seller" cards, the "Sample Manufacturer N" cards and the
+clickable "Sample Manufacturer Co." (its products and photos) are gone:
+`sample-manufacturer.ts`, `public/sample/manufacturer` and their uses in
+`api.ts`, `sellers-directory.tsx` and `product-page.tsx`. The Sellers and
+Manufacturers pages show only real, verified companies (or "No sellers /
+manufacturers here yet").
 
 ### Manufacturer Centre label; admins emailed on verification requests (Mon 7 Dec, developer request)
 - The sidebar under the logo says "Manufacturer Centre" for a
