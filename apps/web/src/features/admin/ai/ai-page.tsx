@@ -9,6 +9,7 @@ import { useState, type ReactNode } from "react";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { useToast } from "@/components/ui/toast";
+import { AiMark } from "@/features/ai/ai-mark";
 import { cn } from "@/lib/utils";
 import { adminRequest } from "../api";
 import { ConfirmDialog } from "../confirm-dialog";
@@ -23,7 +24,11 @@ import { focusRing, Panel, raised } from "../sellers/parts";
  *
  * Redesigned 6 Dec 2026 (developer request) in the console's own style, like
  * Orders: the standard page header, a status panel with the switch, number
- * tiles, then setup and the change log. No AI font, glow or turning mark.
+ * tiles, then setup and the change log. No AI font or glow.
+ *
+ * 7 Dec 2026 (developer request): the new Muhrak AI logo leads the status
+ * panel: the dot mark in a tile (its working animation runs while AI is on
+ * for users; still and faded when off) and the "muhrak ai" wordmark.
  */
 
 const KEY = ["admin", "ai"] as const;
@@ -72,13 +77,18 @@ function AiView({ status }: { status: AdminAiStatus }) {
   return (
     <>
       <Panel label="AI status" className="gap-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <StatusIcon
-            status={status.running ? { label: "On for users", tone: "success", icon: PowerIcon } : { label: "Off for users", tone: "warning", icon: PowerOffIcon }}
-            tip="right"
-          />
-          <div className="flex min-w-0 flex-1 flex-col gap-1 leading-[normal]">
-            <h2 className="text-xl font-medium text-text-strong">{status.running ? "AI is on" : "AI is off"}</h2>
+        <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-text-strong sm:size-16 sm:rounded-[20px]">
+            <AiMark working={status.running} className={cn("h-6 w-auto sm:h-8", !status.running && "opacity-35")} />
+          </span>
+          <div className="flex min-w-0 flex-1 basis-[200px] flex-col gap-1.5 leading-[normal]">
+            <h2 className="flex items-center gap-2 text-xl font-medium text-text-strong">
+              {status.running ? "AI is on" : "AI is off"}
+              <StatusIcon
+                status={status.running ? { label: "On for users", tone: "success", icon: PowerIcon } : { label: "Off for users", tone: "warning", icon: PowerOffIcon }}
+                tip="right"
+              />
+            </h2>
             <p className="text-sm text-text-muted">
               {status.running ? "Buyers and sellers can fill in a part from a photo." : (status.offReason ?? "Buyers and sellers fill in the details themselves.")}
             </p>
@@ -90,7 +100,7 @@ function AiView({ status }: { status: AdminAiStatus }) {
               setAsking(true);
             }}
             className={cn(
-              "h-11 rounded-full px-6 text-sm font-semibold",
+              "h-11 rounded-full px-6 text-sm font-semibold max-sm:w-full",
               turnOn ? "bg-sidebar-bg text-white hover:opacity-90" : "border-[1.5px] border-destructive text-destructive hover:bg-destructive/8",
               focusRing,
             )}

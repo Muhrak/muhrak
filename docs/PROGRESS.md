@@ -1536,6 +1536,13 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Admin Muhrak AI page on the new logo (Mon 7 Dec, developer request)
+Sidebar icon (`public/portal/muhrak-ai.svg`, used as a mask) is now the
+dot mark. The status panel on `/admin/ai` leads with the mark in a soft
+tile: animated (`AiMark working`) while AI runs, faded when it is off.
+On phones the tile is smaller and the switch button takes its own
+full-width line. Checked signed in locally (desktop and phone).
+
 ### Part search page removed (Mon 7 Dec, developer request)
 `/search` ("Find a part") is gone: Muhrak AI searches by part number or
 name too. `/search` (with its `?q=`) redirects to `/ai` (next.config).
