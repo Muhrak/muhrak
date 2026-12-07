@@ -1537,6 +1537,15 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Logos fitted automatically (Mon 7 Dec, developer report)
+A logo of any shape or size is fitted on the server (`processLogo`): the
+plain border is trimmed, then the logo is centred on a 512 × 512 square
+filled with its own background colour (top-left pixel; transparent stays
+transparent), at most 440 px across; small logos are enlarged. A wide
+logo no longer leaves grey bands in the square tiles. Logos uploaded
+before this keep their old file until the seller uploads them again.
+Tests in `photo.test.ts`.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,

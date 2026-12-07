@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { PhotoRejected, processCover, processProductPhoto } from "./photo";
+import { PhotoRejected, processCover, processLogo, processProductPhoto } from "./photo";
 
 /** A real JPEG carrying EXIF with a GPS position, a camera model and a "rotate 90°" orientation. */
 async function phonePhoto(width = 3000, height = 2000): Promise<Uint8Array> {
@@ -91,5 +91,49 @@ describe("processCover (store cover photo, 3:2)", () => {
   it("refuses a photo too small for the card, and something that is not an image", async () => {
     await expect(processCover(await plainPhoto(600, 400))).rejects.toMatchObject({ userMessage: expect.stringContaining("too small") });
     await expect(processCover(new TextEncoder().encode("<svg onload=alert(1)>"))).rejects.toBeInstanceOf(PhotoRejected);
+  });
+});
+
+describe("processLogo (fitted to a square, 7 Dec 2026)", () => {
+  /** A wide logo: a red bar on a white canvas with a wide white border, like a wordmark saved as a banner. */
+  async function wideLogo(): Promise<Uint8Array> {
+    const bar = await sharp({ create: { width: 400, height: 120, channels: 3, background: { r: 200, g: 30, b: 40 } } }).png().toBuffer();
+    const out = await sharp({ create: { width: 900, height: 400, channels: 3, background: { r: 255, g: 255, b: 255 } } })
+      .composite([{ input: bar, left: 250, top: 140 }])
+      .png()
+      .toBuffer();
+    return new Uint8Array(out);
+  }
+
+  it("turns a wide logo into a 512 × 512 square, logo centred, filled with its own white background", async () => {
+    const out = await processLogo(await wideLogo());
+    const meta = await sharp(out).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["webp", 512, 512]);
+    const { data, info } = await sharp(out).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const pixel = (x: number, y: number) => Array.from(data.subarray((y * info.width + x) * 4, (y * info.width + x) * 4 + 4));
+    // Corners: the logo's white (no grey bands); middle: the red bar, trimmed and enlarged to fill 440 px across.
+    expect(pixel(2, 2)[0]).toBeGreaterThan(245);
+    expect(pixel(2, 509)[1]).toBeGreaterThan(245);
+    expect(pixel(256, 256)[0]).toBeGreaterThan(150);
+    expect(pixel(256, 256)[1]).toBeLessThan(80);
+    expect(pixel(40, 256)[1]).toBeLessThan(80);
+  });
+
+  it("keeps a transparent background transparent and enlarges a small logo", async () => {
+    const small = await sharp({ create: { width: 40, height: 40, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite([{ input: await sharp({ create: { width: 20, height: 10, channels: 4, background: { r: 0, g: 80, b: 200, alpha: 1 } } }).png().toBuffer(), left: 10, top: 15 }])
+      .png()
+      .toBuffer();
+    const out = await processLogo(new Uint8Array(small));
+    const { data, info } = await sharp(out).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([512, 512]);
+    expect(data[3]).toBe(0);
+    const middle = (256 * 512 + 256) * 4;
+    expect(data[middle + 3]).toBe(255);
+  });
+
+  it("still refuses a tiny file or something that is not an image", async () => {
+    await expect(processLogo(new Uint8Array(await sharp({ create: { width: 20, height: 20, channels: 3, background: "#fff" } }).png().toBuffer()))).rejects.toBeInstanceOf(PhotoRejected);
+    await expect(processLogo(new TextEncoder().encode("<script>alert(1)</script>"))).rejects.toBeInstanceOf(PhotoRejected);
   });
 });

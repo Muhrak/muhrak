@@ -109,11 +109,17 @@ export async function processCover(input: Uint8Array): Promise<Uint8Array> {
 }
 
 const LOGO_PX = 512;
+/** The logo fills this much of the square; the rest is an even margin in its own background colour. */
+const LOGO_INNER_PX = 440;
 
 /**
  * A seller logo shown on public store pages: decoded and re-encoded like
- * product photos (metadata dropped, rotation applied), max 512 px, WebP
- * with transparency kept.
+ * product photos (metadata dropped, rotation applied), WebP with
+ * transparency kept. Any shape or size is fitted automatically (developer
+ * request, 7 Dec 2026): the empty border around the logo is trimmed, then
+ * the logo is centred on a 512 × 512 square filled with its own background
+ * colour (the top-left pixel; transparent stays transparent), so a wide or
+ * tall logo fills the square tiles with no bands. A small logo is enlarged.
  */
 export async function processLogo(input: Uint8Array): Promise<Uint8Array> {
   let image: Sharp;
@@ -128,9 +134,22 @@ export async function processLogo(input: Uint8Array): Promise<Uint8Array> {
     throw new PhotoRejected(`too small ${meta.width}x${meta.height}`, "This logo is too small. Use one at least 32 × 32 pixels.");
   }
   try {
-    const out = await image
-      .rotate()
-      .resize({ width: LOGO_PX, height: LOGO_PX, fit: "inside", withoutEnlargement: true })
+    const upright = await image.rotate().ensureAlpha().png().toBuffer();
+    // Trim the plain border (same colour as the top-left pixel). A logo that is all one colour cannot be trimmed: keep it.
+    let trimmed = upright;
+    try {
+      const cut = await sharp(upright).trim({ threshold: 12 }).png().toBuffer({ resolveWithObject: true });
+      if (cut.info.width >= 8 && cut.info.height >= 8) trimmed = cut.data;
+    } catch {
+      trimmed = upright;
+    }
+    const corner = await sharp(upright).extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer();
+    const background = { r: corner[0] ?? 255, g: corner[1] ?? 255, b: corner[2] ?? 255, alpha: (corner[3] ?? 255) / 255 };
+    const fitted = await sharp(trimmed).resize({ width: LOGO_INNER_PX, height: LOGO_INNER_PX, fit: "inside" }).png().toBuffer({ resolveWithObject: true });
+    const left = Math.floor((LOGO_PX - fitted.info.width) / 2);
+    const top = Math.floor((LOGO_PX - fitted.info.height) / 2);
+    const out = await sharp(fitted.data)
+      .extend({ left, right: LOGO_PX - fitted.info.width - left, top, bottom: LOGO_PX - fitted.info.height - top, background })
       .webp({ quality: 90, alphaQuality: 100 })
       .toBuffer();
     return new Uint8Array(out);
