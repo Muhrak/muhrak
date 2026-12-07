@@ -21,8 +21,14 @@ import { focusRing } from "./parts";
  * move, slider or +/- to zoom), so they see exactly what buyers will see.
  * The browser then draws exactly that part at SELLER_COVER size (3:2,
  * 1200 × 800) and uploads it; the API checks the shape and size again and
- * re-encodes it. A photo too small to fill the card sharply is refused here
- * already, and zooming stops before the framed part gets too small.
+ * re-encodes it. Any photo size works (developer request, 7 Dec 2026): a
+ * smaller photo is scaled up to the card size automatically, with a note
+ * that it may look a little soft; only a tiny one (under MIN_SOURCE) is
+ * refused. Zooming stops before the framed part gets too small.
+ *
+ * Before the company profile is first saved (no profile row yet), the
+ * framed cover is kept here and saved together with "Save changes"
+ * (developer report, 7 Dec 2026: logo and cover could not be added together).
  */
 
 const TARGET = SELLER_COVER.width / SELLER_COVER.height;
@@ -30,6 +36,10 @@ const ACCEPT = "image/jpeg,image/png,image/webp";
 /** The original photo is never uploaded (only the framed copy), but a huge file is not worth decoding. */
 const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
 const MAX_ZOOM = 4;
+/** Below this the photo has too little detail to fill the card at all. */
+const MIN_SOURCE = { width: 300, height: 200 } as const;
+/** Zooming stops when the framed part would be narrower than this. */
+const MIN_CROP_WIDTH = 600;
 
 interface Picked {
   url: string;
@@ -40,6 +50,8 @@ interface Picked {
   baseWidth: number;
   baseHeight: number;
   maxZoom: number;
+  /** Smaller than the card: it is scaled up and may look a little soft. */
+  small: boolean;
 }
 
 interface Frame {
@@ -79,12 +91,19 @@ async function loadPhoto(file: File): Promise<Picked> {
     const wide = width / height > TARGET;
     const baseWidth = wide ? height * TARGET : width;
     const baseHeight = wide ? height : width / TARGET;
-    if (baseWidth < SELLER_COVER.minWidth || baseHeight < SELLER_COVER.minHeight) {
-      throw new Error(
-        `This photo is too small for the card (${width} × ${height}). Use one at least ${SELLER_COVER.minWidth} × ${SELLER_COVER.minHeight} pixels.`,
-      );
+    if (baseWidth < MIN_SOURCE.width || baseHeight < MIN_SOURCE.height) {
+      throw new Error(`This photo is too small to use (${width} × ${height}). Choose a larger photo.`);
     }
-    return { url, image, width, height, baseWidth, baseHeight, maxZoom: Math.max(1, Math.min(MAX_ZOOM, baseWidth / SELLER_COVER.minWidth)) };
+    return {
+      url,
+      image,
+      width,
+      height,
+      baseWidth,
+      baseHeight,
+      maxZoom: Math.max(1, Math.min(MAX_ZOOM, baseWidth / MIN_CROP_WIDTH)),
+      small: baseWidth < SELLER_COVER.minWidth || baseHeight < SELLER_COVER.minHeight,
+    };
   } catch (error) {
     URL.revokeObjectURL(url);
     if (error instanceof Error && !(error instanceof DOMException) && error.message) throw error;
@@ -128,9 +147,14 @@ export function StoreCoverEditor({
   coverMissing,
   logoUrl,
   logoAction,
+  pending,
+  onPending,
 }: {
-  /** The company profile is saved (a cover needs one). */
+  /** The company profile is saved. Without one the framed cover waits in `pending` for "Save changes". */
   hasProfile: boolean;
+  /** A cover framed before the profile was first saved: saved with the profile. */
+  pending: { file: File; previewUrl: string } | null;
+  onPending: (cover: { file: File; previewUrl: string } | null) => void;
   name: string;
   coverUrl: string | null;
   coverMissing: boolean;
@@ -178,7 +202,7 @@ export function StoreCoverEditor({
   function onDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDragging(false);
-    if (busy || !hasProfile) return;
+    if (busy) return;
     const file = event.dataTransfer.files[0];
     if (file) void choose(file);
   }
@@ -258,6 +282,12 @@ export function StoreCoverEditor({
     setError(undefined);
     try {
       const file = await renderCover(picked, frame);
+      if (!hasProfile) {
+        // No profile yet: keep it for "Save changes", which saves the profile first and then this cover.
+        onPending({ file, previewUrl: URL.createObjectURL(file) });
+        setPicked(null);
+        return;
+      }
       const uploadId = await uploadFile("seller", "seller_cover", file);
       await setCover.mutateAsync(uploadId);
       setPicked(null);
@@ -304,12 +334,12 @@ export function StoreCoverEditor({
       className="flex scroll-mt-6 flex-col"
       onDragOver={(event) => {
         event.preventDefault();
-        if (!busy && hasProfile) setDragging(true);
+        if (!busy) setDragging(true);
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
     >
-      <SellerCover name={name} logoUrl={logoUrl} coverUrl={coverUrl} photo={photo} className={cn(dragging && "ring-2 ring-inset ring-side-accent/70")} />
+      <SellerCover name={name} logoUrl={logoUrl} coverUrl={pending?.previewUrl ?? coverUrl} photo={photo} className={cn(dragging && "ring-2 ring-inset ring-side-accent/70")} />
 
       <div className="flex flex-col gap-2.5 px-7 pt-4">
         {picked ? (
@@ -336,6 +366,11 @@ export function StoreCoverEditor({
                 <Plus aria-hidden className="size-3.5" />
               </button>
             </div>
+            {picked.small ? (
+              <p className="text-xs leading-normal text-text-subtle">
+                This photo is smaller than the card ({picked.width} × {picked.height}), so it is scaled up and may look a little soft. A larger photo looks sharper.
+              </p>
+            ) : null}
             <p className="text-xs leading-normal text-text-subtle">
               Drag the photo to frame it. Keep the important part away from the bottom left: your logo sits there.
             </p>
@@ -346,7 +381,7 @@ export function StoreCoverEditor({
                 disabled={busy}
                 className={cn("inline-flex h-[34px] items-center justify-center rounded-full bg-side-accent px-4 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-60", focusRing)}
               >
-                {busy ? "Saving…" : "Save cover"}
+                {busy ? "Saving…" : hasProfile ? "Save cover" : "Use this cover"}
               </button>
               <button type="button" onClick={cancel} disabled={busy} className={smallButton}>
                 Cancel
@@ -359,19 +394,18 @@ export function StoreCoverEditor({
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              disabled={!hasProfile}
-              title={hasProfile ? `Landscape, at least ${SELLER_COVER.minWidth} × ${SELLER_COVER.minHeight} pixels. JPG, PNG or WebP.` : "Save your company details first"}
+              title={`A landscape photo; it is fitted to the card (${SELLER_COVER.width} × ${SELLER_COVER.height}). JPG, PNG or WebP.`}
               className={smallButton}
             >
-              {coverUrl ? "Change cover" : "Add cover photo"}
+              {coverUrl || pending ? "Change cover" : "Add cover photo"}
             </button>
           </div>
         )}
-        {!picked && coverMissing ? (
+        {!picked && pending ? (
+          <p className="text-xs leading-normal text-text-subtle">The cover is saved with your company details when you press Save changes.</p>
+        ) : !picked && coverMissing ? (
           <p className="text-xs leading-normal text-text-subtle">
-            {hasProfile
-              ? `Needed for verification. Add a landscape photo of your shop, warehouse or parts (at least ${SELLER_COVER.minWidth} × ${SELLER_COVER.minHeight}). It fills your card in the Sellers directory.`
-              : "Save your company details first, then add the cover photo."}
+            Needed for verification. Add a landscape photo of your shop, warehouse or parts. It is fitted to your card in the Sellers directory.
           </p>
         ) : null}
         <input ref={fileInput} type="file" accept={ACCEPT} className="hidden" onChange={onChange} />

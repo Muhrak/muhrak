@@ -1536,6 +1536,18 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Cover photo: any size, and before the first save (Mon 7 Dec, developer report)
+- A cover smaller than the card (900 × 600) is no longer refused: the
+  browser frames it and scales it to 1200 × 800 as before, with a note
+  that a small photo may look a little soft. Only a tiny photo (framed
+  part under 300 × 200) is refused. Zoom stops at a 600 px wide crop.
+  The API rule is unchanged (it always receives the 1200 × 800 render).
+- A new seller can add the logo AND the cover before the profile is first
+  saved: the framed cover waits ("Use this cover") and "Save changes"
+  saves the profile, then uploads and sets the cover.
+- Product photos were already fitted automatically on the server (any
+  shape, max 1600 px, 480 px thumbnail; refused only under 200 × 200).
+
 ### Seller setup steps in verification order (Mon 7 Dec, developer report)
 Products come after company verification, so the dashboard's "Finish
 setting up your store" now reads: 01 Account created, 02 Get your company

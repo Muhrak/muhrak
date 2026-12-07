@@ -16,7 +16,7 @@ import { acceptFor, checkFile, describeRules, uploadFile } from "@/features/uplo
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useProductsPreview } from "@/features/catalog/api";
-import { useSaveProfile, useSellerAccount } from "./api";
+import { useSaveProfile, useSellerAccount, useSetCover } from "./api";
 import { describedBy, FieldBlock, focusRing, inputClass } from "./parts";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -90,9 +90,13 @@ export function CompanyProfile() {
 
 function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccount; fallbackName: string; userId: string }) {
   const save = useSaveProfile();
+  const setCover = useSetCover();
   const toast = useToast();
   const [brands, setBrands] = useState<string[]>(account.profile?.brands ?? []);
   const [logo, setLogo] = useState<PickedImage | null>(null);
+  /** A cover framed before the first save: saved right after the profile (a cover needs the profile row). */
+  const [pendingCover, setPendingCover] = useState<{ file: File; previewUrl: string } | null>(null);
+  const [coverSaving, setCoverSaving] = useState(false);
   const underReview = account.verification.status === "pending";
   const verified = account.verification.status === "approved";
   /** Verified: a save that asks for new company details waits for this confirmation. */
@@ -112,6 +116,21 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
 
   // Release the local previews when they are replaced or the page closes.
   useEffect(() => () => void (logo && URL.revokeObjectURL(logo.previewUrl)), [logo]);
+  useEffect(() => () => void (pendingCover && URL.revokeObjectURL(pendingCover.previewUrl)), [pendingCover]);
+
+  /** After the first save: upload the waiting cover and set it (the profile row exists now). */
+  async function saveWaitingCover(cover: { file: File; previewUrl: string }) {
+    setCoverSaving(true);
+    try {
+      const uploadId = await uploadFile("seller", "seller_cover", cover.file);
+      await setCover.mutateAsync(uploadId);
+      setPendingCover(null);
+    } catch (err) {
+      toast.error("The cover photo was not saved.", err instanceof ApiError ? err.message : "Please add it again.");
+    } finally {
+      setCoverSaving(false);
+    }
+  }
 
   function send(input: SellerProfileInput) {
     const before = account.profileUpdate;
@@ -125,6 +144,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           toast.success("Company profile saved.");
         }
         setLogo(null);
+        if (pendingCover) void saveWaitingCover(pendingCover);
       },
       onError: (error) => applyApiError(error, setError, FIELDS),
     });
@@ -164,7 +184,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
   // Save only when something changed: a field, the brands or the logo.
   const savedBrands = account.profile?.brands ?? [];
   const brandsChanged = brands.length !== savedBrands.length || brands.some((brand, index) => brand !== savedBrands[index]);
-  const changed = !account.profile || isDirty || brandsChanged || logo !== null;
+  const changed = !account.profile || isDirty || brandsChanged || logo !== null || pendingCover !== null;
   const liveProducts = useProductsPreview(1).data?.counts.published ?? null;
   const parsedCountry = gccCountrySchema.safeParse(countryValue);
   const country = parsedCountry.success ? parsedCountry.data : null;
@@ -192,14 +212,14 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           <button
             type="submit"
             form={FORM_ID}
-            disabled={save.isPending || !changed}
+            disabled={save.isPending || coverSaving || !changed}
             title={changed ? undefined : "Nothing to save yet"}
             className={cn(
               "flex h-[52px] items-center justify-center rounded-full bg-side-accent px-7 text-base font-semibold whitespace-nowrap text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50",
               focusRing,
             )}
           >
-            {save.isPending ? "Saving…" : "Save changes"}
+            {save.isPending || coverSaving ? "Saving…" : "Save changes"}
           </button>
         </div>
       </div>
@@ -214,6 +234,8 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           logoUrl={logo?.previewUrl ?? account.profile?.logo?.url ?? null}
           onLogo={setLogo}
           hasProfile={Boolean(account.profile)}
+          pendingCover={pendingCover}
+          onPendingCover={setPendingCover}
           coverUrl={account.profile?.cover?.url ?? null}
           coverMissing={account.verification.coverMissing}
           verified={verified}
@@ -399,11 +421,15 @@ function StorePreview({
   logoUrl,
   onLogo,
   hasProfile,
+  pendingCover,
+  onPendingCover,
   coverUrl,
   coverMissing,
   verified,
 }: {
   hasProfile: boolean;
+  pendingCover: { file: File; previewUrl: string } | null;
+  onPendingCover: (cover: { file: File; previewUrl: string } | null) => void;
   coverUrl: string | null;
   coverMissing: boolean;
   /** The company is verified: the blue mark after the name. */
@@ -422,6 +448,8 @@ function StorePreview({
     <section aria-label="Store preview" className="flex w-full shrink-0 flex-col overflow-hidden rounded-[24px] bg-panel shadow-raised lg:w-[400px]">
       <StoreCoverEditor
         hasProfile={hasProfile}
+        pending={pendingCover}
+        onPending={onPendingCover}
         name={name}
         coverUrl={coverUrl}
         coverMissing={coverMissing}
