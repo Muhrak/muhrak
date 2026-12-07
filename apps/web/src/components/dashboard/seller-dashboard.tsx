@@ -8,6 +8,7 @@ import { priceLabel, ProductStatusChip } from "@/features/catalog/parts";
 import { useSellerRfqsPreview } from "@/features/rfq/api";
 import { inquiryStatus, quantityLabel, sellerStatus, statusIcon } from "@/features/rfq/parts";
 import { useSellerAccount } from "@/features/seller/api";
+import type { VerificationStatus } from "@/schemas";
 import { SellerSales } from "@/features/order/seller-sales";
 import { cn } from "@/lib/utils";
 import { EmptyPanel, ListPanel, ListRow, OutlinePillLink, PanelRow, SolidPillLink, StatCards } from "./parts";
@@ -37,7 +38,9 @@ export function SellerDashboard() {
   const live = productCounts?.published ?? 0;
   const openRfqs = rfqs.data?.counts.open ?? 0;
   const ready = account.isSuccess && products.isSuccess;
-  const steps = ready ? setupSteps({ hasProduct: totalProducts > 0, hasProfile: Boolean(account.data?.profile) }) : null;
+  const steps = ready
+    ? setupSteps({ hasProduct: totalProducts > 0, hasProfile: Boolean(account.data?.profile), verification: account.data?.verification.status ?? "draft" })
+    : null;
 
   return (
     <>
@@ -54,9 +57,12 @@ export function SellerDashboard() {
           <OutlinePillLink href="/seller/store" onDark>
             View my store
           </OutlinePillLink>
-          <SolidPillLink href="/seller/products/new" icon="plus">
-            Add product
-          </SolidPillLink>
+          {/* Products come after verification (developer report, 7 Dec 2026): the button shows once the company is verified. */}
+          {account.data?.verification.status === "approved" ? (
+            <SolidPillLink href="/seller/products/new" icon="plus">
+              Add product
+            </SolidPillLink>
+          ) : null}
         </div>
       </section>
       {/* Shown only while something is left to do; gone once all steps are done. */}
@@ -136,23 +142,45 @@ interface Step {
   action?: { href: string; label: string; tone: "accent" | "white" };
 }
 
-function setupSteps({ hasProduct, hasProfile }: { hasProduct: boolean; hasProfile: boolean }): Step[] {
+/**
+ * The setup order follows the rule that only a verified company sells on Muhrak (developer report, 7 Dec 2026):
+ * the company profile and verification come first, products after. Until the company is approved the
+ * product step has no button and says why.
+ */
+function setupSteps({ hasProduct, hasProfile, verification }: { hasProduct: boolean; hasProfile: boolean; verification: VerificationStatus }): Step[] {
+  const verified = verification === "approved";
   return [
     { title: "Account created", text: "Your seller account is ready.", done: true },
-    hasProduct
+    verified
+      ? { title: "Get your company verified", text: "Your company is verified.", done: true }
+      : verification === "pending"
+        ? { title: "Get your company verified", text: "Muhrak is reviewing your company. We'll email you when it's done." }
+        : verification === "rejected"
+          ? {
+              title: "Get your company verified",
+              text: "Some details need changes. Check the notes and send it again.",
+              action: { href: "/seller/verification", label: "See what to change", tone: "white" },
+            }
+          : hasProfile
+            ? {
+                title: "Get your company verified",
+                text: "Add your documents and send your company for review.",
+                action: { href: "/seller/verification", label: "Start verification", tone: "white" },
+              }
+            : {
+                title: "Get your company verified",
+                text: "Fill in your company profile, then add your documents.",
+                action: { href: "/seller/company-profile", label: "Complete profile", tone: "white" },
+              },
+    hasProduct && verified
       ? { title: "Add your first product", text: "Your first product is in your catalogue.", done: true }
-      : {
-          title: "Add your first product",
-          text: "Buyers can find you once a product is live.",
-          action: { href: "/seller/products/new", label: "Add product", tone: "accent" },
-        },
-    hasProfile
-      ? { title: "Complete company profile", text: "Logo, address and what you sell.", done: true }
-      : {
-          title: "Complete company profile",
-          text: "Logo, address and what you sell.",
-          action: { href: "/seller/company-profile", label: "Edit profile", tone: "white" },
-        },
+      : verified
+        ? {
+            title: "Add your first product",
+            text: "Buyers can find you once a product is live.",
+            action: { href: "/seller/products/new", label: "Add product", tone: "accent" },
+          }
+        : { title: "Add your first product", text: "You can add products once your company is verified." },
   ];
 }
 

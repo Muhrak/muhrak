@@ -1536,6 +1536,16 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Seller setup steps in verification order (Mon 7 Dec, developer report)
+Products come after company verification, so the dashboard's "Finish
+setting up your store" now reads: 01 Account created, 02 Get your company
+verified (Complete profile / Start verification / under review / See what
+to change, from the verification status), 03 Add your first product
+(no button until verified: "You can add products once your company is
+verified"). The orange "Add product" in the welcome card shows only once
+the company is verified. The API rule is unchanged (an unverified seller
+can still keep drafts; only verified sellers publish).
+
 ### Smaller Muhrak logo (Mon 7 Dec, developer request)
 Navbar logo on the buyer and seller sides (and in the phone menu):
 132px wide from `sm` up (was 156), 100px on phones (was 112). Admin
