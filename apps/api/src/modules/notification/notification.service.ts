@@ -9,6 +9,7 @@ function orderUrlFor(side: OrderEmailData["side"], orderId: string): string {
 }
 import { env } from "../../config/env";
 import { enqueueJob, type JobExecutor } from "../../shared/jobs";
+import { subjectHash } from "../../shared/rate-limit";
 
 /**
  * Notification module: decides WHAT to send and puts it on the queue.
@@ -269,7 +270,9 @@ export async function sendOrderUpdateEmail(
   const { to, orderId, ...data } = input;
   await enqueueEmail(
     { template: "order-update", to, data: { ...data, orderUrl: orderUrlFor(input.side, orderId) } },
-    `order-${input.kind}-${input.side}-${orderId}`,
+    // Admin copies go to every admin: one key per recipient (hashed, so the
+    // jobs table holds no raw email), else only the first admin is told.
+    `order-${input.kind}-${input.side}-${orderId}${input.side === "admin" ? `-${subjectHash(to)}` : ""}`,
     tx,
   );
 }

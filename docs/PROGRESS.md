@@ -3,7 +3,7 @@
 Read this first in every new session, then `CLAUDE.md`, `docs/PLAN.md` and
 `docs/ARCHITECTURE.md`. Update it whenever a piece of work is committed.
 
-Last updated: Mon 7 Dec 2026 (Day 18 remaining: error alerts, uptime check). Branch `develop`.
+Last updated: Mon 7 Dec 2026 (Day 19: local real run, two fixes, staging checklist). Branch `develop`.
 
 ## Status
 
@@ -1535,6 +1535,33 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - Same day, follow-up: the photo is smaller (at most 460 px; columns 460 + 500,
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
+
+### Day 19: real run, local half (Mon 7 Dec)
+Every flow run over HTTP against the local API and database (emails
+printed, chat and AI off, no uploads to S3): two buyers, a parts seller, a
+manufacturer and an admin with two-factor login. **118 of 118 checks
+pass** after two fixes. Covered: sign-up and email codes, side isolation,
+a cash order completed, cancelled by the buyer, declined by the seller,
+refused at the door, cancelled by an admin; a problem report closed by an
+admin ("complete" and "continue"); a manufacturer inquiry; RFQ cancel and
+decline; price tampering, other users' ids, double submits, wrong
+transitions; refresh token reuse, logout, password reset (ends that
+side's sessions only). The test accounts were deleted from the local
+database afterwards.
+- **Fix: only the first admin was told about a problem report.** Every
+  admin's copy had the same job key (`order-problem-admin-<order>`); the
+  key now ends with a hash of that admin's email (no raw email in the jobs
+  table). `notification.service.test.ts` (3 tests).
+- **Fix: a buyer could confirm receipt while their problem report was
+  open.** The page hides the button, but the API took it, leaving a
+  completed order with a report that never closes. Now 409 until Muhrak
+  resolves it ("continue" lets the buyer confirm again). 1 test.
+- Noted, not changed: declining a quote request emails nobody (the buyer
+  sees it in the app); a repeated Confirm answers with the order unchanged
+  (double click), by design.
+- **Developer next:** the same run on the test environment with real
+  inboxes, uploads and chat, from `docs/DAY19-CHECKLIST.md`; then load the
+  first sellers' products.
 
 ### Day 18 remaining, on the one environment (Mon 7 Dec, developer choices)
 - **Error alerts by email** (no outside service): the error handler counts

@@ -713,6 +713,17 @@ describe("fulfilment: buyer receives or reports a problem", () => {
     expect(repo.advance).not.toHaveBeenCalled();
   });
 
+  it("confirm receipt is refused while a problem report is open (Muhrak closes it); allowed once resolved", async () => {
+    vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "delivered", deliveredAt: now, problemReportedAt: now, problemNote: "Wrong part" }));
+    await expect(service.receiveOrder(BUYER, ORDER, now)).rejects.toMatchObject({ status: 409 });
+    expect(repo.advance).not.toHaveBeenCalled();
+    expect(sendOrderUpdateEmail).not.toHaveBeenCalled();
+    vi.mocked(repo.lockOrder).mockResolvedValue(
+      cashRow({ status: "delivered", deliveredAt: now, problemReportedAt: now, problemNote: "Wrong part", problemResolvedAt: now, problemResolution: "Sorted" }),
+    );
+    expect((await service.receiveOrder(BUYER, ORDER, now)).status).toBe("completed");
+  });
+
   it("report a problem once shipped or delivered: noted, auto-complete stopped, seller AND admins emailed", async () => {
     vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "delivered", deliveredAt: now, completeAfter: now }));
     vi.mocked(repo.markProblem).mockResolvedValue(cashRow({ status: "delivered", problemReportedAt: now, problemNote: "Wrong part delivered", completeAfter: null }));

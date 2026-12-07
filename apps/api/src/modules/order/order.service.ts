@@ -638,6 +638,8 @@ export function refuseOrder(sellerUserId: string, id: string, reason: string, no
 export async function receiveOrder(buyerUserId: string, id: string, now = new Date()): Promise<Order> {
   const t = ORDER_TRANSITIONS.receive;
   const { row, changed } = await changeStatus("buyer", buyerUserId, id, t, async (tx, current) => {
+    // An open problem report is closed by Muhrak (resolveProblem), not by the buyer.
+    if (problemOpen(current)) throw conflict("Muhrak is looking into the problem you reported and will close it with you.");
     const updated = await repo.advance(tx, { id, from: current.status, to: t.to, fields: { completedAt: now, completeAfter: null }, at: now });
     if (!updated) return undefined;
     await repo.insertEvent(tx, { orderId: id, from: current.status, to: t.to, actor: "buyer", actorUserId: buyerUserId, note: "Received", at: now });
