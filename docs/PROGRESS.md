@@ -3,7 +3,7 @@
 Read this first in every new session, then `CLAUDE.md`, `docs/PLAN.md` and
 `docs/ARCHITECTURE.md`. Update it whenever a piece of work is committed.
 
-Last updated: Sun 6 Dec 2026 (manufacturer accounts). Branch `develop`.
+Last updated: Mon 7 Dec 2026 (Muhrak AI quote form needs a buyer sign-in). Branch `develop`.
 
 ## Status
 
@@ -1529,6 +1529,14 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - Same day, follow-up: the photo is smaller (at most 460 px; columns 460 + 500,
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
+
+### Fix: Muhrak AI result opened the quote form for visitors (Mon 7 Dec, developer report)
+A visitor (not signed in) clicking a Muhrak AI result got the quote form,
+which then failed on submit with "Your session has ended". Now the click
+goes to the buyer login and comes back with that result's form open (like
+part search and product pages); the form only opens for a signed-in buyer.
+If a buyer's session ends while the form is open, submitting goes to the
+login and back to the form instead of showing the error.
 
 ### Manufacturer accounts (Sun 6 Dec, developer decision)
 Replaces "one seller type". A seller chooses **Parts seller** or

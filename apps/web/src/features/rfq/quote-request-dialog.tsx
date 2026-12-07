@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -20,6 +21,8 @@ import {
   type PartSearchResult,
 } from "@/schemas";
 import { applyApiError } from "@/features/auth/form-errors";
+import { LOGIN_PATH } from "@/features/auth/paths";
+import { ApiError } from "@/lib/api";
 import { priceLabel } from "@/features/catalog/parts";
 import { cn } from "@/lib/utils";
 import { useCreateRfq } from "./api";
@@ -134,6 +137,7 @@ function FormView({
   // The buyer's photo goes to this seller only if they keep this ticked (on by default).
   const [sharePhoto, setSharePhoto] = useState(true);
   const create = useCreateRfq();
+  const router = useRouter();
   const {
     register,
     handleSubmit,
@@ -176,6 +180,12 @@ function FormView({
       });
       onSent(rfq);
     } catch (error) {
+      // The buyer's session ended while the form was open: sign in again and come back to this form (7 Dec 2026).
+      if (error instanceof ApiError && error.status === 401) {
+        const here = `${window.location.pathname}${window.location.search}`;
+        router.push(`${LOGIN_PATH.buyer}?next=${encodeURIComponent(here)}`);
+        return;
+      }
       applyApiError(error, setError, FIELDS);
     }
   }

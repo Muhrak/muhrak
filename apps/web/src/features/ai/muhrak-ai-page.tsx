@@ -177,7 +177,8 @@ export function MuhrakAiPage() {
   const textSearch = usePartSearch({ q, page }, !id && q.length >= 2);
   const search = id ? photoSearch : textSearch;
   const results = (id ? details !== null : q.length >= 2) ? search.data : undefined;
-  const open = quoteFor ? (results?.items.find((item) => item.productId === quoteFor) ?? null) : null;
+  // The quote form is for a signed-in buyer only (a visitor, or a seller signed in, goes to the buyer login first).
+  const open = buyer?.user.role === "buyer" && quoteFor ? (results?.items.find((item) => item.productId === quoteFor) ?? null) : null;
 
   function href(next: { details?: Details; page?: number; quote?: string | null }) {
     const query = new URLSearchParams();
@@ -326,7 +327,13 @@ export function MuhrakAiPage() {
           : details && search.isPending
           ? "Finding matching sellers"
           : null;
-  const openQuote = (item: PartSearchResult) => router.replace(href({ quote: item.productId }), { scroll: false });
+  // Visitors go to the buyer login and come back with this result's form open (developer report, 7 Dec 2026:
+  // the form opened for visitors and only failed on submit with "session ended").
+  const openQuote = (item: PartSearchResult) => {
+    const withForm = href({ quote: item.productId });
+    if (buyer?.user.role === "buyer") router.replace(withForm, { scroll: false });
+    else router.push(`${LOGIN_PATH.buyer}?next=${encodeURIComponent(withForm)}`);
+  };
   const goPage = (next: number) => router.push(href({ page: next }), { scroll: false });
 
   let body: ReactNode;
