@@ -96,3 +96,24 @@ describe("garage-reply email (30 Nov 2026)", () => {
     expect(mail.html).not.toContain("<motor>");
   });
 });
+
+describe("seller-review-requested email", () => {
+  const review = (resubmitted: boolean): EmailJob =>
+    emailJobSchema.parse({
+      template: "seller-review-requested",
+      to: "admin@muhrak.test",
+      data: { fullName: "Admin", companyName: "<b>Najd</b>", kind: "Parts seller", country: "Oman", resubmitted, reviewUrl: "https://muhrak.test/admin/sellers/1" },
+    });
+
+  it("names the company and links to its review page; escapes the name", () => {
+    const mail = renderEmail(review(false));
+    expect(mail.subject).toBe("New verification request: <b>Najd</b>");
+    expect(mail.text).toContain("https://muhrak.test/admin/sellers/1");
+    expect(mail.html).toContain("&lt;b&gt;Najd&lt;/b&gt;");
+    expect(mail.html).not.toContain("<b>Najd</b>");
+  });
+
+  it("says when it was sent again after changes", () => {
+    expect(renderEmail(review(true)).subject).toBe("Sent again for verification: <b>Najd</b>");
+  });
+});

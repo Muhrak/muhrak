@@ -46,6 +46,8 @@ export function PortalSidebar({ side, onNavigate }: { side: PortalSide; onNaviga
   const pathname = usePathname();
   const user = useCurrentUser(side);
   const signOut = useSignOut(side);
+  // A manufacturer's account is a seller account of the kind "manufacturer": "Manufacturer Centre" (developer request, 7 Dec 2026).
+  const title = side === "seller" && user?.sellerKind === "manufacturer" ? "Manufacturer Centre" : style.title;
   const isActive = (slug: string) => pathname === `/${side}/${slug}` || pathname.startsWith(`/${side}/${slug}/`);
 
   return (
@@ -60,11 +62,11 @@ export function PortalSidebar({ side, onNavigate }: { side: PortalSide; onNaviga
           <Image src="/portal/muhrak-logo-white.svg" alt="Muhrak" width={156.357} height={29.8588} priority />
         </Link>
         <p className={cn("w-fit bg-clip-text text-sm leading-[1.2] font-extrabold text-transparent italic", style.gradient)}>
-          {style.title}
+          {title}
         </p>
       </div>
 
-      <nav aria-label={style.title} className="flex flex-col gap-1">
+      <nav aria-label={title} className="flex flex-col gap-1">
         {portalNav(side, user?.sellerKind).map((entry, index) =>
           isGroup(entry) ? (
             entry.collapsible ? (

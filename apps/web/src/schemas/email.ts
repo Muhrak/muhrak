@@ -203,5 +203,23 @@ export const emailJobSchema = z.discriminatedUnion("template", [
       failedJobs: z.array(z.object({ queue: z.string(), name: z.string(), count: z.number().int() })),
     }),
   }),
+  z.object({
+    /**
+     * To every admin (developer request, 7 Dec 2026): a seller or manufacturer sent their company for
+     * verification. Company name, kind and country only; the documents stay in the console.
+     */
+    template: z.literal("seller-review-requested"),
+    to: z.string().email(),
+    data: z.object({
+      fullName: z.string(),
+      companyName: z.string(),
+      /** "Parts seller" or "Manufacturer". */
+      kind: z.string(),
+      country: z.string(),
+      /** Again after "changes needed". */
+      resubmitted: z.boolean(),
+      reviewUrl: z.string().url(),
+    }),
+  }),
 ]);
 export type EmailJob = z.infer<typeof emailJobSchema>;

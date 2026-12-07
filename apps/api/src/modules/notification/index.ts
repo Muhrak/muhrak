@@ -14,6 +14,7 @@ export {
   sendPasswordChangedEmail,
   sendPasswordResetEmail,
   sendSellerChangesNeededEmail,
+  sendSellerReviewRequestedEmail,
   sendSellerUpdateReviewedEmail,
   sendSellerVerifiedEmail,
   sendVerifyEmail,

@@ -32,7 +32,24 @@ vi.mock("../upload", () => ({
   getDownloadLink: vi.fn(async () => ({ url: "https://bucket.example/file?sig", expiresAt: "2026-11-12T10:05:00.000Z" })),
 }));
 
+vi.mock("../auth", () => ({
+  getAdminContacts: vi.fn(async () => [
+    { email: "admin1@muhrak.test", fullName: "Admin One" },
+    { email: "admin2@muhrak.test", fullName: "Admin Two" },
+  ]),
+  getUsersByIds: vi.fn(async (ids: string[]) => ids.map((id) => ({ id, sellerKind: "manufacturer" }))),
+  getSuspendedUserIds: vi.fn(async () => new Set()),
+  isUserSuspended: vi.fn(async () => false),
+}));
+vi.mock("../notification", () => ({
+  sendSellerReviewRequestedEmail: vi.fn(),
+  sendSellerChangesNeededEmail: vi.fn(),
+  sendSellerUpdateReviewedEmail: vi.fn(),
+  sendSellerVerifiedEmail: vi.fn(),
+}));
+
 const repo = await import("./seller.repository");
+const notification = await import("../notification");
 const upload = await import("../upload");
 const service = await import("./seller.service");
 
@@ -189,6 +206,33 @@ describe("submitForReview", () => {
     expect(repo.updateProfile).toHaveBeenCalledWith(expect.anything(), SELLER, expect.objectContaining({ verificationStatus: "pending", submittedAt: now }));
     expect(statusChanges()).toEqual(["draft->pending"]);
     expect(vi.mocked(repo.insertVerificationEvent).mock.calls[0]![1].actorUserId).toBe(SELLER);
+  });
+
+  it("emails every admin in the same transaction, with the company, kind and country", async () => {
+    given(profile(), ALL_DOCS);
+    vi.mocked(notification.sendSellerReviewRequestedEmail).mockClear();
+    await service.submitForReview(SELLER, now);
+    const calls = vi.mocked(notification.sendSellerReviewRequestedEmail).mock.calls;
+    expect(calls.map(([mail]) => mail.to)).toEqual(["admin1@muhrak.test", "admin2@muhrak.test"]);
+    expect(calls[0]![0]).toMatchObject({
+      sellerUserId: SELLER,
+      companyName: "Najd Equipment",
+      kind: "Manufacturer",
+      country: "Oman",
+      resubmitted: false,
+      submissionKey: `${SELLER}-${now.getTime()}`,
+    });
+    // Passed the transaction (the inTransaction mock hands over {}), so no submission means no email.
+    expect(calls[0]![1]).toEqual({});
+  });
+
+  it("sends no admin email when the submission is refused", async () => {
+    given(profile({ coverUploadId: null }), ALL_DOCS);
+    vi.mocked(notification.sendSellerReviewRequestedEmail).mockClear();
+    await expect(service.submitForReview(SELLER, now)).rejects.toMatchObject({ status: 400 });
+    given(profile({ verificationStatus: "pending" }), ALL_DOCS);
+    await expect(service.submitForReview(SELLER, now)).rejects.toMatchObject({ status: 409 });
+    expect(notification.sendSellerReviewRequestedEmail).not.toHaveBeenCalled();
   });
 
   it("refuses when documents are missing (VAT counted when registered)", async () => {

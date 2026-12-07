@@ -481,6 +481,27 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         ),
       };
     }
+    case "seller-review-requested": {
+      const { fullName, companyName, kind, country, resubmitted, reviewUrl } = job.data;
+      const url = escapeHtml(reviewUrl);
+      const intro = resubmitted
+        ? `${companyName} (${kind}, ${country}) sent their company for verification again after your notes.`
+        : `${companyName} (${kind}, ${country}) sent their company for verification.`;
+      return {
+        subject: `${resubmitted ? "Sent again for verification" : "New verification request"}: ${companyName}`,
+        text: [`Hi ${fullName},`, "", intro, "", `Review the profile and documents: ${reviewUrl}`].join("\n"),
+        html: layout(
+          resubmitted ? "Sent again for verification" : "New verification request",
+          `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:20px;">
+            Hi ${escapeHtml(fullName)}, ${escapeHtml(intro)}
+          </td></tr>
+          <tr><td style="padding-bottom:16px;">
+            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Review the company</a>
+          </td></tr>
+          <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;">The documents are in the admin console only.</td></tr>`,
+        ),
+      };
+    }
     case "seller-update-reviewed": {
       const { fullName, companyName, approved, rejected, verificationUrl } = job.data;
       const url = escapeHtml(verificationUrl);

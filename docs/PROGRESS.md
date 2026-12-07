@@ -1536,6 +1536,17 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Manufacturer Centre label; admins emailed on verification requests (Mon 7 Dec, developer request)
+- The sidebar under the logo says "Manufacturer Centre" for a
+  manufacturer account (`portal-sidebar.tsx`, from `user.sellerKind`);
+  parts sellers keep "Seller Centre". Browser tab titles are unchanged.
+- When a seller or manufacturer sends their company for verification
+  (first time or again after "changes needed"), every admin gets an email
+  ("seller-review-requested": company name, kind, country, link to
+  `/admin/sellers/<id>`), queued in the same transaction as the status
+  change, one per admin (dedupe key with the hashed address). No
+  documents or personal details in the email. Service and template tests.
+
 ### Cover photo: any size, and before the first save (Mon 7 Dec, developer report)
 - A cover smaller than the card (900 × 600) is no longer refused: the
   browser frames it and scales it to 1200 × 800 as before, with a note

@@ -1,5 +1,6 @@
 import {
   DOCUMENT_LABELS,
+  GCC_COUNTRY_NAMES,
   type AdminSellerDetail,
   type AdminSellerList,
   type AdminSellerListQuery,
@@ -20,8 +21,8 @@ import type { SellerDocumentRow, SellerProfileRow, SellerProfileUpdateRow } from
 import { AppError, badRequest, conflict, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { recordAudit } from "../audit";
-import { getSuspendedUserIds, getUsersByIds, isUserSuspended } from "../auth";
-import { sendSellerChangesNeededEmail, sendSellerUpdateReviewedEmail, sendSellerVerifiedEmail } from "../notification";
+import { getAdminContacts, getSuspendedUserIds, getUsersByIds, isUserSuspended } from "../auth";
+import { sendSellerChangesNeededEmail, sendSellerReviewRequestedEmail, sendSellerUpdateReviewedEmail, sendSellerVerifiedEmail } from "../notification";
 import { attachUpload, getDownloadLink, getUploads } from "../upload";
 import * as repo from "./seller.repository";
 
@@ -370,8 +371,33 @@ export async function submitForReview(userId: string, now = new Date()): Promise
     if (verification.coverMissing) throw new AppError(400, "cover_missing", "Add your store cover photo first.");
     if (!verification.canSubmit) throw badRequest("Replace the rejected documents before submitting again.");
     await transition(tx, profile, "pending", userId, now);
+    await notifyAdminsOfSubmission(tx, profile, now);
   });
   return getAccount(userId);
+}
+
+/**
+ * Every admin gets an email when a company is sent for verification (developer request, 7 Dec 2026), in
+ * the same transaction as the status change: no submission without its emails, no email without one.
+ */
+async function notifyAdminsOfSubmission(tx: Parameters<Parameters<typeof repo.inTransaction>[0]>[0], profile: SellerProfileRow, now: Date): Promise<void> {
+  const [admins, seller] = await Promise.all([getAdminContacts(), getUsersByIds([profile.userId]).then((users) => users[0])]);
+  for (const admin of admins) {
+    await sendSellerReviewRequestedEmail(
+      {
+        to: admin.email,
+        fullName: admin.fullName,
+        sellerUserId: profile.userId,
+        companyName: profile.companyName,
+        kind: seller?.sellerKind === "manufacturer" ? "Manufacturer" : "Parts seller",
+        country: GCC_COUNTRY_NAMES[profile.country as GccCountry] ?? profile.country,
+        resubmitted: profile.verificationStatus === "rejected",
+        submissionKey: `${profile.userId}-${now.getTime()}`,
+      },
+      tx,
+    );
+  }
+  if (admins.length === 0) logger.warn({ sellerUserId: profile.userId }, "Company sent for verification but there is no admin account to tell");
 }
 
 // ---------------------------------------------------------------- admin (Day 4)

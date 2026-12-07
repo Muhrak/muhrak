@@ -306,6 +306,28 @@ export async function sendSellerUpdateReviewedEmail(input: {
 }
 
 /**
+ * A company was sent for verification: one email to each admin (developer request, 7 Dec 2026). Pass the
+ * transaction that marks the profile "pending", so the email exists only if the submission does.
+ * `submissionKey`: the seller and the submission time; the recipient is added (hashed, so the jobs table
+ * holds no raw email), so every admin gets one and a retry sends none twice.
+ */
+export async function sendSellerReviewRequestedEmail(
+  input: { to: string; fullName: string; sellerUserId: string; companyName: string; kind: string; country: string; resubmitted: boolean; submissionKey: string },
+  tx?: JobExecutor,
+): Promise<void> {
+  const { to, sellerUserId, submissionKey, ...data } = input;
+  await enqueueEmail(
+    {
+      template: "seller-review-requested",
+      to,
+      data: { ...data, reviewUrl: `${env.ADMIN_WEB_ORIGIN ?? env.WEB_APP_URL}/admin/sellers/${encodeURIComponent(sellerUserId)}` },
+    },
+    `seller-review-requested-${submissionKey}-${subjectHash(to)}`,
+    tx,
+  );
+}
+
+/**
  * Error alert to one admin (Day 18). `dedupeKey`: the period and the admin,
  * so one alert per admin per period even if the check runs twice.
  */
