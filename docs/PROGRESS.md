@@ -3,7 +3,7 @@
 Read this first in every new session, then `CLAUDE.md`, `docs/PLAN.md` and
 `docs/ARCHITECTURE.md`. Update it whenever a piece of work is committed.
 
-Last updated: Mon 7 Dec 2026 (Muhrak AI quote form needs a buyer sign-in). Branch `develop`.
+Last updated: Mon 7 Dec 2026 (sample manufacturer, UI only). Branch `develop`.
 
 ## Status
 
@@ -1529,6 +1529,20 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - Same day, follow-up: the photo is smaller (at most 460 px; columns 460 + 500,
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
+
+### Sample manufacturer, UI only (Mon 7 Dec, developer request)
+"Sample Manufacturer Co." (Sohar) with three products, three photos each
+(alternator, track bolts and nuts, fabricated crusher frame), so the
+Manufacturers listing, store page and product pages can be reviewed. Not an
+account and not in the API or database: `features/storefront/sample-manufacturer.ts`
+answers the storefront hooks for its id only; it is not in part search or
+Muhrak AI, and "Send inquiry" is off on its products. On /manufacturers it
+replaces the plain sample cards (shown even with no real manufacturer).
+Photos: the developer's own part photos (refs/ai-test-images), resized to
+WebP with metadata stripped, in `public/sample/manufacturer`.
+**Remove before production:** that file, its photos, and its uses in
+`api.ts`, `sellers-directory.tsx` and `product-page.tsx` (with the sample
+seller cards).
 
 ### Fix: Muhrak AI result opened the quote form for visitors (Mon 7 Dec, developer report)
 A visitor (not signed in) clicking a Muhrak AI result got the quote form,

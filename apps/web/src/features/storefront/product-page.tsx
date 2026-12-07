@@ -12,6 +12,7 @@ import { availability, QuoteRequestDialog, type QuoteTarget } from "@/features/r
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { usePublicSellerProduct, useSellerProducts } from "./api";
+import { isSampleSeller } from "./sample-manufacturer";
 import { ActionArrow, DetailGallery, DetailHeading, DetailPage, DetailText, detailActionClass, FactList } from "./detail";
 import { ProductCardView } from "./seller-profile";
 import { LogoTile, softFocus, SoftHero, VerifiedMark } from "./soft";
@@ -73,7 +74,9 @@ function Product({ data }: { data: PublicProductResponse }) {
   const params = useSearchParams();
   const buyer = useSession("buyer");
   const pagePath = `/sellers/${seller.id}/products/${product.id}`;
-  const quoteOpen = params.get("quote") === "1" && buyer?.user.role === "buyer";
+  // The UI-only sample manufacturer (7 Dec 2026) takes no inquiries.
+  const sample = isSampleSeller(seller.id);
+  const quoteOpen = !sample && params.get("quote") === "1" && buyer?.user.role === "buyer";
 
   // A buyer sign-in is needed (a seller signed in counts as a visitor here); visitors come back with the form open.
   function requestQuote() {
@@ -122,11 +125,13 @@ function Product({ data }: { data: PublicProductResponse }) {
             </>
           }
         />
-        <button type="button" onClick={requestQuote} className={detailActionClass}>
+        <button type="button" onClick={requestQuote} disabled={sample} className={cn(detailActionClass, sample && "pointer-events-none opacity-40")}>
           {seller.isManufacturer ? "Send inquiry" : "Request quote"}
           <ActionArrow />
         </button>
-        {seller.isManufacturer ? (
+        {sample ? (
+          <p className="-mt-3 text-[14px] leading-[1.5] text-ink-tertiary">This is a sample manufacturer, shown for review. Inquiries are off.</p>
+        ) : seller.isManufacturer ? (
           <p className="-mt-3 text-[14px] leading-[1.5] text-ink-tertiary">From the manufacturer. Message them about bulk orders, prices or a meeting.</p>
         ) : null}
       </div>

@@ -8,6 +8,7 @@ import { Footer, SiteNav } from "@/components/landing/sections";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSellerDirectory } from "./api";
+import { SAMPLE_CARD } from "./sample-manufacturer";
 import { Pagination } from "./parts";
 import { Chip, SearchPill, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
 
@@ -144,7 +145,7 @@ export function SellersDirectory({ kind = "seller" }: { kind?: "seller" | "manuf
             <p role="alert" className="py-20 text-center text-sm text-destructive">
               {copy.error}
             </p>
-          ) : data && data.items.length > 0 ? (
+          ) : data && (data.items.length > 0 || showSamples) ? (
             <>
               <ul className="grid grid-cols-1 gap-x-5 gap-y-9 min-[560px]:grid-cols-2 lg:grid-cols-3">
                 {data.items.map((seller) => (
@@ -153,7 +154,14 @@ export function SellersDirectory({ kind = "seller" }: { kind?: "seller" | "manuf
                     <SellerCardView seller={seller} />
                   </li>
                 ))}
-                {showSamples
+                {/* Manufacturers: one clickable sample manufacturer with products (UI only, 7 Dec 2026). */}
+                {showSamples && kind === "manufacturer" ? (
+                  <li className="flex flex-col gap-2.5">
+                    <CardLabel>Sample</CardLabel>
+                    <SellerCardView seller={SAMPLE_CARD} />
+                  </li>
+                ) : null}
+                {showSamples && kind === "seller"
                   ? SAMPLE_SELLERS.map((sample) => (
                       <li key={sample.name} className="flex flex-col gap-2.5">
                         <CardLabel>Sample</CardLabel>
