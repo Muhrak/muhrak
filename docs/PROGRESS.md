@@ -1551,6 +1551,9 @@ on phones, so all three match the hero. The buyer landing's last card
 ("Are you a seller?") on phones uses the soft card glow of the seller
 landing's last card, in the seller colours (`SoftGlow palette="seller"`),
 instead of the aurora image that shrank to a blob.
+The "New to selling on Muhrak?" / "Already selling on Muhrak?" lines under
+the login and sign-up forms are near-black (`text-ink/80`), readable on
+the orange.
 Desktop unchanged (checked side by side at 1440, 768, 390 and 360 px).
 
 ### Day 19: real run, local half (Mon 7 Dec)

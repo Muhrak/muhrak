@@ -123,7 +123,7 @@ function LoginFormBody({ side }: { side: PortalSide }) {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm leading-[normal] text-ink-tertiary">
+      <p className="mt-6 text-center text-sm leading-[normal] text-ink/80">
         {side === "seller" ? "New to selling on Muhrak?" : "Don’t have an account?"}{" "}
         <Link href={SIGNUP_PATH[side]} className="font-medium text-ink hover:underline">
           Sign up

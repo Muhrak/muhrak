@@ -70,7 +70,7 @@ export function SignupForm(props: { side: "buyer"; accountType: AccountType } | 
             <CompanyForm role={props.side} sellerKind={sellerKind} />
           )}
         </div>
-        <p className="mt-6 text-center text-sm leading-[normal] text-ink-tertiary">
+        <p className="mt-6 text-center text-sm leading-[normal] text-ink/80">
           {seller ? "Already selling on Muhrak?" : "Already have an account?"}{" "}
           <Link href={LOGIN_PATH[props.side]} className="font-medium text-ink hover:underline">
             Log in
