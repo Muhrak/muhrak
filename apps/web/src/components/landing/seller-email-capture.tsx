@@ -72,7 +72,8 @@ export function SellerEmailCapture({ className }: { className?: string }) {
   return (
     <form
       onSubmit={submit}
-      className={cn(pillClass, "pl-[23px] focus-within:ring-3 focus-within:ring-ring/40", className)}
+      // Phones: just the button (the email box was squeezed); sign-up asks for the email.
+      className={cn(pillClass, "w-fit pl-[5px] focus-within:ring-3 focus-within:ring-ring/40 sm:w-full sm:pl-[23px]", className)}
     >
       <label htmlFor={id} className="sr-only">
         Business email
@@ -84,7 +85,7 @@ export function SellerEmailCapture({ className }: { className?: string }) {
         placeholder="Enter your business email"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
-        className="h-[46px] min-w-0 flex-1 bg-transparent text-[15px] leading-[1.3] text-ink outline-none placeholder:text-ink-placeholder"
+        className="hidden h-[46px] min-w-0 flex-1 bg-transparent sm:block text-[15px] leading-[1.3] text-ink outline-none placeholder:text-ink-placeholder"
       />
       <button type="submit" className={buttonClass}>
         Start selling now

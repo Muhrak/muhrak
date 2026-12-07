@@ -1536,6 +1536,16 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Seller landing hero on phones: essentials only, desktop colours (Mon 7 Dec, developer request)
+On phones (below `sm`) the /sell hero shows only the headline, one line of
+text, the "Start selling now" button (the email box was squeezed; sign-up
+asks for the email) and four seller wordmarks; the eyebrow, the second
+sentence, the note line and six wordmarks are hidden. Phones and tablets
+now use the desktop glow images themselves (orange #FF5A1F, amber, blue
+#2B7BD8, deep blue) laid out like desktop: light top, blue on the right,
+orange rising from the bottom (was the washed-out `MobileGlow` bands).
+Desktop unchanged (checked side by side at 1440, 768, 390 and 360 px).
+
 ### Day 19: real run, local half (Mon 7 Dec)
 Every flow run over HTTP against the local API and database (emails
 printed, chat and AI off, no uploads to S3): two buyers, a parts seller, a

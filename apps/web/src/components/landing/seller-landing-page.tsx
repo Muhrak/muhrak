@@ -4,7 +4,6 @@ import type { CSSProperties } from "react";
 import { SIGNUP_PATH } from "@/features/auth/paths";
 import { cn } from "@/lib/utils";
 import type { FaqItem } from "./faq-accordion";
-import { MobileGlow } from "./mobile-glow";
 import { AiFeature, Benefits, Cta, Faq, Footer, heroUnit, onCanvas, SiteNav, StatsStrip } from "./sections";
 import { SellerHeroAction } from "./seller-email-capture";
 
@@ -147,8 +146,18 @@ function Hero() {
       className="relative flex min-h-[100svh] flex-col bg-canvas lg:block lg:h-[min(820px,max(640px,100svh))] lg:min-h-0 lg:[--hv:calc((100svh-84px)/736)] lg:[--uy:min(1px,calc(100svh/820))]"
       style={{ "--ux": heroUnit["--ux" as keyof typeof heroUnit] } as CSSProperties}
     >
-      <MobileGlow edge="top" className="h-[40%]" palette="seller" />
-      <MobileGlow edge="bottom" className="h-[34%]" palette="seller" />
+      {/*
+        Phones and tablets (developer request, 7 Dec 2026): the desktop glows
+        themselves, same colours and strength, laid out for a tall screen as
+        on desktop: light top, blue on the right, orange rising from the
+        bottom with amber over it and deep blue in the bottom-left corner.
+      */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden">
+        <Image src="/sell/hero-glow-blue.svg" alt="" width={860} height={960} priority className="absolute max-w-none" style={{ right: -330, top: -40, width: 560, height: 625 }} />
+        <Image src="/sell/hero-glow-orange.svg" alt="" width={2180} height={960} priority className="absolute max-w-none" style={{ left: "calc(50% - 650px)", bottom: -110, width: 1300, height: 573 }} />
+        <Image src="/sell/hero-glow-amber.svg" alt="" width={1440} height={540} priority className="absolute max-w-none" style={{ left: "calc(50% - 432px)", bottom: -10, width: 864, height: 324 }} />
+        <Image src="/sell/hero-glow-blue-left.svg" alt="" width={740} height={680} priority className="absolute max-w-none" style={{ left: -230, bottom: -170, width: 444, height: 408 }} />
+      </div>
       {/*
         Desktop decorations at their Figma positions (each SVG includes its
         blur margin): orange 1840×620 at (-200,360), amber 1200×300 at
@@ -167,17 +176,18 @@ function Hero() {
 
       {/* Figma y positions: eyebrow 170, headline 212, text 400, email 488, note 566, logos 650 (nav is 84 px). */}
       <div className="relative flex flex-1 flex-col items-center justify-center px-4 pb-[8svh] text-center lg:block lg:pt-[min(86px,calc(86*var(--hv)))] lg:pb-0">
-        <p className="text-[13px] leading-[1.3] tracking-[0.06em] text-[rgba(74,77,89,0.9)]">SELL ON OMAN’S SPARE PARTS MARKETPLACE</p>
-        <h1 className="mx-auto mt-6 max-w-[1000px] bg-linear-to-b from-ink via-[#292b36] via-55% to-[#737585] bg-clip-text text-[40px] leading-none font-medium tracking-[-0.04em] text-transparent sm:text-[56px] lg:mt-[min(25px,calc(25*var(--hv)))] lg:text-[min(80px,calc(80*var(--hv)))]">
+        <p className="hidden text-[13px] leading-[1.3] tracking-[0.06em] text-[rgba(74,77,89,0.9)] sm:block">SELL ON OMAN’S SPARE PARTS MARKETPLACE</p>
+        <h1 className="mx-auto max-w-[1000px] sm:mt-6 bg-linear-to-b from-ink via-[#292b36] via-55% to-[#737585] bg-clip-text text-[40px] leading-none font-medium tracking-[-0.04em] text-transparent max-sm:text-[36px] max-sm:leading-[1.05] sm:text-[56px] lg:mt-[min(25px,calc(25*var(--hv)))] lg:text-[min(80px,calc(80*var(--hv)))]">
           <span className="block">Grow your parts business,</span>
           <span className="block">sell across Oman.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-[760px] text-base leading-[1.5] text-ink-secondary lg:mt-[min(28px,calc(28*var(--hv)))] lg:text-[17px]">
           Workshops, fleets and contractors search Muhrak for parts every day.
-          <br className="hidden sm:block" /> One seller account puts your store in front of them.
+          {/* Phones: the first sentence only. */}
+          <br className="hidden sm:block" /> <span className="hidden sm:inline">One seller account puts your store in front of them.</span>
         </p>
         <SellerHeroAction className="mx-auto mt-8 lg:mt-[min(37px,calc(37*var(--hv)))]" />
-        <p className="mt-5 text-[13px] leading-[1.3] text-ink-tertiary lg:mt-[min(20px,calc(20*var(--hv)))]">No listing fees · Free seller dashboard · Live in 24 hours</p>
+        <p className="mt-5 hidden text-[13px] leading-[1.3] text-ink-tertiary sm:block lg:mt-[min(20px,calc(20*var(--hv)))]">No listing fees · Free seller dashboard · Live in 24 hours</p>
 
         {/* Desktop: wordmarks at their Figma positions. */}
         <div aria-label="Sellers on Muhrak" className="relative mx-auto mt-[min(67px,calc(67*var(--hv)))] hidden h-[min(96px,calc(96*var(--hv)))] w-[1120px] text-[min(22px,calc(22*var(--hv)))] leading-[1.3] text-ink/90 lg:block">
@@ -187,10 +197,10 @@ function Hero() {
             </span>
           ))}
         </div>
-        {/* Phones and tablets: the same wordmarks in a grid. */}
-        <div aria-label="Sellers on Muhrak" className="mt-10 grid w-full max-w-[520px] grid-cols-2 gap-x-6 gap-y-4 text-lg leading-[1.3] text-ink/85 sm:grid-cols-3 lg:hidden">
-          {LOGOS.map((logo) => (
-            <span key={logo.name} className={cn("whitespace-nowrap", logo.font)} style={{ letterSpacing: logo.tracking }}>
+        {/* Tablets: the same wordmarks in a grid. Phones: the first four only. */}
+        <div aria-label="Sellers on Muhrak" className="mt-10 grid w-full max-w-[520px] grid-cols-2 gap-x-6 gap-y-4 text-lg leading-[1.3] text-ink/90 sm:grid-cols-3 lg:hidden">
+          {LOGOS.map((logo, index) => (
+            <span key={logo.name} className={cn("whitespace-nowrap", index >= 4 && "max-sm:hidden", logo.font)} style={{ letterSpacing: logo.tracking }}>
               {logo.name}
             </span>
           ))}
