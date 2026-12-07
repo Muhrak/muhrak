@@ -30,8 +30,13 @@ export type LandingSide = "buyer" | "seller";
 
 const focus = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
-const avatarClass = (user: PublicUser) =>
-  user.role === "seller" ? "bg-seller-orange" : "bg-[linear-gradient(135deg,#63b6e2_0%,#4a88c1_50%,#577fba_100%)]";
+/** Each side's colour: the initials circle, and the menu's "Sign in" / "Log out" button (developer request, 7 Dec 2026). */
+const SIDE_FILL = {
+  seller: "bg-seller-orange",
+  buyer: "bg-[linear-gradient(135deg,#63b6e2_0%,#4a88c1_50%,#577fba_100%)]",
+} as const;
+
+const avatarClass = (user: PublicUser) => (user.role === "seller" ? SIDE_FILL.seller : SIDE_FILL.buyer);
 
 function Avatar({ user, size, textClass = "text-xs" }: { user: PublicUser; size: number; textClass?: string }) {
   return (
@@ -223,7 +228,7 @@ function MobileMenu({ user, side }: { user: PublicUser | null; side: LandingSide
                     close();
                     void signOut();
                   }}
-                  className={cn("h-[50px] flex-1 rounded-full border border-black/22 text-[15px] leading-[1.3] text-ink hover:bg-black/4", focus)}
+                  className={cn("h-[50px] flex-1 rounded-full text-[15px] leading-[1.3] font-medium text-white shadow-[0_8px_24px_rgba(10,11,18,0.18)] ring-1 ring-white/60 hover:opacity-90", SIDE_FILL[side], focus)}
                 >
                   Log out
                 </button>
@@ -231,7 +236,7 @@ function MobileMenu({ user, side }: { user: PublicUser | null; side: LandingSide
                 <Link
                   href={LOGIN_PATH[side]}
                   onClick={close}
-                  className={cn("flex h-[50px] flex-1 items-center justify-center rounded-full bg-ink text-[15px] leading-[1.3] font-medium text-white hover:opacity-90", focus)}
+                  className={cn("flex h-[50px] flex-1 items-center justify-center rounded-full text-[15px] leading-[1.3] font-medium text-white shadow-[0_8px_24px_rgba(10,11,18,0.18)] ring-1 ring-white/60 hover:opacity-90", SIDE_FILL[side], focus)}
                 >
                   Sign in
                 </Link>

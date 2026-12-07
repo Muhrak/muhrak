@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 import { FaqAccordion, type FaqItem } from "./faq-accordion";
 import { MobileGlow } from "./mobile-glow";
 import { SoftGlow } from "./soft-glow";
-import { Twinkles } from "./twinkles";
 import { NavActions, SignedOutActions, type LandingSide } from "./nav-actions";
 import { NAV_LINKS, SELLER_NAV_LINKS } from "./nav-links";
 
@@ -174,8 +173,6 @@ export function Benefits({ id, chip, intro, cards, glass, aurora, dome, cardEdge
         </div>
       )}
 
-      {/* Buyer landing: copies of the sparkle twinkle around the heading (above the cards). */}
-      {soft ? <Twinkles className="inset-x-0 top-0 h-[520px] min-[1360px]:h-[740px]" /> : null}
       <div className="relative flex flex-col items-center px-4 text-center">
         <Image src="/landing/sparkle.svg" alt="" width={18} height={18} />
         <p className="mt-[72px] flex items-center gap-1.5 rounded-full bg-black/9 py-1.5 pr-3 pl-2.5 text-[13px] leading-[1.3] font-medium text-ink">
