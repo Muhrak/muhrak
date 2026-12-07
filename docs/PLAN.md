@@ -329,6 +329,13 @@ Added by the developer on 30 Nov 2026. The concept so far:
 - **Aim:** no known hole. **Checkpoint 3.**
 
 ### Day 18, Fri 4 Dec: production
+
+> **Testing phase (developer decision, 7 Dec 2026):** no separate production
+> environment for now. Testing runs on the one current environment: Vercel
+> (muhrak.vercel.app, muhrak-admin.vercel.app) and Railway (API, Postgres),
+> deployed from `develop`. The separate production setup below waits until
+> the developer decides to set it up.
+
 - Production environment (separate from staging): Railway, Vercel (site
   and admin host), S3 bucket, keys. Domain, HTTPS, Resend domain verified.
 - Backups on, restore tested, nightly off-site copy. Error monitoring and

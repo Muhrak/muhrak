@@ -7,6 +7,12 @@ Last updated: Mon 7 Dec 2026 (sample manufacturer, UI only). Branch `develop`.
 
 ## Status
 
+**Testing phase (developer decision, Mon 7 Dec 2026):** one environment
+only, the current Vercel + Railway setup deployed from `develop`. No
+separate production environment until the developer asks for one (see the
+note on Day 18 in `docs/PLAN.md`). Testers use this environment, so the
+UI-only sample cards and sample manufacturer are visible to them.
+
 Days 1 to 5 are done (Day 5 on Sat 14 Nov, after the restructuring of the
 same day), and the landing pages are done early. Maintenance mode in the
 admin console was added on Sun 15 Nov at the developer's request (outside
