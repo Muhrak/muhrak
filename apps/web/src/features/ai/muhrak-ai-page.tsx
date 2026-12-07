@@ -536,11 +536,17 @@ export function MuhrakAiPage() {
    */
   const startScreen = (
     <div className="flex w-full flex-col items-start">
-      <h1 className="text-[19px] leading-none text-[#393b3d] sm:text-[22px]">
-        <AiLogo />
-      </h1>
-      <p className="mt-2 text-[13px] leading-snug text-[#606163] sm:text-sm">Find a part from a photo or its part number.</p>
-      <ul aria-label="Quick actions" className="mt-3 flex flex-wrap gap-2 sm:mt-4">
+      {/*
+        The logo and its line in the centre of the screen, both ways (developer request, 7 Dec 2026).
+        On a very short screen (phone held sideways) they sit above the chips instead, so nothing overlaps.
+      */}
+      <div className="pointer-events-none fixed inset-0 flex flex-col items-center justify-center px-6 text-center [@media(max-height:600px)]:pointer-events-auto [@media(max-height:600px)]:static [@media(max-height:600px)]:mb-4 [@media(max-height:600px)]:items-start [@media(max-height:600px)]:p-0 [@media(max-height:600px)]:text-left">
+        <h1 className="text-[20px] leading-none text-[#393b3d] sm:text-[24px]">
+          <AiLogo />
+        </h1>
+        <p className="mt-2.5 text-[13px] leading-snug text-[#606163] sm:text-sm">Find a part from a photo or its part number.</p>
+      </div>
+      <ul aria-label="Quick actions" className="flex flex-wrap gap-2">
         {photoOff ? (
           <li className="py-2 text-sm leading-normal text-[#606163] sm:text-base">Photo search is not available right now. Type the part number or name below.</li>
         ) : (
@@ -587,14 +593,8 @@ export function MuhrakAiPage() {
       <AiHeader />
 
       <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-5">
-        {/* After a search the logo stays at the top, small and centred (on the start screen it sits above the chips). */}
-        {idle ? null : (
-          <header className="px-4 pt-3 pb-2 text-center sm:pt-6">
-            <h1 className="text-[17px] leading-none text-[#393b3d] sm:text-[19px]">
-              <AiLogo />
-            </h1>
-          </header>
-        )}
+        {/* After a search there is no logo (developer request, 7 Dec 2026); the heading is for screen readers only. */}
+        {idle ? null : <h1 className="sr-only">Muhrak AI</h1>}
 
         {/* No card: the reference's pastel glow covers the whole page (developer request, 7 Dec 2026). */}
         <section className="flex flex-1 flex-col px-3.5 sm:px-6">
