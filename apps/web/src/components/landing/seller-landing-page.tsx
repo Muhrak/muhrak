@@ -197,10 +197,10 @@ function Hero() {
             </span>
           ))}
         </div>
-        {/* Tablets: the same wordmarks in a grid. Phones: the first four only. */}
+        {/* Tablets: the first nine in a 3×3 grid (no name alone on a row). Phones: the first four. */}
         <div aria-label="Sellers on Muhrak" className="mt-10 grid w-full max-w-[520px] grid-cols-2 gap-x-6 gap-y-4 text-lg leading-[1.3] text-ink/90 sm:grid-cols-3 lg:hidden">
           {LOGOS.map((logo, index) => (
-            <span key={logo.name} className={cn("whitespace-nowrap", index >= 4 && "max-sm:hidden", logo.font)} style={{ letterSpacing: logo.tracking }}>
+            <span key={logo.name} className={cn("whitespace-nowrap", index >= 4 && "max-sm:hidden", index >= 9 && "hidden", logo.font)} style={{ letterSpacing: logo.tracking }}>
               {logo.name}
             </span>
           ))}

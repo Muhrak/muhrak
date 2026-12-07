@@ -1544,6 +1544,7 @@ sentence, the note line and six wordmarks are hidden. Phones and tablets
 now use the desktop glow images themselves (orange #FF5A1F, amber, blue
 #2B7BD8, deep blue) laid out like desktop: light top, blue on the right,
 orange rising from the bottom (was the washed-out `MobileGlow` bands).
+Tablets show nine wordmarks in a 3×3 grid (no name alone on a row).
 Desktop unchanged (checked side by side at 1440, 768, 390 and 360 px).
 
 ### Day 19: real run, local half (Mon 7 Dec)
