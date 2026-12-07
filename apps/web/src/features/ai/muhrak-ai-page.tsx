@@ -584,8 +584,8 @@ export function MuhrakAiPage() {
       <AiHeader />
 
       <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-5">
-        {/* Top left, as in the reference: the name and one short line. */}
-        <header className="px-4 pt-3 pb-4 sm:px-6 sm:pt-6 sm:pb-8">
+        {/* The name and one short line, centred (developer request, 7 Dec 2026). */}
+        <header className="px-4 pt-3 pb-4 text-center sm:px-6 sm:pt-6 sm:pb-8">
           <h1 className="text-[19px] leading-none text-[#393b3d] sm:text-[22px]">
             <AiLogo />
           </h1>
