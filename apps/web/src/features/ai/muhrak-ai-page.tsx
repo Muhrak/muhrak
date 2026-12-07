@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowUp, Camera, ChevronLeft, ChevronRight, Hash, ImageIcon, Loader2, Pencil, Plus, RotateCcw, Store, X } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
@@ -68,9 +67,24 @@ type LocalRun = { previewUrls: string[]; stage: "uploading" | "identifying"; id?
 /** A photo chosen but not sent yet (the tray above the composer). */
 type Picked = { file: File; url: string };
 
-/** A quick action on the start screen: icon and text in a row, a soft highlight on hover. */
+/**
+ * A quick action on the start screen. Phones: a small chip with a short
+ * label (developer request, 7 Dec 2026: tidy, not filling the screen).
+ * Larger screens: icon and text in a row, a soft highlight on hover.
+ */
 const quickAction =
-  "flex h-12 items-center gap-3.5 rounded-full px-4 text-base font-medium text-ink-secondary transition-colors outline-none hover:bg-black/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex h-9 items-center gap-2 rounded-full bg-black/[0.045] px-3.5 text-[13px] font-medium text-ink-secondary transition-colors outline-none hover:bg-black/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-12 sm:gap-3.5 sm:bg-transparent sm:px-4 sm:text-base";
+const quickIcon = "size-4 shrink-0 text-ink-tertiary sm:size-[18px]";
+
+/** Short label on phones, full label from `sm` up. */
+function Label({ phone, full }: { phone: string; full: string }) {
+  return (
+    <>
+      <span className="sm:hidden">{phone}</span>
+      <span className="hidden sm:inline">{full}</span>
+    </>
+  );
+}
 
 const chip = cn(
   "inline-flex h-11 items-center gap-2 rounded-full bg-black/[0.055] px-[18px] text-[15px] leading-none text-ink-secondary transition-colors hover:bg-black/[0.09] disabled:opacity-50 sm:h-12 sm:px-5 sm:text-base",
@@ -471,7 +485,7 @@ export function MuhrakAiPage() {
           <form
             role="search"
             onSubmit={onText}
-            className="flex h-16 w-full items-center gap-1 rounded-full bg-white px-3 shadow-[0_10px_30px_-12px_rgba(10,11,18,0.18),inset_0_0_0_1px_rgba(10,11,18,0.06)] focus-within:ring-3 focus-within:ring-ring/40"
+            className="flex h-14 w-full items-center gap-1 rounded-full sm:h-16 bg-white px-3 shadow-[0_10px_30px_-12px_rgba(10,11,18,0.18),inset_0_0_0_1px_rgba(10,11,18,0.06)] focus-within:ring-3 focus-within:ring-ring/40"
           >
             <button
               type="button"
@@ -514,7 +528,7 @@ export function MuhrakAiPage() {
             <PhotoInput inputRef={cameraRef} camera onFiles={addPhotos} />
           </form>
           {!signedIn ? (
-            <p className="pt-3 text-center text-[13px] leading-normal text-ink-tertiary">
+            <p className="pt-3 text-center text-[12px] leading-normal text-ink-tertiary sm:text-[13px]">
               Photo search needs a free buyer account.{" "}
               <button type="button" onClick={toLogin} className="rounded-sm text-ink underline-offset-2 hover:underline">
                 Log in
@@ -531,39 +545,44 @@ export function MuhrakAiPage() {
    */
   const startScreen = (
     <div className="flex w-full flex-col items-center">
-      {/* 36 px like the reference the developer gave (29 Nov 2026); 30 px on phones. */}
-      <h1 className="text-center font-ai-serif text-[30px] leading-[1.2] tracking-[-0.01em] text-[#8b8d96] sm:text-[36px]">Which part do you need?</h1>
-      <div className="mt-8 w-full sm:mt-11">{composer}</div>
-      {/* Quick actions as a list under the search box, icon and text (developer request, 29 Nov 2026). */}
-      <ul aria-label="Quick actions" className="mx-auto mt-6 flex w-full max-w-[660px] flex-col items-start gap-1 pl-[7px]">
+      {/* The Muhrak AI logo, moved here from the navbar (developer request, 7 Dec 2026): the blue Muhrak mark and the name. */}
+      <div className="mb-4 flex items-center gap-2.5 sm:mb-6">
+        <span aria-hidden className="ai-mark block h-[26px] w-[31px] sm:h-[34px] sm:w-[40px]" />
+        <span className="font-[family-name:var(--font-manrope)] text-[19px] font-semibold whitespace-nowrap text-sky-blue sm:text-[24px]">Muhrak AI</span>
+      </div>
+      {/* 36 px like the reference the developer gave (29 Nov 2026); 24 px on phones. */}
+      <h1 className="text-center font-ai-serif text-[24px] leading-[1.2] tracking-[-0.01em] text-[#8b8d96] sm:text-[36px]">Which part do you need?</h1>
+      <div className="mt-6 w-full sm:mt-11">{composer}</div>
+      {/* Quick actions under the search box: chips in a row on phones, a list (icon and text) from sm up (29 Nov 2026). */}
+      <ul aria-label="Quick actions" className="mx-auto mt-5 flex w-full max-w-[660px] flex-wrap justify-center gap-2 sm:mt-6 sm:flex-col sm:items-start sm:gap-1 sm:pl-[7px]">
         {photoOff ? (
-          <li className="px-4 py-3 text-base leading-normal text-ink-tertiary">Photo search is not available right now. Type the part number or name above.</li>
+          <li className="px-4 py-3 text-center text-sm leading-normal text-ink-tertiary sm:text-left sm:text-base">Photo search is not available right now. Type the part number or name above.</li>
         ) : (
           <>
             <li className="hidden pointer-coarse:block">
               <button type="button" onClick={() => choosePhoto(true)} className={quickAction}>
-                <Camera aria-hidden className="size-[18px] shrink-0 text-ink-tertiary" />
+                <Camera aria-hidden className={quickIcon} />
                 Take a photo
               </button>
             </li>
             <li>
               <button type="button" onClick={() => choosePhoto(false)} className={quickAction}>
-                <ImageIcon aria-hidden className="size-[18px] shrink-0 text-ink-tertiary" />
-                Upload photos of the part
+                <ImageIcon aria-hidden className={quickIcon} />
+                <Label phone="Upload photos" full="Upload photos of the part" />
               </button>
             </li>
           </>
         )}
         <li>
           <button type="button" onClick={() => textRef.current?.focus()} className={quickAction}>
-            <Hash aria-hidden className="size-[18px] shrink-0 text-ink-tertiary" />
-            Type a part number
+            <Hash aria-hidden className={quickIcon} />
+            <Label phone="Part number" full="Type a part number" />
           </button>
         </li>
         <li>
           <Link href="/sellers" className={quickAction}>
-            <Store aria-hidden className="size-[18px] shrink-0 text-ink-tertiary" />
-            Browse verified sellers
+            <Store aria-hidden className={quickIcon} />
+            <Label phone="Verified sellers" full="Browse verified sellers" />
           </Link>
         </li>
       </ul>
@@ -628,9 +647,8 @@ export function MuhrakAiPage() {
 
 /**
  * The site's own navbar (same links, style and account button as every
- * public page; developer request, 29 Nov 2026), with the Muhrak AI logo
- * side kept: the Muhrak logo, a divider and "Muhrak AI" in the Muhrak blue
- * (developer, 22 Nov 2026: our own style, no borrowed AI logos). Sticky, on
+ * public page; developer request, 29 Nov 2026). The "Muhrak AI" name moved
+ * from here to the centre of the start screen (developer, 7 Dec 2026). Sticky, on
  * a light blur, so it stays while the results scroll.
  */
 function AiHeader() {
@@ -639,15 +657,6 @@ function AiHeader() {
       side="buyer"
       current="Muhrak AI"
       className="sticky top-0 bg-white/75 py-4 font-sans backdrop-blur-md sm:py-5"
-      brand={
-        <div className="flex shrink-0 items-center gap-3">
-          <Link href="/" aria-label="Muhrak home" className="flex shrink-0 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-            <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={128} height={24.44} priority />
-          </Link>
-          <span aria-hidden className="h-5 w-px bg-black/12" />
-          <span className="font-[family-name:var(--font-manrope)] text-[15px] font-semibold whitespace-nowrap text-sky-blue">Muhrak AI</span>
-        </div>
-      }
     />
   );
 }

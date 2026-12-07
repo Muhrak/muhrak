@@ -1536,6 +1536,14 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Muhrak AI start screen: logo in the centre, tidy on phones (Mon 7 Dec, developer request)
+The "| Muhrak AI" name left the navbar (plain Muhrak logo now) and sits
+centred above "Which part do you need?": the blue Muhrak mark (`ai-mark`)
+and "Muhrak AI". Phones: 24 px question, a 56 px search box, and the quick
+actions as small chips in a row with short labels ("Upload photos", "Part
+number", "Verified sellers"; "Take a photo" on touch screens). From `sm`
+up the quick actions stay a list with the full labels.
+
 ### Seller landing hero on phones: essentials only, desktop colours (Mon 7 Dec, developer request)
 On phones (below `sm`) the /sell hero shows only the headline, one line of
 text, the "Start selling now" button (the email box was squeezed; sign-up
