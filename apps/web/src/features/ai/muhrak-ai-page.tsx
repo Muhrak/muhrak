@@ -73,7 +73,7 @@ type Picked = { file: File; url: string };
 
 /** A quick action on the start screen: a grey chip as in the reference (no icon). */
 const quickAction =
-  "inline-flex h-10 items-center rounded-full bg-black/[0.07] px-4 text-[15px] leading-none text-[#393b3d] transition-colors outline-none hover:bg-black/[0.1] focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-11 sm:px-[18px] sm:text-base";
+  "inline-flex h-9 items-center rounded-full bg-black/[0.07] px-3.5 text-[13px] leading-none text-[#393b3d] transition-colors outline-none hover:bg-black/[0.1] focus-visible:ring-3 focus-visible:ring-ring/50 sm:px-4 sm:text-sm";
 
 const chip = cn(
   "inline-flex h-11 items-center gap-2 rounded-full bg-black/[0.055] px-[18px] text-[15px] leading-none text-ink-secondary transition-colors hover:bg-black/[0.09] disabled:opacity-50 sm:h-12 sm:px-5 sm:text-base",
@@ -470,11 +470,11 @@ export function MuhrakAiPage() {
           onSend={() => void startPhotos()}
         />
       ) : null}
-      <div className="flex items-center gap-2.5 sm:gap-3">
+      <div className="flex items-center gap-2">
         <form
           role="search"
           onSubmit={onText}
-          className="flex h-16 min-w-0 flex-1 items-center gap-1 rounded-full bg-white pr-3 pl-6 shadow-[0_12px_32px_-14px_rgba(40,44,52,0.16),inset_0_0_0_1px_rgba(40,44,52,0.04)] focus-within:ring-3 focus-within:ring-ring/40 sm:h-[88px] sm:pr-5 sm:pl-10"
+          className="flex h-[52px] min-w-0 flex-1 items-center gap-1 rounded-full bg-white pr-2 pl-5 shadow-[0_12px_32px_-14px_rgba(40,44,52,0.16),inset_0_0_0_1px_rgba(40,44,52,0.04)] focus-within:ring-3 focus-within:ring-ring/40 sm:h-14 sm:pl-6"
         >
           <label htmlFor="ai-text" className="sr-only">
             Part number, part name or machine
@@ -490,16 +490,16 @@ export function MuhrakAiPage() {
             maxLength={80}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Part number or name…"
-            className="h-full min-w-0 flex-1 bg-transparent text-base text-[#393b3d] outline-none placeholder:text-[#8b8c8e] sm:text-[19px]"
+            className="h-full min-w-0 flex-1 bg-transparent text-base text-[#393b3d] outline-none placeholder:text-[#8b8c8e] sm:text-[15px]"
           />
           {/* One send control only: the black button, shown once something is typed (developer, 21 Nov 2026). */}
           {draft.trim().length > 0 ? (
             <button
               type="submit"
               aria-label="Search"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50 sm:size-11"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50 sm:size-10"
             >
-              <ArrowUp aria-hidden className="size-[18px] sm:size-5" />
+              <ArrowUp aria-hidden className="size-[18px]" />
             </button>
           ) : null}
           <PhotoInput inputRef={pickerRef} multiple onFiles={addPhotos} />
@@ -513,12 +513,12 @@ export function MuhrakAiPage() {
           disabled={busy || photoOff || trayFull}
           aria-label={picked.length > 0 ? "Add another photo" : "Search with photos"}
           title={picked.length > 0 ? "Add another photo" : `Search with up to ${AI_MAX_PHOTOS} photos`}
-          className="flex size-16 shrink-0 items-center justify-center rounded-full bg-white text-[#586ba5] shadow-[0_12px_32px_-14px_rgba(40,44,52,0.16),inset_0_0_0_1px_rgba(40,44,52,0.04)] transition-colors outline-none hover:bg-[#fafafc] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:size-[88px]"
+          className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-white text-[#586ba5] shadow-[0_12px_32px_-14px_rgba(40,44,52,0.16),inset_0_0_0_1px_rgba(40,44,52,0.04)] transition-colors outline-none hover:bg-[#fafafc] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:size-14"
         >
           {busy ? (
-            <Loader2 aria-hidden className="size-6 animate-spin sm:size-7" />
+            <Loader2 aria-hidden className="size-5 animate-spin" />
           ) : (
-            <Camera aria-hidden className="size-6 fill-[#bec6ed] sm:size-7" strokeWidth={1.75} />
+            <Camera aria-hidden className="size-5 fill-[#bec6ed]" strokeWidth={1.75} />
           )}
         </button>
       </div>
@@ -536,8 +536,8 @@ export function MuhrakAiPage() {
   /** Start screen, at the bottom of the panel as in the reference: the grey serif question, then the chips. */
   const startScreen = (
     <div className="flex w-full flex-col items-start">
-      <h2 className="font-[family-name:var(--font-ai-question)] text-[28px] leading-[1.15] tracking-[-0.01em] text-[#8d8e90] sm:text-[34px]">Which part do you need?</h2>
-      <ul aria-label="Quick actions" className="mt-4 flex flex-wrap gap-2 sm:mt-5 sm:gap-2.5">
+      <h2 className="font-[family-name:var(--font-ai-question)] text-[22px] leading-[1.2] tracking-[-0.01em] text-[#8d8e90] sm:text-[28px]">Which part do you need?</h2>
+      <ul aria-label="Quick actions" className="mt-3 flex flex-wrap gap-2 sm:mt-4">
         {photoOff ? (
           <li className="py-2 text-sm leading-normal text-[#606163] sm:text-base">Photo search is not available right now. Type the part number or name below.</li>
         ) : (
@@ -583,18 +583,18 @@ export function MuhrakAiPage() {
       <PageGlow />
       <AiHeader />
 
-      <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-5">
+      <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-5">
         {/* Top left, as in the reference: the name and one short line. */}
-        <header className="px-4 pt-4 pb-6 sm:px-12 sm:pt-8 sm:pb-11">
-          <h1 className="text-[26px] leading-none text-[#393b3d] sm:text-[34px]">
+        <header className="px-4 pt-3 pb-4 sm:px-6 sm:pt-6 sm:pb-8">
+          <h1 className="text-[19px] leading-none text-[#393b3d] sm:text-[22px]">
             <AiLogo />
           </h1>
-          <p className="mt-2 text-[15px] leading-snug text-[#606163] sm:mt-2.5 sm:text-[17px]">Find a part from a photo or its part number.</p>
+          <p className="mt-2 text-[13px] leading-snug text-[#606163] sm:text-sm">Find a part from a photo or its part number.</p>
         </header>
 
         {/* No card: the reference's pastel glow covers the whole page (developer request, 7 Dec 2026). */}
         <section className="flex flex-1 flex-col px-3.5 sm:px-6">
-          <div className={cn("flex flex-1 flex-col pb-5 sm:pb-6", idle ? "justify-end pt-24 sm:pt-40" : "pt-6 sm:pt-10")} aria-live="polite">
+          <div className={cn("flex flex-1 flex-col pb-5 sm:pb-6", idle ? "justify-end pt-16 sm:pt-24" : "pt-4 sm:pt-6")} aria-live="polite">
             {idle ? startScreen : body}
             {error ? (
               <p role="alert" className="mt-4 text-sm leading-normal text-destructive">
@@ -603,7 +603,7 @@ export function MuhrakAiPage() {
             ) : null}
           </div>
           {/* The input row stays at the bottom of the panel (and of the screen while results scroll). */}
-          <div className="sticky bottom-0 z-10 pb-3.5 sm:pb-6">{composer}</div>
+          <div className="sticky bottom-0 z-10 pb-3 sm:pb-6">{composer}</div>
         </section>
       </main>
 

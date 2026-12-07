@@ -1549,7 +1549,9 @@ in the pill moved to that round button. Results and the photo flow are
 unchanged and sit in the same panel. Muhrak's own logo and words replace
 the reference's. Same day, developer request: no card; the glow covers
 the whole page (`PageGlow`, fixed behind everything), the content keeps
-the same positions.
+the same positions. Then, developer request: everything at standard sizes (logo 22 px,
+question 28 px, 36 px chips with 14 px text, 56 px input and round
+button, 760 px column; smaller on phones).
 
 ### Admin Muhrak AI page on the new logo (Mon 7 Dec, developer request)
 Sidebar icon (`public/portal/muhrak-ai.svg`, used as a mask) is now the
