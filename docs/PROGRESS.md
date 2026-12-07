@@ -1560,6 +1560,17 @@ their background. Tests in `photo.test.ts`.
 The seller Products list shows each thumbnail on a white tile with a thin
 border (was grey), to match.
 
+### Seller Centre: pages stacked like books (Mon 7 Dec, developer request, trial)
+On laptops and desktops the other menu pages lie under the open page as up
+to 4 rounded sheets (`components/layout/page-stack.tsx`), each a little
+lower and narrower, fading into the dark frame. Picking a page in the
+sidebar makes it come up from under the pile, tilted back, and settle on
+top (0.68 s, Web Animations API, no new dependency); the pile dips a little
+as it lands. The pile follows the menu order. Moving inside a page
+(Products → New product) does not animate. Off below `lg` and with
+reduced motion. Seller Centre only (parts sellers and manufacturers); the
+Buyer Centre and admin console get it if the developer likes it.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,

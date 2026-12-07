@@ -3,10 +3,11 @@
 import { Menu, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { LANDING_PATH, type PortalSide } from "@/features/auth/paths";
 import { cn } from "@/lib/utils";
 import { PortalSidebar } from "./portal-sidebar";
+import { SHEET_STEP_PX, SheetPile, useRiseFromPile, useSheetCount } from "./page-stack";
 import { LogoLoader } from "@/components/ui/logo-loader";
 import { ChatProvider } from "@/features/chat/chat-provider";
 
@@ -19,6 +20,11 @@ import { ChatProvider } from "@/features/chat/chat-provider";
  */
 export function PortalShell({ side, children }: { side: PortalSide; children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Seller Centre: the other menu pages lie under the open one, and a picked page rises from the pile (page-stack.tsx).
+  const sheets = useSheetCount(side, side === "seller");
+  const sheet = useRef<HTMLDivElement>(null);
+  const pile = useRef<HTMLDivElement>(null);
+  useRiseFromPile(side, sheet, pile, sheets);
 
   // Sidebar links close the drawer themselves (onNavigate); Escape closes it too.
   useEffect(() => {
@@ -53,41 +59,49 @@ export function PortalShell({ side, children }: { side: PortalSide; children: Re
           </div>
         ) : null}
 
+        {/* The sheet's frame; below it, room for the pile of other pages (Seller Centre). */}
         <div
-          className={cn(
-            "relative flex min-w-0 flex-1 flex-col bg-surface",
-            "lg:my-3 lg:mr-3 lg:overflow-y-auto lg:rounded-[30px] lg:[scrollbar-color:rgba(10,11,18,0.18)_transparent] lg:[scrollbar-width:thin]",
-            // The sheet: lifted off the dark frame, with a faint light rim on its edge (same as the admin console).
-            "lg:shadow-[0_24px_60px_-18px_rgba(0,0,0,0.55),-14px_0_40px_-22px_rgba(0,0,0,0.6),inset_0_0_0_1px_rgba(255,255,255,0.7)]",
-          )}
+          className="relative flex min-w-0 flex-1 flex-col lg:my-3 lg:mr-3 lg:mb-[calc(12px+var(--pile))] lg:min-h-0"
+          style={{ "--pile": `${sheets * SHEET_STEP_PX}px` } as CSSProperties}
         >
-          <header className="flex h-14 items-center justify-between bg-sidebar-bg px-4 lg:hidden">
-            <Link href={LANDING_PATH[side]} aria-label="Muhrak home" className="flex">
-              <Image src="/portal/muhrak-logo-white.svg" alt="Muhrak" width={120} height={22.9} />
-            </Link>
-            <button
-              type="button"
-              aria-label="Open menu"
-              aria-expanded={drawerOpen}
-              onClick={() => setDrawerOpen(true)}
-              className="flex size-10 items-center justify-center rounded-full text-white outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-white/40"
-            >
-              <Menu aria-hidden className="size-5" />
-            </button>
-          </header>
-          <main
+          <SheetPile count={sheets} ref={pile} />
+          <div
+            ref={sheet}
             className={cn(
-              "flex flex-1 flex-col gap-5 px-4 pt-6 pb-7 sm:px-6 lg:px-10 lg:pt-[30px]",
-              // Seller Centre on laptops and desktops: everything in the page at
-              // 85%, like a zoomed-out browser (developer request, 18 Nov 2026).
-              // Pages here have no pop-up dialogs, which a zoomed parent would
-              // misplace; keep it that way. The Buyer Centre is at full size again
-              // (developer request, 19 Nov 2026; it was zoomed from 16 Nov).
-              side === "seller" && "lg:[zoom:0.85]",
+              "relative flex min-w-0 flex-1 flex-col bg-surface lg:min-h-0",
+              "lg:overflow-y-auto lg:rounded-[30px] lg:[scrollbar-color:rgba(10,11,18,0.18)_transparent] lg:[scrollbar-width:thin]",
+              // The sheet: lifted off the dark frame, with a faint light rim on its edge (same as the admin console).
+              "lg:shadow-[0_24px_60px_-18px_rgba(0,0,0,0.55),-14px_0_40px_-22px_rgba(0,0,0,0.6),inset_0_0_0_1px_rgba(255,255,255,0.7)]",
             )}
           >
-            {children}
-          </main>
+            <header className="flex h-14 items-center justify-between bg-sidebar-bg px-4 lg:hidden">
+              <Link href={LANDING_PATH[side]} aria-label="Muhrak home" className="flex">
+                <Image src="/portal/muhrak-logo-white.svg" alt="Muhrak" width={120} height={22.9} />
+              </Link>
+              <button
+                type="button"
+                aria-label="Open menu"
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen(true)}
+                className="flex size-10 items-center justify-center rounded-full text-white outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-white/40"
+              >
+                <Menu aria-hidden className="size-5" />
+              </button>
+            </header>
+            <main
+              className={cn(
+                "flex flex-1 flex-col gap-5 px-4 pt-6 pb-7 sm:px-6 lg:px-10 lg:pt-[30px]",
+                // Seller Centre on laptops and desktops: everything in the page at
+                // 85%, like a zoomed-out browser (developer request, 18 Nov 2026).
+                // Pages here have no pop-up dialogs, which a zoomed parent would
+                // misplace; keep it that way. The Buyer Centre is at full size again
+                // (developer request, 19 Nov 2026; it was zoomed from 16 Nov).
+                side === "seller" && "lg:[zoom:0.85]",
+              )}
+            >
+              {children}
+            </main>
+          </div>
         </div>
       </div>
     </ChatProvider>
