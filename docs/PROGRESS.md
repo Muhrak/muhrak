@@ -1544,6 +1544,10 @@ clickable "Sample Manufacturer Co." (its products and photos) are gone:
 `api.ts`, `sellers-directory.tsx` and `product-page.tsx`. The Sellers and
 Manufacturers pages show only real, verified companies (or "No sellers /
 manufacturers here yet").
+Same day: the made-up seller wordmarks under the seller landing hero
+(GULFLINE, al noor parts, HYDRAX, ...) are removed on every screen size,
+with their five Google fonts; the desktop hero content moved down to sit
+in the middle of the hero (top padding 150 px instead of 86).
 
 ### Manufacturer Centre label; admins emailed on verification requests (Mon 7 Dec, developer request)
 - The sidebar under the logo says "Manufacturer Centre" for a

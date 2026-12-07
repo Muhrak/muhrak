@@ -1,8 +1,6 @@
-import { Bricolage_Grotesque, Familjen_Grotesk, Manrope, Onest, Schibsted_Grotesk } from "next/font/google";
 import Image from "next/image";
 import type { CSSProperties } from "react";
 import { SIGNUP_PATH } from "@/features/auth/paths";
-import { cn } from "@/lib/utils";
 import type { FaqItem } from "./faq-accordion";
 import { AiFeature, Benefits, Cta, Faq, Footer, heroUnit, onCanvas, SiteNav, StatsStrip } from "./sections";
 import { SellerHeroAction } from "./seller-email-capture";
@@ -16,13 +14,6 @@ import { SellerHeroGlow } from "./seller-hero-glow";
  * become ink. Layout, sizes, copy and the seller palette (orange #FF5A1F,
  * amber #FF7A2E, burnt orange #C2410C, blue #2B7BD8) follow the frame.
  */
-
-// Fonts of the "Seller logos" wordmarks in the Figma hero.
-const manrope = Manrope({ subsets: ["latin"], weight: "800" });
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: "700" });
-const schibsted = Schibsted_Grotesk({ subsets: ["latin"], weight: "900" });
-const familjen = Familjen_Grotesk({ subsets: ["latin"], weight: "600" });
-const onest = Onest({ subsets: ["latin"], weight: "500" });
 
 const START_SELLING = SIGNUP_PATH.seller;
 
@@ -119,23 +110,6 @@ export function SellerLandingPage() {
 
 // ---------------------------------------------------------------- hero (285:13)
 
-/**
- * Seller wordmarks (Figma "Seller logos", 1120×96 at x 160, y 650), each in
- * its own font, at its Figma position inside the box.
- */
-const LOGOS: { name: string; font: string; x: number; y: number; tracking?: string }[] = [
-  { name: "GULFLINE", font: manrope.className, x: 57, y: 5, tracking: "0.04em" },
-  { name: "al noor parts", font: bricolage.className, x: 268, y: 7 },
-  { name: "HYDRAX", font: schibsted.className, x: 509, y: 6.5, tracking: "0.02em" },
-  { name: "Petromax", font: familjen.className, x: 737, y: 6 },
-  { name: "Najd Motors", font: onest.className, x: 944, y: 6 },
-  { name: "SEALCO", font: bricolage.className, x: 65, y: 63, tracking: "0.08em" },
-  { name: "Bayan Trading", font: familjen.className, x: 265.5, y: 62 },
-  { name: "TORQ.", font: schibsted.className, x: 524, y: 62.5 },
-  { name: "oasis fleet", font: onest.className, x: 731, y: 62 },
-  { name: "DELTA·PARTS", font: manrope.className, x: 932.5, y: 61, tracking: "0.03em" },
-];
-
 function Hero() {
   return (
     // Phones and tablets: full-screen hero with the mobile bands in the seller palette.
@@ -165,8 +139,8 @@ function Hero() {
 
       <SiteNav side="seller" />
 
-      {/* Figma y positions: eyebrow 170, headline 212, text 400, email 488, note 566, logos 650 (nav is 84 px). */}
-      <div className="relative flex flex-1 flex-col items-center justify-center px-4 pb-[8svh] text-center lg:block lg:pt-[min(86px,calc(86*var(--hv)))] lg:pb-0">
+      {/* Figma y positions: eyebrow 170, headline 212, text 400, email 488, note 566 (nav is 84 px). The made-up seller wordmarks under them were removed (developer request, 7 Dec 2026). */}
+      <div className="relative flex flex-1 flex-col items-center justify-center px-4 pb-[8svh] text-center lg:block lg:pt-[min(150px,calc(150*var(--hv)))] lg:pb-0">
         <p className="hidden text-[13px] leading-[1.3] tracking-[0.06em] text-[rgba(74,77,89,0.9)] sm:block">SELL ON OMAN’S SPARE PARTS MARKETPLACE</p>
         <h1 className="mx-auto max-w-[1000px] sm:mt-6 bg-linear-to-b from-ink via-[#292b36] via-55% to-[#737585] bg-clip-text text-[40px] leading-none font-medium tracking-[-0.04em] text-transparent max-sm:text-[36px] max-sm:leading-[1.05] sm:text-[56px] lg:mt-[min(25px,calc(25*var(--hv)))] lg:text-[min(80px,calc(80*var(--hv)))]">
           <span className="block">Grow your parts business,</span>
@@ -180,22 +154,6 @@ function Hero() {
         <SellerHeroAction className="mx-auto mt-8 lg:mt-[min(37px,calc(37*var(--hv)))]" />
         <p className="mt-5 hidden text-[13px] leading-[1.3] text-ink-tertiary sm:block lg:mt-[min(20px,calc(20*var(--hv)))]">No listing fees · Free seller dashboard · Live in 24 hours</p>
 
-        {/* Desktop: wordmarks at their Figma positions. */}
-        <div aria-label="Sellers on Muhrak" className="relative mx-auto mt-[min(67px,calc(67*var(--hv)))] hidden h-[min(96px,calc(96*var(--hv)))] w-[1120px] text-[min(22px,calc(22*var(--hv)))] leading-[1.3] text-ink/90 lg:block">
-          {LOGOS.map((logo) => (
-            <span key={logo.name} className={cn("absolute whitespace-nowrap", logo.font)} style={{ left: logo.x, top: `min(${logo.y}px, calc(${logo.y} * var(--hv)))`, letterSpacing: logo.tracking }}>
-              {logo.name}
-            </span>
-          ))}
-        </div>
-        {/* Tablets: the first nine in a 3×3 grid (no name alone on a row). Phones: the first four. */}
-        <div aria-label="Sellers on Muhrak" className="mt-10 grid w-full max-w-[520px] grid-cols-2 gap-x-6 gap-y-4 text-lg leading-[1.3] text-ink/90 sm:grid-cols-3 lg:hidden">
-          {LOGOS.map((logo, index) => (
-            <span key={logo.name} className={cn("whitespace-nowrap", index >= 4 && "max-sm:hidden", index >= 9 && "hidden", logo.font)} style={{ letterSpacing: logo.tracking }}>
-              {logo.name}
-            </span>
-          ))}
-        </div>
       </div>
     </section>
   );
