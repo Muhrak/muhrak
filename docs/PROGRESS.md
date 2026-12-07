@@ -1547,7 +1547,9 @@ only), grey chips without icons, a white input pill and a round white
 photo button beside it (camera in the reference's blue-violet). The "+"
 in the pill moved to that round button. Results and the photo flow are
 unchanged and sit in the same panel. Muhrak's own logo and words replace
-the reference's.
+the reference's. Same day, developer request: no card; the glow covers
+the whole page (`PageGlow`, fixed behind everything), the content keeps
+the same positions.
 
 ### Admin Muhrak AI page on the new logo (Mon 7 Dec, developer request)
 Sidebar icon (`public/portal/muhrak-ai.svg`, used as a mask) is now the

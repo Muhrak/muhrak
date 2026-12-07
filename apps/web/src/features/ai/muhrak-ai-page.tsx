@@ -28,8 +28,8 @@ import { useBackdropClose } from "@/components/ui/use-backdrop-close";
 /**
  * /ai: Muhrak AI (Day 8). Layout and colours follow the developer's
  * reference "refs/muhrak ai/muhrak ai theme" exactly (7 Dec 2026): the name
- * and a short line at the top left; under them one white panel with a soft
- * pastel glow round its lower edges; in the panel, at the bottom, a grey
+ * and a short line at the top left; under them the reference's soft pastel
+ * glow over the whole page (no card, developer request the same day); at the bottom, a grey
  * serif question, grey chips, then a white input pill and a round white
  * photo button beside it. Muhrak's own logo and words replace the
  * reference's.
@@ -578,8 +578,9 @@ export function MuhrakAiPage() {
         if (event.currentTarget === event.target) setDragging(false);
       }}
       onDrop={onDrop}
-      className="relative isolate flex min-h-svh flex-col bg-white font-ai text-ink"
+      className="relative isolate flex min-h-svh flex-col font-ai text-ink"
     >
+      <PageGlow />
       <AiHeader />
 
       <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-5">
@@ -591,9 +592,8 @@ export function MuhrakAiPage() {
           <p className="mt-2 text-[15px] leading-snug text-[#606163] sm:mt-2.5 sm:text-[17px]">Find a part from a photo or its part number.</p>
         </header>
 
-        {/* The panel with the reference's pastel glow; everything happens inside it. */}
-        <section className="relative isolate flex flex-1 flex-col rounded-[36px] px-3.5 shadow-[0_0_0_1px_rgba(40,44,52,0.025),0_4px_40px_-8px_rgba(40,44,52,0.06)] sm:rounded-[56px] sm:px-6">
-          <PanelGlow />
+        {/* No card: the reference's pastel glow covers the whole page (developer request, 7 Dec 2026). */}
+        <section className="flex flex-1 flex-col px-3.5 sm:px-6">
           <div className={cn("flex flex-1 flex-col pb-5 sm:pb-6", idle ? "justify-end pt-24 sm:pt-40" : "pt-6 sm:pt-10")} aria-live="polite">
             {idle ? startScreen : body}
             {error ? (
@@ -820,18 +820,17 @@ function PhotoViewer({ urls, start, onClose }: { urls: string[]; start: number; 
 }
 
 /**
- * The panel's glow, in the reference's own colours (sampled from "muhrak ai theme"): pink at the upper left
- * and right edges, yellow and green low on the left, cyan, blue and violet low on the right; white in the
- * middle and a soft white rim round the edge.
+ * The reference's glow, over the whole page (developer request, 7 Dec 2026: the theme on the entire page, not
+ * in one card). Colours sampled from "muhrak ai theme": pink at the upper left and right edges, yellow and
+ * green low on the left, cyan, blue and violet low on the right, white at the top and in the middle. Fixed,
+ * so it stays put while results scroll.
  */
-function PanelGlow() {
+function PageGlow() {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-white">
-      <div className="absolute inset-0 bg-[radial-gradient(34%_34%_at_0%_34%,#fbe3e8,transparent_75%),radial-gradient(30%_32%_at_100%_46%,#fbe4ea,transparent_75%),radial-gradient(44%_36%_at_0%_80%,#f8f5d8,transparent_75%),radial-gradient(40%_34%_at_30%_100%,#d6f8de,transparent_75%),radial-gradient(34%_34%_at_60%_100%,#d6f0f9,transparent_75%),radial-gradient(40%_40%_at_82%_88%,#d0e0fa,transparent_75%),radial-gradient(32%_36%_at_100%_74%,#d8d4f5,transparent_75%)]" />
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-white">
+      <div className="absolute inset-0 bg-[radial-gradient(30%_34%_at_0%_42%,#fbe3e8,transparent_75%),radial-gradient(26%_32%_at_100%_52%,#fbe4ea,transparent_75%),radial-gradient(40%_36%_at_0%_86%,#f8f5d8,transparent_75%),radial-gradient(38%_32%_at_30%_100%,#d6f8de,transparent_75%),radial-gradient(32%_32%_at_60%_100%,#d6f0f9,transparent_75%),radial-gradient(38%_40%_at_84%_92%,#d0e0fa,transparent_75%),radial-gradient(28%_36%_at_100%_80%,#d8d4f5,transparent_75%)]" />
       {/* White top and middle, as in the reference. */}
-      <div className="absolute inset-0 bg-[radial-gradient(70%_50%_at_45%_20%,#fff_40%,rgba(255,255,255,0)_100%)]" />
-      {/* The soft white rim. */}
-      <div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0_18px_6px_#fff]" />
+      <div className="absolute inset-0 bg-[radial-gradient(70%_55%_at_50%_22%,#fff_40%,rgba(255,255,255,0)_100%)]" />
     </div>
   );
 }
