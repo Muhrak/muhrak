@@ -10,7 +10,8 @@ import { PageLoader } from "@/components/ui/logo-loader";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { focusRing, Panel, StatusChip } from "../sellers/parts";
+import { StatusIcon } from "@/components/ui/status-icon";
+import { focusRing, Panel } from "../sellers/parts";
 import { useOrderAction, useOrderDetail } from "./api";
 import { ACTOR_LABEL, ADMIN_ORDER_STATUS, formatDateTime, OUTCOME } from "./parts";
 
@@ -52,7 +53,8 @@ function OrderView({ data }: { data: AdminOrderDetail }) {
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
           <h1 className="text-[26px] font-medium tracking-[-0.02em] text-text-strong sm:text-[32px]">Order {order.reference}</h1>
           <div className="flex flex-wrap items-center gap-2 text-[15px] text-text-muted">
-            <StatusChip tone={status.tone} icon={status.icon}>{status.label}</StatusChip>
+            {/* An order detail page: the rubber stamp, as on the buyer and seller order pages. */}
+            <StatusIcon status={{ label: status.label, tone: status.tone, icon: status.icon }} withLabel />
             <span>Placed {formatDateTime(order.createdAt)}</span>
             <span aria-hidden>·</span>
             <span>{order.paymentMethod === "cash_on_delivery" ? "Cash on delivery" : "Online payment"}</span>

@@ -1537,6 +1537,14 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
+The stamp status (components/ui/stamp.tsx) stays on order detail pages
+(buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,
+quotations and the RFQ cards in Messenger. Everywhere else it is the
+icon-only mark with the words on hover: seller `StatusChip` (company
+profile, verification), admin `StatusChip` (seller review, users, Garage
+post, maintenance) and the Garage post page.
+
 ### Sample sellers and sample manufacturer removed (Mon 7 Dec, developer request)
 The nine "Sample Seller" cards, the "Sample Manufacturer N" cards and the
 clickable "Sample Manufacturer Co." (its products and photos) are gone:

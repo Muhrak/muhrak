@@ -65,7 +65,9 @@ export type Tone = Extract<BadgeTone, "success" | "warning" | "danger" | "neutra
 /**
  * A status (2 Dec 2026, status icons on every side): on a detail page the
  * Badge with the icon and the words; `compact` (lists) the icon alone, with
- * the words on hover or row focus (components/ui/status-icon.tsx).
+ * the words on hover or row focus (components/ui/status-icon.tsx). *
+ * The rubber stamp with words is only for orders and Inquiries & RFQs (developer rule, 7 Dec 2026), so
+ * here it is always the icon, with the words on hover or focus; `compact` is kept for the callers.
  */
 export function StatusChip({
   tone,
@@ -81,7 +83,7 @@ export function StatusChip({
   /** Compact only: which side the hover label opens on ("right" after a heading, so it never covers it). */
   tip?: "left" | "right";
 }) {
-  return <StatusIcon status={{ label: children, tone, icon }} withLabel={!compact} tip={tip} />;
+  return <StatusIcon status={{ label: children, tone, icon }} tip={tip ?? (compact ? "left" : "right")} />;
 }
 
 export const DOCUMENT_STATUS: Record<DocumentStatus, { label: string; tone: Tone; icon: IconComponent }> = {

@@ -32,13 +32,15 @@ export function daysLeft(expiresAt: string, now = Date.now()): number {
 
 /**
  * A post's status (2 Dec 2026): on the buyer's Garage the icon, with the
- * words on hover and on the post itself (`withLabel`).
+ * words on hover (also on the post itself: no stamp outside orders and RFQs).
  */
 const STATUS_TONES: Record<GaragePostStatus, BadgeTone> = { open: "success", closed: "muted", expired: "muted", removed: "danger" };
 export const GARAGE_STATUS_ICONS: Record<GaragePostStatus, IconComponent> = { open: BroadcastIcon, closed: CircleCheckIcon, expired: ClockOffIcon, removed: ShieldXIcon };
 
-export function StatusChip({ status, withLabel = false, className }: { status: GaragePostStatus; withLabel?: boolean; className?: string }) {
-  return <StatusIcon status={{ label: GARAGE_STATUS_LABELS[status], tone: STATUS_TONES[status], icon: GARAGE_STATUS_ICONS[status] }} withLabel={withLabel} tip="right" glass={!withLabel} className={className} />;
+export function StatusChip({ status, onPhoto = true, className }: { status: GaragePostStatus; onPhoto?: boolean; className?: string }) {
+  // No rubber stamp here (developer rule, 7 Dec 2026: stamps only for orders and Inquiries & RFQs). On a card's photo
+  // the glass ring; on the post page (`onPhoto={false}`) the plain icon.
+  return <StatusIcon status={{ label: GARAGE_STATUS_LABELS[status], tone: STATUS_TONES[status], icon: GARAGE_STATUS_ICONS[status] }} tip="right" glass={onPhoto} className={className} />;
 }
 
 /** The buyer's photo of the part, cover-fitted in a pale frame (a short-lived private link). */
