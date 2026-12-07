@@ -1546,6 +1546,18 @@ logo no longer leaves grey bands in the square tiles. Logos uploaded
 before this keep their old file until the seller uploads them again.
 Tests in `photo.test.ts`.
 
+### Product photos: plain background turned white (Mon 7 Dec, developer rule)
+White is the platform's standard background for product photos. When a
+seller uploads a product photo (`product_photo` only; buyer part photos and
+chat photos are untouched), `processProductPhoto(…, { whiteBackground: true })`
+looks at the edge pixels. If at least 85% of them share one plain colour
+(within a tolerance of 48), the area of that colour joined to the edges is
+filled with white and its border softened. Nothing changes when the
+background is already white, busy (not one colour), or the same colour as
+the part (more than 92% of the photo would be filled). Built with sharp's raw
+pixels, no new dependency, no AI call. Photos uploaded before this keep
+their background. Tests in `photo.test.ts`.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,

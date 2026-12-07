@@ -2,6 +2,12 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { PhotoRejected, processCover, processLogo, processProductPhoto } from "./photo";
 
+async function pixelOf(image: Uint8Array, x: number, y: number): Promise<number[]> {
+  const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const i = (y * info.width + x) * 4;
+  return Array.from(data.subarray(i, i + 3));
+}
+
 /** A real JPEG carrying EXIF with a GPS position, a camera model and a "rotate 90°" orientation. */
 async function phonePhoto(width = 3000, height = 2000): Promise<Uint8Array> {
   const buffer = await sharp({ create: { width, height, channels: 3, background: { r: 200, g: 120, b: 40 } } })
@@ -135,5 +141,49 @@ describe("processLogo (fitted to a square, 7 Dec 2026)", () => {
   it("still refuses a tiny file or something that is not an image", async () => {
     await expect(processLogo(new Uint8Array(await sharp({ create: { width: 20, height: 20, channels: 3, background: "#fff" } }).png().toBuffer()))).rejects.toBeInstanceOf(PhotoRejected);
     await expect(processLogo(new TextEncoder().encode("<script>alert(1)</script>"))).rejects.toBeInstanceOf(PhotoRejected);
+  });
+});
+
+describe("product photo: plain background to white (7 Dec 2026)", () => {
+  /** A grey part (a disc) on a plain background of the given colour. */
+  async function partOn(background: { r: number; g: number; b: number }, part = { r: 90, g: 90, b: 95 }): Promise<Uint8Array> {
+    const disc = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><circle cx="200" cy="200" r="150" fill="rgb(${part.r},${part.g},${part.b})"/></svg>`);
+    const out = await sharp({ create: { width: 800, height: 600, channels: 3, background } })
+      .composite([{ input: disc, left: 200, top: 100 }])
+      .jpeg({ quality: 92 })
+      .toBuffer();
+    return new Uint8Array(out);
+  }
+
+  it("turns a plain red background white and leaves the part as it is", async () => {
+    const { large } = await processProductPhoto(await partOn({ r: 200, g: 20, b: 30 }), { whiteBackground: true });
+    for (const [x, y] of [[5, 5], [795, 5], [5, 595], [100, 300]] as const) {
+      expect(Math.min(...(await pixelOf(large, x, y)))).toBeGreaterThan(245);
+    }
+    const middle = await pixelOf(large, 400, 300);
+    expect(Math.max(...middle)).toBeLessThan(110);
+  });
+
+  it("only for product photos: without the option (buyer and chat photos) the background stays", async () => {
+    const { large } = await processProductPhoto(await partOn({ r: 200, g: 20, b: 30 }));
+    const [r, g] = await pixelOf(large, 5, 5);
+    expect(r).toBeGreaterThan(170);
+    expect(g).toBeLessThan(60);
+  });
+
+  it("leaves a busy background alone (the edge is not one colour)", async () => {
+    const stripes = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600">${Array.from({ length: 20 }, (_, i) => `<rect x="${i * 40}" y="0" width="40" height="600" fill="${i % 2 ? "#2050c0" : "#d08020"}"/>`).join("")}</svg>`,
+    );
+    const busy = new Uint8Array(await sharp(stripes).jpeg().toBuffer());
+    const { large } = await processProductPhoto(busy, { whiteBackground: true });
+    expect(Math.min(...(await pixelOf(large, 5, 5)))).toBeLessThan(200);
+  });
+
+  it("leaves the photo alone when the part has the background's colour (nothing to tell apart)", async () => {
+    const same = await partOn({ r: 200, g: 20, b: 30 }, { r: 205, g: 25, b: 35 });
+    const { large } = await processProductPhoto(same, { whiteBackground: true });
+    const [, g] = await pixelOf(large, 5, 5);
+    expect(g).toBeLessThan(60);
   });
 });

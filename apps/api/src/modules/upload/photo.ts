@@ -27,7 +27,90 @@ export class PhotoRejected extends Error {
   }
 }
 
-export async function processProductPhoto(input: Uint8Array): Promise<{ large: Uint8Array; thumb: Uint8Array }> {
+/**
+ * Plain background to white (developer rule, 7 Dec 2026: product photos on white). Works on the decoded
+ * RGBA pixels of the photo:
+ * - the photo's edge must be one plain colour (at least 85% of the edge pixels close to their median colour),
+ *   not already white;
+ * - from the edges inward, every connected pixel close to that colour becomes white, so the part itself
+ *   (not connected, or a different colour) is never touched; pixels just outside the tolerance next to the
+ *   background are blended toward white for a soft edge;
+ * - safety: if less than 8% or more than 92% of the photo would change (no real background, or the part has
+ *   the background's colour), the photo is left exactly as it was.
+ * Returns the new pixels, or null when the photo is kept as it is.
+ */
+const BG_TOLERANCE = 48;
+const BG_EDGE_SHARE = 0.85;
+
+export function whitenPlainBackground(data: Uint8Array, width: number, height: number): Uint8Array | null {
+  const at = (x: number, y: number) => (y * width + x) * 4;
+  const edge: number[] = [];
+  for (let x = 0; x < width; x++) edge.push(at(x, 0), at(x, height - 1));
+  for (let y = 1; y < height - 1; y++) edge.push(at(0, y), at(width - 1, y));
+  const median = (channel: number) => {
+    const values = edge.map((i) => data[i + channel]!).sort((a, b) => a - b);
+    return values[Math.floor(values.length / 2)]!;
+  };
+  const bg = [median(0), median(1), median(2)] as const;
+  if (bg[0] > 235 && bg[1] > 235 && bg[2] > 235) return null; // already white
+  const distance = (i: number) => Math.hypot(data[i]! - bg[0], data[i + 1]! - bg[1], data[i + 2]! - bg[2]);
+  if (edge.filter((i) => distance(i) <= BG_TOLERANCE).length / edge.length < BG_EDGE_SHARE) return null; // busy background
+
+  const total = width * height;
+  const mask = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+  for (const i of edge) {
+    const p = i / 4;
+    if (!mask[p] && distance(i) <= BG_TOLERANCE) {
+      mask[p] = 1;
+      queue[tail++] = p;
+    }
+  }
+  while (head < tail) {
+    const p = queue[head++]!;
+    const x = p % width;
+    const y = (p - x) / width;
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]] as const) {
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      const n = ny * width + nx;
+      if (!mask[n] && distance(n * 4) <= BG_TOLERANCE) {
+        mask[n] = 1;
+        queue[tail++] = n;
+      }
+    }
+  }
+  const share = tail / total;
+  if (share < 0.08 || share > 0.92) return null;
+
+  const out = new Uint8Array(data);
+  for (let p = 0; p < total; p++) {
+    const i = p * 4;
+    if (mask[p]) {
+      out[i] = 255;
+      out[i + 1] = 255;
+      out[i + 2] = 255;
+      out[i + 3] = 255;
+      continue;
+    }
+    // A soft edge: a part pixel touching the background, still close to its colour, is blended toward white.
+    const x = p % width;
+    const y = (p - x) / width;
+    const touches = (x > 0 && mask[p - 1]) || (x < width - 1 && mask[p + 1]) || (y > 0 && mask[p - width]) || (y < height - 1 && mask[p + width]);
+    if (!touches) continue;
+    const d = distance(i);
+    if (d >= BG_TOLERANCE * 2) continue;
+    const keep = (d - BG_TOLERANCE) / BG_TOLERANCE; // 0 (background-like) .. 1 (clearly the part)
+    for (let c = 0; c < 3; c++) out[i + c] = Math.round(255 - (255 - data[i + c]!) * keep);
+  }
+  return out;
+}
+
+export async function processProductPhoto(
+  input: Uint8Array,
+  options: { whiteBackground?: boolean } = {},
+): Promise<{ large: Uint8Array; thumb: Uint8Array }> {
   let image: Sharp;
   let meta: Metadata;
   try {
@@ -44,7 +127,19 @@ export async function processProductPhoto(input: Uint8Array): Promise<{ large: U
   }
 
   try {
-    const oriented = image.rotate(); // apply EXIF orientation, then forget it
+    let oriented = image.rotate(); // apply EXIF orientation, then forget it
+    if (options.whiteBackground) {
+      // Work at the large size (enough detail, bounded memory), on white under any transparency.
+      const { data, info } = await oriented
+        .clone()
+        .resize({ width: LARGE_PX, height: LARGE_PX, fit: "inside", withoutEnlargement: true })
+        .flatten({ background: "#ffffff" })
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const white = whitenPlainBackground(new Uint8Array(data.buffer, data.byteOffset, data.length), info.width, info.height);
+      if (white) oriented = sharp(Buffer.from(white), { raw: { width: info.width, height: info.height, channels: 4 } });
+    }
     const [large, thumb] = await Promise.all([
       oriented
         .clone()

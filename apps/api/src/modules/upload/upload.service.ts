@@ -203,9 +203,10 @@ export async function completeUpload(userId: string, uploadId: string, now = new
       throw error;
     }
   } else if (row.purpose === "product_photo") {
-    // Re-encode exactly the version we checked: metadata gone, safe pixels only.
+    // Re-encode exactly the version we checked: metadata gone, safe pixels only; a plain coloured
+    // background becomes white (platform rule, 7 Dec 2026). Buyers' and chat photos are not changed.
     try {
-      const photo = await processProductPhoto(await storage.read(source, stored.etag));
+      const photo = await processProductPhoto(await storage.read(source, stored.etag), { whiteBackground: true });
       const keys = productPhotoKeys(row.id);
       await storage.put(keys.thumb, photo.thumb, { contentType: "image/webp", cacheControl: PUBLIC_PHOTO_CACHE });
       await storage.put(keys.large, photo.large, { contentType: "image/webp", cacheControl: PUBLIC_PHOTO_CACHE });
