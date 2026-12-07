@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowUp, Camera, ChevronLeft, ChevronRight, Hash, ImageIcon, Loader2, Pencil, Plus, RotateCcw, Store, X } from "lucide-react";
 import Link from "next/link";
+import { AiLogo, AiMark } from "./ai-mark";
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { browser } from "react-dom";
@@ -545,11 +546,8 @@ export function MuhrakAiPage() {
    */
   const startScreen = (
     <div className="flex w-full flex-col items-center">
-      {/* The Muhrak AI logo, moved here from the navbar (developer request, 7 Dec 2026): the blue Muhrak mark and the name. */}
-      <div className="mb-4 flex items-center gap-2.5 sm:mb-6">
-        <span aria-hidden className="ai-mark block h-[26px] w-[31px] sm:h-[34px] sm:w-[40px]" />
-        <span className="font-[family-name:var(--font-manrope)] text-[19px] font-semibold whitespace-nowrap text-sky-blue sm:text-[24px]">Muhrak AI</span>
-      </div>
+      {/* The Muhrak AI logo, moved here from the navbar (developer request, 7 Dec 2026): the dot mark and "muhrak ai", black. */}
+      <AiLogo className="mb-4 text-[20px] text-ink sm:mb-6 sm:text-[26px]" />
       {/* 36 px like the reference the developer gave (29 Nov 2026); 24 px on phones. */}
       <h1 className="text-center font-ai-serif text-[24px] leading-[1.2] tracking-[-0.01em] text-[#8b8d96] sm:text-[36px]">Which part do you need?</h1>
       <div className="mt-6 w-full sm:mt-11">{composer}</div>
@@ -843,13 +841,13 @@ function Glow() {
 }
 
 /**
- * Muhrak AI's status line, like a chat assistant's: the Muhrak mark turns and
+ * Muhrak AI's status line, like a chat assistant's: the mark's dots pulse and
  * the text shimmers while the step runs; both rest when it is done.
  */
 function Status({ text, done = false }: { text: string; done?: boolean }) {
   return (
     <p role="status" className="flex items-center gap-3 text-base leading-snug">
-      <span aria-hidden className={cn("ai-mark block h-[22px] w-[26px] shrink-0", !done && "ai-mark-working")} />
+      <AiMark working={!done} className="h-[22px] w-[26px] text-ink" />
       <span className={done ? "text-ink-secondary" : "ai-shimmer"}>{done ? text : `${text}…`}</span>
     </p>
   );

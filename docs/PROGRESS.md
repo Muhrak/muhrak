@@ -1536,6 +1536,21 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### New Muhrak AI logo and working animation; smaller nav logo on phones (Mon 7 Dec, developer request)
+The developer's reference (`refs/muhrak ai/`) is another company's logo
+(Parasail), so by the developer's choice the new mark is our own in the
+same spirit, not a copy: six dots forming a hex nut, growing around the
+ring, with loose dots trailing in from the left, and a lowercase
+"muhrak ai" wordmark in Manrope semibold. One colour (`currentColor`):
+black, white on the dark buyer-dashboard card. `features/ai/ai-mark.tsx`
+(`AiMark`, `AiLogo`) replaces the blue gear mark (`public/ai/muhrak-mark.svg`
+and the `.ai-mark` CSS are gone) on the Muhrak AI page, its status line,
+the buyer dashboard card and the seller's "Fill in from a photo". Working
+animation (`ai-mark-working`): the nut's dots pulse one after another
+around the ring and the loose dots drift into it; still for reduced
+motion. The main MUHRAK logo is unchanged, but in the navbar and the
+phone menu it is 112 px wide on phones (156 px from `sm`).
+
 ### Muhrak AI start screen: logo in the centre, tidy on phones (Mon 7 Dec, developer request)
 The "| Muhrak AI" name left the navbar (plain Muhrak logo now) and sits
 centred above "Which part do you need?": the blue Muhrak mark (`ai-mark`)

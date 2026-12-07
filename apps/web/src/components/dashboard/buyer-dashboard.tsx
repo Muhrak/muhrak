@@ -10,6 +10,7 @@ import { formatMoney, type OrderStatus } from "@/schemas";
 import { buyerStatus, quantityLabel, statusIcon } from "@/features/rfq/parts";
 import { EmptyPanel, ListPanel, ListRow, OutlinePillLink, PanelRow, SolidPillLink, StatCards } from "./parts";
 import { StatusIcon } from "@/components/ui/status-icon";
+import { AiLogo } from "@/features/ai/ai-mark";
 
 /**
  * Figma "Buyer – Dashboard" converted to the light theme of
@@ -131,10 +132,9 @@ function MuhrakAiCard() {
     <section aria-label="Muhrak AI" className="flex flex-col gap-5 rounded-[24px] bg-feature px-5 py-6 sm:px-7">
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          {/* The Muhrak AI identity (2 Dec 2026): the Muhrak mark and the wordmark, as on the Muhrak AI page. */}
-          <p className="flex items-center gap-2 leading-[normal]">
-            <span aria-hidden className="ai-mark block h-[16px] w-[19px]" />
-            <span className="font-[family-name:var(--font-manrope)] text-sm font-semibold text-sky-light">Muhrak AI</span>
+          {/* The Muhrak AI identity (7 Dec 2026): the dot mark and "muhrak ai", as on the Muhrak AI page, white on this dark card. */}
+          <p className="leading-[normal]">
+            <AiLogo className="text-[15px] text-white" />
           </p>
           <h2 className="text-[22px] leading-[normal] font-medium text-white sm:text-[28px]">Not sure what it’s called? Snap it.</h2>
         </div>
