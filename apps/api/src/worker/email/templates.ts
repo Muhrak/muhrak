@@ -442,6 +442,45 @@ export function renderEmail(job: EmailJob): RenderedEmail {
       };
     }
 
+    case "ops-alert": {
+      const { fullName, period, serverErrors, routes, failedJobs } = job.data;
+      const jobsTotal = failedJobs.reduce((sum, item) => sum + item.count, 0);
+      const parts = [
+        serverErrors > 0 ? `${serverErrors} server error${serverErrors === 1 ? "" : "s"}` : null,
+        jobsTotal > 0 ? `${jobsTotal} failed background job${jobsTotal === 1 ? "" : "s"}` : null,
+      ].filter(Boolean);
+      const lines: string[] = [
+        ...(serverErrors > 0 ? [`Server errors: ${serverErrors}`, ...routes.map((item) => `- ${item.route}: ${item.count}`)] : []),
+        ...(jobsTotal > 0 ? [`Failed background jobs: ${jobsTotal}`, ...failedJobs.map((item) => `- ${item.queue} / ${item.name}: ${item.count}`)] : []),
+      ];
+      const listHtml = lines
+        .map((line) =>
+          line.startsWith("- ")
+            ? `<tr><td style="font-size:14px;line-height:1.5;color:#3a3a40;padding:2px 0 2px 12px;font-family:monospace;">${escapeHtml(line.slice(2))}</td></tr>`
+            : `<tr><td style="font-size:15px;font-weight:bold;color:#0a0a0a;padding:12px 0 4px;">${escapeHtml(line)}</td></tr>`,
+        )
+        .join("");
+      return {
+        subject: `Muhrak alert: ${parts.join(", ")}`,
+        text: [
+          `Hi ${fullName},`,
+          "",
+          `Muhrak had ${parts.join(" and ")} between ${period} (Oman time).`,
+          "",
+          ...lines,
+          "",
+          "Details are in the API logs on Railway (railway logs --service muhrak). You get at most one of these emails every 15 minutes.",
+        ].join("\n"),
+        html: layout(
+          "Muhrak alert",
+          `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:8px;">
+            Hi ${escapeHtml(fullName)}, Muhrak had ${escapeHtml(parts.join(" and "))} between ${escapeHtml(period)} (Oman time).
+          </td></tr>
+          <tr><td><table role="presentation" cellpadding="0" cellspacing="0">${listHtml}</table></td></tr>
+          <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;padding-top:16px;">Details are in the API logs on Railway. You get at most one of these emails every 15 minutes.</td></tr>`,
+        ),
+      };
+    }
     case "seller-update-reviewed": {
       const { fullName, companyName, approved, rejected, verificationUrl } = job.data;
       const url = escapeHtml(verificationUrl);

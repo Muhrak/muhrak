@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { jobs, type JobRow } from "../db/schema";
 
@@ -127,4 +127,17 @@ export async function releaseStaleJobs(olderThanMs: number, now = new Date()): P
     .where(and(eq(jobs.status, "running"), lt(jobs.lockedAt, new Date(now.getTime() - olderThanMs))))
     .returning({ id: jobs.id });
   return rows.length;
+}
+
+/**
+ * Jobs that gave up (status failed) in [from, to), per queue and job name:
+ * for the admins' error alert email (Day 18). No payloads or error texts.
+ */
+export async function countFailedJobs(from: Date, to: Date): Promise<{ queue: string; name: string; count: number }[]> {
+  const rows = await db
+    .select({ queue: jobs.queue, name: jobs.name, count: sql<number>`count(*)::int` })
+    .from(jobs)
+    .where(and(eq(jobs.status, "failed"), gte(jobs.updatedAt, from), lt(jobs.updatedAt, to)))
+    .groupBy(jobs.queue, jobs.name);
+  return rows;
 }

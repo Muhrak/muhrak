@@ -186,5 +186,22 @@ export const emailJobSchema = z.discriminatedUnion("template", [
       verificationUrl: z.string().url(),
     }),
   }),
+  z.object({
+    /**
+     * Error alert to an admin (Day 18, 7 Dec 2026): server errors and jobs
+     * that failed for good in the last period. Counts and route patterns
+     * only, never error texts or personal data (those are in the logs).
+     */
+    template: z.literal("ops-alert"),
+    to: z.string().email(),
+    data: z.object({
+      fullName: z.string(),
+      /** The period, as Oman-time text, e.g. "7 Dec 2026, 14:00 to 14:15". */
+      period: z.string(),
+      serverErrors: z.number().int(),
+      routes: z.array(z.object({ route: z.string(), count: z.number().int() })),
+      failedJobs: z.array(z.object({ queue: z.string(), name: z.string(), count: z.number().int() })),
+    }),
+  }),
 ]);
 export type EmailJob = z.infer<typeof emailJobSchema>;

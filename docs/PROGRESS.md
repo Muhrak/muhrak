@@ -3,7 +3,7 @@
 Read this first in every new session, then `CLAUDE.md`, `docs/PLAN.md` and
 `docs/ARCHITECTURE.md`. Update it whenever a piece of work is committed.
 
-Last updated: Mon 7 Dec 2026 (sample manufacturer, UI only). Branch `develop`.
+Last updated: Mon 7 Dec 2026 (Day 18 remaining: error alerts, uptime check). Branch `develop`.
 
 ## Status
 
@@ -1535,6 +1535,28 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
 - Same day, follow-up: the photo is smaller (at most 460 px; columns 460 + 500,
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
+
+### Day 18 remaining, on the one environment (Mon 7 Dec, developer choices)
+- **Error alerts by email** (no outside service): the error handler counts
+  unhandled server errors (`shared/ops-alerts.ts`, route pattern only, ids
+  removed, no error text or user); every 15 minutes the worker
+  (`worker/ops-alerts.ts`) also counts jobs that failed for good
+  (`countFailedJobs`) and, if anything happened, emails every admin once
+  (template `ops-alert`). Failed alert emails are not counted (no loop).
+  Counts are per API copy and lost on a restart. 6 tests.
+- **Uptime check**: `.github/workflows/uptime.yml`, every 15 minutes on
+  `develop` (the default branch): API `/health/ready` (database ok),
+  website, admin login page; one retry after 30 s. GitHub emails the
+  person who last changed the file when a run fails. Tested here against
+  the live URLs, passing and with a forced failure.
+- Already done: admin two-factor (the API refuses an admin without it),
+  Resend domain `mail.muhrak.com`, HTTPS (Vercel and Railway).
+- **Backups: later (developer decision).** None today: the Postgres volume
+  (500 MB, which suggests a trial or free Railway plan) has no backups, and
+  the database has no public address. Risk: losing the volume loses all
+  data. Developer: turn on backups in the Railway dashboard when ready.
+- Still for the developer: DMARC TXT record for `mail.muhrak.com`
+  (GoDaddy); a custom domain if wanted (testing stays on vercel.app).
 
 ### Sample manufacturer, UI only (Mon 7 Dec, developer request)
 "Sample Manufacturer Co." (Sohar) with three products, three photos each

@@ -301,3 +301,20 @@ export async function sendSellerUpdateReviewedEmail(input: {
     `seller-update-reviewed-${input.dedupeKey}`,
   );
 }
+
+/**
+ * Error alert to one admin (Day 18). `dedupeKey`: the period and the admin,
+ * so one alert per admin per period even if the check runs twice.
+ */
+export async function sendOpsAlertEmail(input: {
+  to: string;
+  fullName: string;
+  period: string;
+  serverErrors: number;
+  routes: { route: string; count: number }[];
+  failedJobs: { queue: string; name: string; count: number }[];
+  dedupeKey: string;
+}): Promise<void> {
+  const { to, dedupeKey, ...data } = input;
+  await enqueueEmail({ template: "ops-alert", to, data }, dedupeKey);
+}

@@ -9,6 +9,7 @@ export {
   sendGarageReplyEmail,
   sendNewQuoteEmail,
   sendNewRfqEmail,
+  sendOpsAlertEmail,
   sendOrderUpdateEmail,
   sendPasswordChangedEmail,
   sendPasswordResetEmail,

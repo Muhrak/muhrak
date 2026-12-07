@@ -1,0 +1,48 @@
+# Uptime check (Day 18, 7 Dec 2026; developer choice: GitHub, no outside service).
+# Every 15 minutes: the website, the admin console and the API with its
+# database must answer. A failed run makes GitHub email the person who last
+# changed this file (GitHub settings > Notifications > Actions: "Only
+# notify for failed workflows"). Scheduled runs use the default branch
+# (develop) and can start a few minutes late when GitHub is busy.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Website, admin console and API
+        shell: bash
+        run: |
+          set -u
+          # One retry after 30 s, so a single slow answer during a deploy does not raise an alarm.
+          check() {
+            local name="$1" url="$2" expect="$3"
+            for attempt in 1 2; do
+              body="$(curl -sS --max-time 20 -w '\n%{http_code}' "$url" || true)"
+              code="$(printf '%s' "$body" | tail -n1)"
+              if [ "$code" = "200" ] && printf '%s' "$body" | grep -q -- "$expect"; then
+                echo "OK   $name"
+                return 0
+              fi
+              [ "$attempt" = 1 ] && sleep 30
+            done
+            echo "DOWN $name (HTTP $code) $url"
+            return 1
+          }
+          failed=0
+          check "API and database" "https://muhrak-production.up.railway.app/health/ready" '"database":"ok"' || failed=1
+          check "Website" "https://muhrak.vercel.app/" "Muhrak" || failed=1
+          check "Admin console" "https://muhrak-admin.vercel.app/admin/login" "Muhrak" || failed=1
+          exit $failed

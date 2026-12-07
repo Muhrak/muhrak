@@ -2,6 +2,7 @@ import type { ErrorRequestHandler, RequestHandler } from "express";
 import { ZodError, type ZodType } from "zod";
 import { AppError } from "./errors";
 import { logger } from "./logger";
+import { recordServerError } from "./ops-alerts";
 
 /**
  * Validate req.body against a Zod schema and replace it with the parsed
@@ -96,6 +97,8 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   }
 
   logger.error({ err, method: req.method, path: req.path }, "Unhandled error");
+  // Counted for the admins' error alert email (route only; the details stay in this log).
+  recordServerError(req.method, req.originalUrl);
   res.status(500).json({
     error: { code: "internal_error", message: "Something went wrong" },
   });

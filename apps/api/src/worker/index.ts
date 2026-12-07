@@ -12,6 +12,7 @@ import type { EmailProvider } from "./email/email-provider";
 import { createConsoleProvider } from "./email/providers/console";
 import { createResendProvider } from "./email/providers/resend";
 import { PermanentJobError, sendEmailJob } from "./jobs/send-email";
+import { checkOpsAlerts } from "./ops-alerts";
 
 /**
  * Background jobs, run inside the API process from the PostgreSQL `jobs`
@@ -152,6 +153,12 @@ function tick(): void {
       await sweep();
     } catch (err) {
       logger.warn({ err: { message: err instanceof Error ? err.message : String(err) } }, "Quote request expiry sweep failed");
+    }
+    try {
+      // Day 18: email the admins about server errors and failed jobs (at most every 15 minutes).
+      await checkOpsAlerts();
+    } catch (err) {
+      logger.warn({ err: { message: err instanceof Error ? err.message : String(err) } }, "Error alert check failed");
     }
     try {
       await releaseStaleJobs(STALE_MS);
