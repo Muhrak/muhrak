@@ -64,7 +64,7 @@ function row(overrides: Partial<OrderRow> = {}): OrderRow {
     sellerCompanyName: "DQC", buyerName: "Misfar", recipientName: "Misfar", recipientPhone: "+968 9123 4567",
     addressLine: "Way 3021", deliveryNotes: null, deliveryCity: "Muscat", deliveryCountry: "OM",
     paymentDueAt: null, paidAt: null, sellerRespondBy: null, confirmedAt: now, packedAt: null, shippedAt: null,
-    courier: null, trackingNumber: null, deliveredAt: null, completeAfter: null, completedAt: null,
+    courier: null, trackingNumber: null, deliveredAt: null, completeAfter: null, completedAt: null, completedBy: null,
     refusedAt: null, refuseReason: null, problemReportedAt: null, problemNote: null,
     problemResolvedAt: null, problemResolvedBy: null, problemResolution: null,
     cancelledAt: null, cancelledBy: null, cancelReason: null, createdAt: now, updatedAt: now,
@@ -127,7 +127,7 @@ describe("admin resolves a problem report", () => {
   it("complete: delivered -> completed, problem closed, both sides emailed the decision", async () => {
     vi.mocked(repo.lockOrder).mockResolvedValue(delivered());
     await svc.resolveOrderProblem(ADMIN, ORDER, { outcome: "complete", note: "Seller showed the right part was sent", password: "pw" }, now);
-    expect(repo.advance).toHaveBeenCalledWith(TX, expect.objectContaining({ from: "delivered", to: "completed" }));
+    expect(repo.advance).toHaveBeenCalledWith(TX, expect.objectContaining({ from: "delivered", to: "completed", fields: expect.objectContaining({ completedBy: "admin" }) }));
     expect(repo.resolveProblem).toHaveBeenCalledWith(TX, expect.objectContaining({ by: ADMIN.userId, note: "The order is complete. Seller showed the right part was sent" }));
     expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "order.problem_resolved", details: expect.objectContaining({ outcome: "complete" }) }), TX);
     expect(mails().map((m) => m.split(":").slice(0, 2).join(":"))).toEqual(["buyer:resolved", "seller:resolved"]);

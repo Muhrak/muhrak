@@ -201,6 +201,7 @@ async function toOrders(rows: OrderRow[], side: OrderReader): Promise<Order[]> {
       deliveredAt: iso(row.deliveredAt),
       completeAfter: row.status === "delivered" ? iso(row.completeAfter) : null,
       completedAt: iso(row.completedAt),
+      completedBy: (row.completedBy as "buyer" | "system" | "admin" | null) ?? null,
       refusedAt: iso(row.refusedAt),
       refuseReason: row.refuseReason,
       problemReportedAt: iso(row.problemReportedAt),
@@ -640,7 +641,7 @@ export async function receiveOrder(buyerUserId: string, id: string, now = new Da
   const { row, changed } = await changeStatus("buyer", buyerUserId, id, t, async (tx, current) => {
     // An open problem report is closed by Muhrak (resolveProblem), not by the buyer.
     if (problemOpen(current)) throw conflict("Muhrak is looking into the problem you reported and will close it with you.");
-    const updated = await repo.advance(tx, { id, from: current.status, to: t.to, fields: { completedAt: now, completeAfter: null }, at: now });
+    const updated = await repo.advance(tx, { id, from: current.status, to: t.to, fields: { completedAt: now, completedBy: "buyer", completeAfter: null }, at: now });
     if (!updated) return undefined;
     await repo.insertEvent(tx, { orderId: id, from: current.status, to: t.to, actor: "buyer", actorUserId: buyerUserId, note: "Received", at: now });
     await notifyOrder(tx, updated, "completed", "seller");
@@ -998,7 +999,7 @@ export async function resolveOrderProblem(actor: AdminActor, id: string, input: 
     let updated: OrderRow | undefined;
     if (input.outcome === "complete") {
       const t = ORDER_TRANSITIONS.adminComplete;
-      const completed = await repo.advance(tx, { id, from: row.status, to: t.to, fields: { completedAt: now, completeAfter: null }, at: now });
+      const completed = await repo.advance(tx, { id, from: row.status, to: t.to, fields: { completedAt: now, completedBy: "admin", completeAfter: null }, at: now });
       if (!completed) throw new Error("Order changed while locked");
       await repo.insertEvent(tx, { orderId: id, from: row.status, to: t.to, actor: "admin", actorUserId: actor.userId, note: `Problem resolved: ${input.note}`, at: now });
       updated = await repo.resolveProblem(tx, { id, by: actor.userId, note: resolution, at: now });

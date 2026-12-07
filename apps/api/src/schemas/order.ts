@@ -185,6 +185,8 @@ export const orderSchema = z.object({
   /** While delivered with no problem reported: when the order completes by itself. */
   completeAfter: z.string().nullable(),
   completedAt: z.string().nullable(),
+  /** Who completed it: the buyer (received), the system (no problem reported in time) or Muhrak (problem closed). */
+  completedBy: z.enum(["buyer", "system", "admin"]).nullable(),
   refusedAt: z.string().nullable(),
   refuseReason: z.string().nullable(),
   problemReportedAt: z.string().nullable(),

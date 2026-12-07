@@ -154,7 +154,7 @@ function OrderDetail({ side, id, checking, onBack }: { side: PortalSide; id: str
 
       {side === "buyer" ? <BuyerState order={order} checking={checking} /> : <SellerState order={order} />}
 
-      {order.paymentMethod === "cash_on_delivery" ? <Timeline order={order} /> : null}
+      {order.paymentMethod === "cash_on_delivery" ? <Timeline side={side} order={order} /> : null}
 
       <section aria-label="Amounts" className="flex flex-col gap-3 rounded-[20px] border border-line p-4 sm:p-5">
         <OrderAmounts order={order} />
@@ -800,8 +800,16 @@ function DeliverBox({ order }: { order: Order }) {
   );
 }
 
+/** The last step says how the order completed (developer request, 7 Dec 2026). */
+function completedLabel(side: PortalSide, by: Order["completedBy"]): string {
+  if (by === "buyer") return side === "buyer" ? "Received, confirmed by you" : "Received, confirmed by the buyer";
+  if (by === "system") return "Completed (no problem reported)";
+  if (by === "admin") return "Completed by Muhrak";
+  return "Completed";
+}
+
 /** The order's steps so far, with their times (cash orders). */
-function Timeline({ order }: { order: Order }) {
+function Timeline({ side, order }: { side: PortalSide; order: Order }) {
   type Step = { label: string; at: string | null; note?: string };
   const steps: Step[] = [
     { label: "Placed", at: order.createdAt },
@@ -809,7 +817,7 @@ function Timeline({ order }: { order: Order }) {
     ...(order.packedAt ? [{ label: "Packed", at: order.packedAt }] : []),
     { label: "Shipped", at: order.shippedAt, note: order.courier || order.trackingNumber ? shippingLine(order) : undefined },
     { label: "Delivered and paid in cash", at: order.deliveredAt },
-    { label: "Completed", at: order.completedAt },
+    { label: completedLabel(side, order.completedBy), at: order.completedAt },
   ];
   const ended: Step | null =
     order.status === "cancelled" ? { label: order.cancelledBy === "admin" ? "Cancelled by Muhrak" : "Cancelled", at: order.cancelledAt } : order.status === "refused" ? { label: "Refused at delivery", at: order.refusedAt } : null;

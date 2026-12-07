@@ -1571,6 +1571,17 @@ as it lands. The pile follows the menu order. Moving inside a page
 reduced motion. Seller Centre only (parts sellers and manufacturers); the
 Buyer Centre and admin console get it if the developer likes it.
 
+### Order timeline says how an order completed (Mon 7 Dec, developer request)
+New column `orders.completed_by` (migration 0033; `buyer`, `system` or
+`admin`, checked), set where an order completes: the buyer confirming
+receipt, the auto-complete sweep (3 days after delivery with no problem
+reported), or Muhrak closing a problem report. Past orders are filled from
+`order_events` in the migration. The timeline's last step reads "Received,
+confirmed by you" (buyer) / "by the buyer" (seller), "Completed (no problem
+reported)" or "Completed by Muhrak". The "Muhrak pays you…" line on the
+seller side shows only for paid online orders (phase 2), never for cash, so
+it stays.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,

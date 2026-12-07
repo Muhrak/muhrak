@@ -105,7 +105,7 @@ export async function confirm(tx: Tx, input: { id: string; at: Date }): Promise<
 
 /** Fields a fulfilment step may set (Day 14). */
 export type StepFields = Partial<
-  Pick<OrderRow, "packedAt" | "shippedAt" | "courier" | "trackingNumber" | "deliveredAt" | "completeAfter" | "completedAt" | "refusedAt" | "refuseReason">
+  Pick<OrderRow, "packedAt" | "shippedAt" | "courier" | "trackingNumber" | "deliveredAt" | "completeAfter" | "completedAt" | "completedBy" | "refusedAt" | "refuseReason">
 >;
 
 /** One fulfilment step: `from` -> `to`, setting its fields. Conditional on the status the caller checked (row locked). */
@@ -131,7 +131,7 @@ export async function markProblem(tx: Tx, input: { id: string; note: string; at:
 /** Delivered orders past their auto-complete time with no problem -> completed, a batch at a time (SKIP LOCKED). */
 export async function completeDue(tx: Tx, input: { now: Date; limit: number }): Promise<OrderRow[]> {
   const result = await tx.execute(sql`
-    update ${orders} set status = 'completed', completed_at = ${input.now}, complete_after = null, updated_at = ${input.now}
+    update ${orders} set status = 'completed', completed_at = ${input.now}, completed_by = 'system', complete_after = null, updated_at = ${input.now}
     where id in (
       select id from ${orders}
       where complete_after is not null and complete_after <= ${input.now} and status = 'delivered' and problem_reported_at is null

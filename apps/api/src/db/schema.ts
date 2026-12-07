@@ -895,6 +895,8 @@ export const orders = pgTable(
     /** While delivered with no problem reported: when the order completes by itself. Cleared otherwise. */
     completeAfter: timestamp("complete_after", { withTimezone: true, precision: 3 }),
     completedAt: timestamp("completed_at", { withTimezone: true, precision: 3 }),
+    /** Who completed it (7 Dec 2026): the buyer ("received"), the system (no problem reported in time) or admin (problem closed). */
+    completedBy: text("completed_by"),
     /** The buyer refused the parts at the door (seller's note). */
     refusedAt: timestamp("refused_at", { withTimezone: true, precision: 3 }),
     refuseReason: text("refuse_reason"),
@@ -952,6 +954,7 @@ export const orders = pgTable(
     check("orders_payment_due", sql`(${table.paymentMethod} = 'online') = (${table.paymentDueAt} IS NOT NULL)`),
     check("orders_cash_not_paid_online", sql`${table.paymentMethod} = 'online' OR ${table.paidAt} IS NULL`),
     check("orders_cancelled_by", sql`${table.cancelledBy} IS NULL OR ${table.cancelledBy} IN ('buyer','seller','system','admin')`),
+    check("orders_completed_by", sql`${table.completedBy} IS NULL OR ${table.completedBy} IN ('buyer','system','admin')`),
     // A problem is resolved only after it was reported.
     check("orders_problem_resolved", sql`${table.problemResolvedAt} IS NULL OR ${table.problemReportedAt} IS NOT NULL`),
     // Admin "Orders": every order, newest first; and the open problem reports.

@@ -138,6 +138,7 @@ function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     deliveredAt: null,
     completeAfter: null,
     completedAt: null,
+    completedBy: null,
     refusedAt: null,
     refuseReason: null,
     problemReportedAt: null,
@@ -702,7 +703,7 @@ describe("fulfilment: buyer receives or reports a problem", () => {
     vi.mocked(repo.lockOrder).mockResolvedValue(cashRow({ status: "delivered", deliveredAt: now, completeAfter: now }));
     const order = await service.receiveOrder(BUYER, ORDER, now);
     expect(order.status).toBe("completed");
-    expect(repo.advance).toHaveBeenCalledWith(TX, expect.objectContaining({ from: "delivered", to: "completed", fields: { completedAt: now, completeAfter: null } }));
+    expect(repo.advance).toHaveBeenCalledWith(TX, expect.objectContaining({ from: "delivered", to: "completed", fields: { completedAt: now, completedBy: "buyer", completeAfter: null } }));
     expect(vi.mocked(sendOrderUpdateEmail).mock.calls[0]![0]).toMatchObject({ kind: "completed", side: "seller" });
   });
 
