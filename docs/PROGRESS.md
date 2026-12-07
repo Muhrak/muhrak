@@ -1564,9 +1564,10 @@ the login and sign-up forms are near-black (`text-ink/80`), readable on
 the orange.
 Also: the twinkling stars on the buyer landing ("What's in it for you?")
 are removed (`twinkles.tsx` and its CSS; the still star icon stays). In
-the phone menus, "Sign in" and "Log out" use the side's colour, the same
-as the initials circle (`SIDE_FILL` in `nav-actions.tsx`: seller orange,
-buyer blue gradient), white text, a thin white edge and a soft shadow.
+the phone menus, "Sign in" and "Log out" are solid black on both sides
+(tried in the side colours, reverted by the developer the same day). On
+phones the hero's "Start selling now" is the black button alone, without
+the frosted white pill around it.
 Desktop unchanged (checked side by side at 1440, 768, 390 and 360 px).
 
 ### Day 19: real run, local half (Mon 7 Dec)

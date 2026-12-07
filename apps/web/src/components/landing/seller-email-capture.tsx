@@ -72,8 +72,13 @@ export function SellerEmailCapture({ className }: { className?: string }) {
   return (
     <form
       onSubmit={submit}
-      // Phones: just the button (the email box was squeezed); sign-up asks for the email.
-      className={cn(pillClass, "w-fit pl-[5px] focus-within:ring-3 focus-within:ring-ring/40 sm:w-full sm:pl-[23px]", className)}
+      // Phones: just the black button, no frosted pill around it (the email box was
+      // squeezed; sign-up asks for the email). Developer request, 7 Dec 2026.
+      className={cn(
+        pillClass,
+        "w-fit focus-within:ring-3 focus-within:ring-ring/40 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:backdrop-blur-none sm:w-full sm:pl-[23px]",
+        className,
+      )}
     >
       <label htmlFor={id} className="sr-only">
         Business email
