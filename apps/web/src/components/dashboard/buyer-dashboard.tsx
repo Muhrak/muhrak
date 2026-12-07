@@ -51,7 +51,7 @@ export function BuyerDashboard() {
             <p className="truncate text-base text-text-muted">{user.email}</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <OutlinePillLink href="/search">Browse parts</OutlinePillLink>
+            <OutlinePillLink href="/sellers">Browse sellers</OutlinePillLink>
             <SolidPillLink href="/ai">Ask Muhrak AI</SolidPillLink>
           </div>
         </section>

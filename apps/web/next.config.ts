@@ -52,7 +52,12 @@ const nextConfig: NextConfig = {
     sri: { algorithm: "sha256" },
   },
   async redirects() {
-    return [{ source: "/admin", destination: "/admin/sellers", permanent: false }];
+    return [
+      { source: "/admin", destination: "/admin/sellers", permanent: false },
+      // The old part search page was removed (developer request, 7 Dec 2026): Muhrak AI
+      // searches by part number or name too. Old links (and their ?q=) land there.
+      { source: "/search", destination: "/ai", permanent: false },
+    ];
   },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_ORIGIN}/:path*` }];

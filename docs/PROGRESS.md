@@ -1536,6 +1536,14 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Part search page removed (Mon 7 Dec, developer request)
+`/search` ("Find a part") is gone: Muhrak AI searches by part number or
+name too. `/search` (with its `?q=`) redirects to `/ai` (next.config).
+Buyer dashboard and "Inquiries & RFQs": "Browse parts" became "Browse
+sellers" (`/sellers`; "Ask Muhrak AI" sits beside it); "Find a part",
+"Find another seller" and "Search again" open `/ai` (with the part
+number). The search API and `features/search/api.ts` stay (Muhrak AI uses them).
+
 ### New Muhrak AI logo and working animation; smaller nav logo on phones (Mon 7 Dec, developer request)
 The developer's reference (`refs/muhrak ai/`) is another company's logo
 (Parasail), so by the developer's choice the new mark is our own in the

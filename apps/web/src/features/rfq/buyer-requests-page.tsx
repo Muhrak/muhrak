@@ -66,8 +66,8 @@ export function BuyerRequestsPage() {
       description="Parts you asked sellers to quote."
       actions={
         <>
-          <Link href="/search" className={workspaceButton.outline}>
-            Browse parts
+          <Link href="/sellers" className={workspaceButton.outline}>
+            Browse sellers
           </Link>
           <Link href="/ai" className={workspaceButton.solid}>
             Ask Muhrak AI
@@ -98,7 +98,7 @@ export function BuyerRequestsPage() {
                 <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
                   <p className="text-sm text-text-muted">{filter === "all" ? "You have not asked for a quote yet." : "Nothing here."}</p>
                   {filter === "all" ? (
-                    <Link href="/search" className={workspaceButton.solid}>
+                    <Link href="/ai" className={workspaceButton.solid}>
                       Find a part
                     </Link>
                   ) : null}
@@ -282,7 +282,7 @@ function Outcome({ rfq }: { rfq: BuyerRfq }) {
         <p className="text-[15px] text-text-body">
           {rfq.seller.companyName} declined this request{rfq.declineReason ? `: “${rfq.declineReason}”` : "."}
         </p>
-        <Link href={`/search?q=${encodeURIComponent(rfq.partNumber ?? rfq.partName)}`} className={cn("w-fit rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-text-strong hover:bg-black/4", focusRing)}>
+        <Link href={`/ai?q=${encodeURIComponent(rfq.partNumber ?? rfq.partName)}`} className={cn("w-fit rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-text-strong hover:bg-black/4", focusRing)}>
           Find another seller
         </Link>
       </div>
@@ -293,7 +293,7 @@ function Outcome({ rfq }: { rfq: BuyerRfq }) {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-[15px] text-text-muted">{rfq.seller.companyName} did not reply within 7 days, so this request closed.</p>
-        <Link href={`/search?q=${encodeURIComponent(rfq.partNumber ?? rfq.partName)}`} className={cn("w-fit rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-text-strong hover:bg-black/4", focusRing)}>
+        <Link href={`/ai?q=${encodeURIComponent(rfq.partNumber ?? rfq.partName)}`} className={cn("w-fit rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-text-strong hover:bg-black/4", focusRing)}>
           Search again
         </Link>
       </div>
