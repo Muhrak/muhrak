@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MobileGlow } from "@/components/landing/mobile-glow";
+import { SellerHeroGlow } from "@/components/landing/seller-hero-glow";
 import { cn } from "@/lib/utils";
 
 interface AuthShellProps {
@@ -74,7 +75,8 @@ export function AuthShell({ panelTitle, panelDescription, steps, title, descript
 
       <main className="relative flex items-center justify-center overflow-hidden px-4 py-12">
         {/* Phones (panel hidden): the same top band as the mobile landing hero, in this side palette. */}
-        {admin ? <AdminMobileGlow /> : <MobileGlow edge="top" className="h-[300px]" palette={side} />}
+        {/* Seller: the seller hero's own glows (developer request, 7 Dec 2026). */}
+        {admin ? <AdminMobileGlow /> : side === "seller" ? <SellerHeroGlow className="lg:hidden" /> : <MobileGlow edge="top" className="h-[300px]" palette={side} />}
         <div className="relative flex w-full max-w-[420px] flex-col items-center">
           <div className="mb-8 lg:hidden">{admin ? <AdminMark tone="light" /> : <MuhrakLogo />}</div>
           <h1 className={cn("text-center text-[32px] leading-[normal] tracking-[-0.02em]", admin ? "text-white" : "text-ink")}>{title}</h1>

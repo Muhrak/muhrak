@@ -11,7 +11,7 @@ import { HOME_PATH, LOGIN_PATH } from "@/features/auth/paths";
 import { useSession } from "@/features/auth/session";
 import { initials } from "@/features/auth/user-display";
 import { cn } from "@/lib/utils";
-import { MobileGlow } from "./mobile-glow";
+import { SellerHeroGlow } from "./seller-hero-glow";
 import { NAV_LINKS, SELLER_NAV_LINKS } from "./nav-links";
 import { SoftGlow } from "./soft-glow";
 
@@ -161,11 +161,8 @@ function MobileMenu({ user, side }: { user: PublicUser | null; side: LandingSide
             // Buyer side: the Muhrak AI soft glow, like the buyer landing.
             <SoftGlow className="top-auto h-[45%]" fill />
           ) : (
-            <>
-              {/* Same colour bands as the mobile hero, so the menu feels like part of the page. */}
-              <MobileGlow edge="top" className="h-[40%]" strength={0.8} palette={side} />
-              <MobileGlow edge="bottom" className="h-[28%]" strength={0.8} palette={side} />
-            </>
+            // Seller side: the same glows as the seller hero on phones, so the menu feels like part of the page.
+            <SellerHeroGlow />
           )}
 
           <div className="relative flex items-center px-4 py-5 sm:px-12">

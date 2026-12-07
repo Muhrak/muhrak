@@ -1545,6 +1545,12 @@ now use the desktop glow images themselves (orange #FF5A1F, amber, blue
 #2B7BD8, deep blue) laid out like desktop: light top, blue on the right,
 orange rising from the bottom (was the washed-out `MobileGlow` bands).
 Tablets show nine wordmarks in a 3×3 grid (no name alone on a row).
+Same day, follow-ups: the glows are one component (`SellerHeroGlow`), also
+used by the seller menu (hamburger) and the seller login and sign-up pages
+on phones, so all three match the hero. The buyer landing's last card
+("Are you a seller?") on phones uses the soft card glow of the seller
+landing's last card, in the seller colours (`SoftGlow palette="seller"`),
+instead of the aurora image that shrank to a blob.
 Desktop unchanged (checked side by side at 1440, 768, 390 and 360 px).
 
 ### Day 19: real run, local half (Mon 7 Dec)

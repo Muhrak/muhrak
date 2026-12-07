@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { FaqItem } from "./faq-accordion";
 import { AiFeature, Benefits, Cta, Faq, Footer, heroUnit, onCanvas, SiteNav, StatsStrip } from "./sections";
 import { SellerHeroAction } from "./seller-email-capture";
+import { SellerHeroGlow } from "./seller-hero-glow";
 
 /**
  * Seller landing page: Figma "Seller – Landing" (node 285:12), converted
@@ -146,18 +147,8 @@ function Hero() {
       className="relative flex min-h-[100svh] flex-col bg-canvas lg:block lg:h-[min(820px,max(640px,100svh))] lg:min-h-0 lg:[--hv:calc((100svh-84px)/736)] lg:[--uy:min(1px,calc(100svh/820))]"
       style={{ "--ux": heroUnit["--ux" as keyof typeof heroUnit] } as CSSProperties}
     >
-      {/*
-        Phones and tablets (developer request, 7 Dec 2026): the desktop glows
-        themselves, same colours and strength, laid out for a tall screen as
-        on desktop: light top, blue on the right, orange rising from the
-        bottom with amber over it and deep blue in the bottom-left corner.
-      */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden">
-        <Image src="/sell/hero-glow-blue.svg" alt="" width={860} height={960} priority className="absolute max-w-none" style={{ right: -330, top: -40, width: 560, height: 625 }} />
-        <Image src="/sell/hero-glow-orange.svg" alt="" width={2180} height={960} priority className="absolute max-w-none" style={{ left: "calc(50% - 650px)", bottom: -110, width: 1300, height: 573 }} />
-        <Image src="/sell/hero-glow-amber.svg" alt="" width={1440} height={540} priority className="absolute max-w-none" style={{ left: "calc(50% - 432px)", bottom: -10, width: 864, height: 324 }} />
-        <Image src="/sell/hero-glow-blue-left.svg" alt="" width={740} height={680} priority className="absolute max-w-none" style={{ left: -230, bottom: -170, width: 444, height: 408 }} />
-      </div>
+      {/* Phones and tablets: the desktop glows laid out for a tall screen (shared with the seller menu and login). */}
+      <SellerHeroGlow className="lg:hidden" />
       {/*
         Desktop decorations at their Figma positions (each SVG includes its
         blur margin): orange 1840×620 at (-200,360), amber 1200×300 at

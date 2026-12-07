@@ -380,14 +380,18 @@ export function Cta({ heading, text, button, aurora, cardEdge, soft = false, glo
         {glow === "soft" ? (
           <SoftGlow strength={1.6} />
         ) : (
-          <Image
-            src={aurora}
-            alt=""
-            width={1100}
-            height={460}
-            // Figma: 1100×460 at (29,199) in the 1160 px card, sized as a share of the card so phones see every colour.
-            className="pointer-events-none absolute top-[55%] left-1/2 h-auto w-[94.8%] max-w-none -translate-x-1/2"
-          />
+          <>
+            <Image
+              src={aurora}
+              alt=""
+              width={1100}
+              height={460}
+              // Figma: 1100×460 at (29,199) in the 1160 px card, sized as a share of the card.
+              className="pointer-events-none absolute top-[55%] left-1/2 h-auto w-[94.8%] max-w-none -translate-x-1/2 max-sm:hidden"
+            />
+            {/* Phones (developer request, 7 Dec 2026): the aurora shrank to a blob; the seller page's soft card glow instead, in the seller colours. */}
+            <SoftGlow strength={1.6} palette="seller" className="sm:hidden" />
+          </>
         )}
         <div className="relative flex flex-col items-center px-4 pt-[71px] text-center">
           <h2 className="text-[34px] leading-[1.12] tracking-[-0.02em] sm:text-[44px]">
