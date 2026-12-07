@@ -1551,8 +1551,10 @@ the reference's. Same day, developer request: no card; the glow covers
 the whole page (`PageGlow`, fixed behind everything), the content keeps
 the same positions. Then (developer: "everything very big") standard
 sizes: logo 22px, question 28px, chips 36px high at 14px, input and
-photo button 56px (52px on phones), column 760px; the logo and its line
-centred at the top. Then, developer request: everything at standard sizes (logo 22 px,
+photo button 56px (52px on phones), column 760px. Last change: no
+"Which part do you need?"; the Muhrak AI logo and its line sit in its
+place above the chips (after a search a small centred logo stays at the
+top). The Gloock serif is no longer loaded. Then, developer request: everything at standard sizes (logo 22 px,
 question 28 px, 36 px chips with 14 px text, 56 px input and round
 button, 760 px column; smaller on phones).
 

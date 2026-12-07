@@ -26,13 +26,10 @@ import { startIdentification, useAiAvailable, useBuyerIdentification, useBuyerId
 import { useBackdropClose } from "@/components/ui/use-backdrop-close";
 
 /**
- * /ai: Muhrak AI (Day 8). Layout and colours follow the developer's
- * reference "refs/muhrak ai/muhrak ai theme" exactly (7 Dec 2026): the name
- * and a short line at the top left; under them the reference's soft pastel
- * glow over the whole page (no card, developer request the same day); at the bottom, a grey
- * serif question, grey chips, then a white input pill and a round white
- * photo button beside it. Muhrak's own logo and words replace the
- * reference's.
+ * /ai: Muhrak AI (Day 8). Colours follow the developer's reference
+ * "refs/muhrak ai/muhrak ai theme" (7 Dec 2026): its soft pastel glow over
+ * the whole page; at the bottom, the Muhrak AI logo and a short line, grey
+ * chips, then a white input pill and a round white photo button beside it.
  *
  * Everything happens inside the card, no separate result page:
  * - up to 4 photos of one part (round camera button, a chip, or drag and
@@ -533,10 +530,16 @@ export function MuhrakAiPage() {
     </div>
   );
 
-  /** Start screen, at the bottom of the panel as in the reference: the grey serif question, then the chips. */
+  /**
+   * Start screen, at the bottom of the page: the Muhrak AI logo and its line where the reference has its
+   * question (developer request, 7 Dec 2026: no "Which part do you need?"), then the chips.
+   */
   const startScreen = (
     <div className="flex w-full flex-col items-start">
-      <h2 className="font-[family-name:var(--font-ai-question)] text-[22px] leading-[1.2] tracking-[-0.01em] text-[#8d8e90] sm:text-[28px]">Which part do you need?</h2>
+      <h1 className="text-[19px] leading-none text-[#393b3d] sm:text-[22px]">
+        <AiLogo />
+      </h1>
+      <p className="mt-2 text-[13px] leading-snug text-[#606163] sm:text-sm">Find a part from a photo or its part number.</p>
       <ul aria-label="Quick actions" className="mt-3 flex flex-wrap gap-2 sm:mt-4">
         {photoOff ? (
           <li className="py-2 text-sm leading-normal text-[#606163] sm:text-base">Photo search is not available right now. Type the part number or name below.</li>
@@ -584,13 +587,14 @@ export function MuhrakAiPage() {
       <AiHeader />
 
       <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-5">
-        {/* The name and one short line, centred (developer request, 7 Dec 2026). */}
-        <header className="px-4 pt-3 pb-4 text-center sm:px-6 sm:pt-6 sm:pb-8">
-          <h1 className="text-[19px] leading-none text-[#393b3d] sm:text-[22px]">
-            <AiLogo />
-          </h1>
-          <p className="mt-2 text-[13px] leading-snug text-[#606163] sm:text-sm">Find a part from a photo or its part number.</p>
-        </header>
+        {/* After a search the logo stays at the top, small and centred (on the start screen it sits above the chips). */}
+        {idle ? null : (
+          <header className="px-4 pt-3 pb-2 text-center sm:pt-6">
+            <h1 className="text-[17px] leading-none text-[#393b3d] sm:text-[19px]">
+              <AiLogo />
+            </h1>
+          </header>
+        )}
 
         {/* No card: the reference's pastel glow covers the whole page (developer request, 7 Dec 2026). */}
         <section className="flex flex-1 flex-col px-3.5 sm:px-6">
