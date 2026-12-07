@@ -1536,6 +1536,19 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Muhrak AI page in the "muhrak ai theme" reference (Mon 7 Dec, developer request)
+`/ai` now follows `refs/muhrak ai/muhrak ai theme.jpeg` exactly, as asked
+("don't touch the colours, position of the elements"): the logo
+and a short line at the top left; under them one white panel with
+the reference's pastel glow (colours sampled from the image: pink edges,
+yellow and green low left, cyan, blue and violet low right, white middle,
+soft rim); at its bottom the grey serif question (Gloock, loaded on `/ai`
+only), grey chips without icons, a white input pill and a round white
+photo button beside it (camera in the reference's blue-violet). The "+"
+in the pill moved to that round button. Results and the photo flow are
+unchanged and sit in the same panel. Muhrak's own logo and words replace
+the reference's.
+
 ### Admin Muhrak AI page on the new logo (Mon 7 Dec, developer request)
 Sidebar icon (`public/portal/muhrak-ai.svg`, used as a mask) is now the
 dot mark. The status panel on `/admin/ai` leads with the mark in a soft

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowUp, Camera, ChevronLeft, ChevronRight, Hash, ImageIcon, Loader2, Pencil, Plus, RotateCcw, Store, X } from "lucide-react";
+import { ArrowUp, Camera, ChevronLeft, ChevronRight, ImageIcon, Loader2, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { AiLogo, AiMark } from "./ai-mark";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -26,10 +26,13 @@ import { startIdentification, useAiAvailable, useBuyerIdentification, useBuyerId
 import { useBackdropClose } from "@/components/ui/use-backdrop-close";
 
 /**
- * /ai: Muhrak AI (Day 8; redesigned 18 Nov 2026 from the developer's
- * reference refs/muhrak ai: one simple white card, a soft glow, a serif
- * question, suggestion chips and an input pill with a round button). The
- * glow uses the buyer blue palette only.
+ * /ai: Muhrak AI (Day 8). Layout and colours follow the developer's
+ * reference "refs/muhrak ai/muhrak ai theme" exactly (7 Dec 2026): the name
+ * and a short line at the top left; under them one white panel with a soft
+ * pastel glow round its lower edges; in the panel, at the bottom, a grey
+ * serif question, grey chips, then a white input pill and a round white
+ * photo button beside it. Muhrak's own logo and words replace the
+ * reference's.
  *
  * Everything happens inside the card, no separate result page:
  * - up to 4 photos of one part (round camera button, a chip, or drag and
@@ -68,24 +71,9 @@ type LocalRun = { previewUrls: string[]; stage: "uploading" | "identifying"; id?
 /** A photo chosen but not sent yet (the tray above the composer). */
 type Picked = { file: File; url: string };
 
-/**
- * A quick action on the start screen. Phones: a small chip with a short
- * label (developer request, 7 Dec 2026: tidy, not filling the screen).
- * Larger screens: icon and text in a row, a soft highlight on hover.
- */
+/** A quick action on the start screen: a grey chip as in the reference (no icon). */
 const quickAction =
-  "flex h-9 items-center gap-2 rounded-full bg-black/[0.045] px-3.5 text-[13px] font-medium text-ink-secondary transition-colors outline-none hover:bg-black/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-12 sm:gap-3.5 sm:bg-transparent sm:px-4 sm:text-base";
-const quickIcon = "size-4 shrink-0 text-ink-tertiary sm:size-[18px]";
-
-/** Short label on phones, full label from `sm` up. */
-function Label({ phone, full }: { phone: string; full: string }) {
-  return (
-    <>
-      <span className="sm:hidden">{phone}</span>
-      <span className="hidden sm:inline">{full}</span>
-    </>
-  );
-}
+  "inline-flex h-10 items-center rounded-full bg-black/[0.07] px-4 text-[15px] leading-none text-[#393b3d] transition-colors outline-none hover:bg-black/[0.1] focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-11 sm:px-[18px] sm:text-base";
 
 const chip = cn(
   "inline-flex h-11 items-center gap-2 rounded-full bg-black/[0.055] px-[18px] text-[15px] leading-none text-ink-secondary transition-colors hover:bg-black/[0.09] disabled:opacity-50 sm:h-12 sm:px-5 sm:text-base",
@@ -466,121 +454,114 @@ export function MuhrakAiPage() {
   const trayFull = picked.length >= AI_MAX_PHOTOS;
   const idle = !id && q.length < 2 && !local;
 
-  /** Type a part number / name, or the round button for photos (with the photo tray above it). */
+  /**
+   * As in the reference: a white input pill (part number or name; the black send button once something
+   * is typed) and, beside it, a round white button for photos. The photo tray sits above both.
+   */
   const composer = (
-    <div className="mx-auto w-full max-w-[660px]">
-          {picked.length > 0 ? (
-            <PhotoTray
-              picked={picked}
-              busy={busy}
-              onPreview={(index) => setViewer({ urls: picked.map((item) => item.url), index })}
-              onRemove={removePicked}
-              onAdd={() => choosePhoto(false)}
-              onSend={() => void startPhotos()}
-            />
-          ) : null}
-          {/*
-            One box (developer request, 29 Nov 2026), 660 x 64 px: "+" for photos on the left,
-            the part number or name, and the black send button once something is typed.
-          */}
-          <form
-            role="search"
-            onSubmit={onText}
-            className="flex h-14 w-full items-center gap-1 rounded-full sm:h-16 bg-white px-3 shadow-[0_10px_30px_-12px_rgba(10,11,18,0.18),inset_0_0_0_1px_rgba(10,11,18,0.06)] focus-within:ring-3 focus-within:ring-ring/40"
-          >
+    <div className="w-full">
+      {picked.length > 0 ? (
+        <PhotoTray
+          picked={picked}
+          busy={busy}
+          onPreview={(index) => setViewer({ urls: picked.map((item) => item.url), index })}
+          onRemove={removePicked}
+          onAdd={() => choosePhoto(false)}
+          onSend={() => void startPhotos()}
+        />
+      ) : null}
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        <form
+          role="search"
+          onSubmit={onText}
+          className="flex h-16 min-w-0 flex-1 items-center gap-1 rounded-full bg-white pr-3 pl-6 shadow-[0_12px_32px_-14px_rgba(40,44,52,0.16),inset_0_0_0_1px_rgba(40,44,52,0.04)] focus-within:ring-3 focus-within:ring-ring/40 sm:h-[88px] sm:pr-5 sm:pl-10"
+        >
+          <label htmlFor="ai-text" className="sr-only">
+            Part number, part name or machine
+          </label>
+          <input
+            ref={textRef}
+            id="ai-text"
+            type="text"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            value={draft}
+            maxLength={80}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Part number or name…"
+            className="h-full min-w-0 flex-1 bg-transparent text-base text-[#393b3d] outline-none placeholder:text-[#8b8c8e] sm:text-[19px]"
+          />
+          {/* One send control only: the black button, shown once something is typed (developer, 21 Nov 2026). */}
+          {draft.trim().length > 0 ? (
             <button
-              type="button"
-              onClick={() => choosePhoto(false)}
-              disabled={busy || photoOff || trayFull}
-              aria-label={picked.length > 0 ? "Add another photo" : "Search with photos"}
-              title={picked.length > 0 ? "Add another photo" : `Search with up to ${AI_MAX_PHOTOS} photos`}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors outline-none hover:bg-black/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-40"
+              type="submit"
+              aria-label="Search"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50 sm:size-11"
             >
-              {busy ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Plus aria-hidden className="size-[22px]" strokeWidth={1.75} />}
+              <ArrowUp aria-hidden className="size-[18px] sm:size-5" />
             </button>
-            <label htmlFor="ai-text" className="sr-only">
-              Part number, part name or machine
-            </label>
-            <input
-              ref={textRef}
-              id="ai-text"
-              type="text"
-              inputMode="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              value={draft}
-              maxLength={80}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="Part number or name…"
-              className="h-full min-w-0 flex-1 bg-transparent px-2 text-base text-ink outline-none placeholder:text-[#8b8d96]"
-            />
-            {/* One send control only: the black button, shown once something is typed (developer, 21 Nov 2026). */}
-            {draft.trim().length > 0 ? (
-              <button
-                type="submit"
-                aria-label="Search"
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <ArrowUp aria-hidden className="size-[18px]" />
-              </button>
-            ) : null}
-            <PhotoInput inputRef={pickerRef} multiple onFiles={addPhotos} />
-            {/* Opens the rear camera on phones; each photo taken joins the tray. */}
-            <PhotoInput inputRef={cameraRef} camera onFiles={addPhotos} />
-          </form>
-          {!signedIn ? (
-            <p className="pt-3 text-center text-[12px] leading-normal text-ink-tertiary sm:text-[13px]">
-              Photo search needs a free buyer account.{" "}
-              <button type="button" onClick={toLogin} className="rounded-sm text-ink underline-offset-2 hover:underline">
-                Log in
-              </button>
-            </p>
           ) : null}
+          <PhotoInput inputRef={pickerRef} multiple onFiles={addPhotos} />
+          {/* Opens the rear camera on phones; each photo taken joins the tray. */}
+          <PhotoInput inputRef={cameraRef} camera onFiles={addPhotos} />
+        </form>
+        {/* The round button of the reference, here for photos (in the reference's blue-violet). */}
+        <button
+          type="button"
+          onClick={() => choosePhoto(false)}
+          disabled={busy || photoOff || trayFull}
+          aria-label={picked.length > 0 ? "Add another photo" : "Search with photos"}
+          title={picked.length > 0 ? "Add another photo" : `Search with up to ${AI_MAX_PHOTOS} photos`}
+          className="flex size-16 shrink-0 items-center justify-center rounded-full bg-white text-[#586ba5] shadow-[0_12px_32px_-14px_rgba(40,44,52,0.16),inset_0_0_0_1px_rgba(40,44,52,0.04)] transition-colors outline-none hover:bg-[#fafafc] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:size-[88px]"
+        >
+          {busy ? (
+            <Loader2 aria-hidden className="size-6 animate-spin sm:size-7" />
+          ) : (
+            <Camera aria-hidden className="size-6 fill-[#bec6ed] sm:size-7" strokeWidth={1.75} />
+          )}
+        </button>
+      </div>
+      {!signedIn ? (
+        <p className="pt-3 text-center text-[12px] leading-normal text-[#606163] sm:text-[13px]">
+          Photo search needs a free buyer account.{" "}
+          <button type="button" onClick={toLogin} className="rounded-sm text-[#393b3d] underline-offset-2 hover:underline">
+            Log in
+          </button>
+        </p>
+      ) : null}
     </div>
   );
 
-  /**
-   * Start screen (developer request, 29 Nov 2026): the question centred, the
-   * search box right under it in the middle of the screen, the quick
-   * actions under the box.
-   */
+  /** Start screen, at the bottom of the panel as in the reference: the grey serif question, then the chips. */
   const startScreen = (
-    <div className="flex w-full flex-col items-center">
-      {/* The Muhrak AI logo, moved here from the navbar (developer request, 7 Dec 2026): the dot mark and "muhrak ai", black. */}
-      <AiLogo className="mb-4 text-[20px] text-ink sm:mb-6 sm:text-[26px]" />
-      {/* 36 px like the reference the developer gave (29 Nov 2026); 24 px on phones. */}
-      <h1 className="text-center font-ai-serif text-[24px] leading-[1.2] tracking-[-0.01em] text-[#8b8d96] sm:text-[36px]">Which part do you need?</h1>
-      <div className="mt-6 w-full sm:mt-11">{composer}</div>
-      {/* Quick actions under the search box: chips in a row on phones, a list (icon and text) from sm up (29 Nov 2026). */}
-      <ul aria-label="Quick actions" className="mx-auto mt-5 flex w-full max-w-[660px] flex-wrap justify-center gap-2 sm:mt-6 sm:flex-col sm:items-start sm:gap-1 sm:pl-[7px]">
+    <div className="flex w-full flex-col items-start">
+      <h2 className="font-[family-name:var(--font-ai-question)] text-[28px] leading-[1.15] tracking-[-0.01em] text-[#8d8e90] sm:text-[34px]">Which part do you need?</h2>
+      <ul aria-label="Quick actions" className="mt-4 flex flex-wrap gap-2 sm:mt-5 sm:gap-2.5">
         {photoOff ? (
-          <li className="px-4 py-3 text-center text-sm leading-normal text-ink-tertiary sm:text-left sm:text-base">Photo search is not available right now. Type the part number or name above.</li>
+          <li className="py-2 text-sm leading-normal text-[#606163] sm:text-base">Photo search is not available right now. Type the part number or name below.</li>
         ) : (
           <>
             <li className="hidden pointer-coarse:block">
               <button type="button" onClick={() => choosePhoto(true)} className={quickAction}>
-                <Camera aria-hidden className={quickIcon} />
                 Take a photo
               </button>
             </li>
             <li>
               <button type="button" onClick={() => choosePhoto(false)} className={quickAction}>
-                <ImageIcon aria-hidden className={quickIcon} />
-                <Label phone="Upload photos" full="Upload photos of the part" />
+                Upload photos
               </button>
             </li>
           </>
         )}
         <li>
           <button type="button" onClick={() => textRef.current?.focus()} className={quickAction}>
-            <Hash aria-hidden className={quickIcon} />
-            <Label phone="Part number" full="Type a part number" />
+            Type a part number
           </button>
         </li>
         <li>
           <Link href="/sellers" className={quickAction}>
-            <Store aria-hidden className={quickIcon} />
-            <Label phone="Verified sellers" full="Browse verified sellers" />
+            Verified sellers
           </Link>
         </li>
       </ul>
@@ -599,22 +580,31 @@ export function MuhrakAiPage() {
       onDrop={onDrop}
       className="relative isolate flex min-h-svh flex-col bg-white font-ai text-ink"
     >
-      <Glow />
       <AiHeader />
 
-      <main className="mx-auto flex w-full max-w-[840px] flex-1 flex-col px-4 sm:px-8">
-        {idle ? null : <h1 className="sr-only">Muhrak AI</h1>}
-        <div className={cn("flex flex-1 flex-col pb-6", idle ? "justify-center pt-6 pb-16 sm:pb-24" : "pt-8 sm:pt-14")} aria-live="polite">
-          {idle ? startScreen : body}
-          {error ? (
-            <p role="alert" className="mt-4 text-sm leading-normal text-destructive">
-              {error}
-            </p>
-          ) : null}
-        </div>
+      <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-5">
+        {/* Top left, as in the reference: the name and one short line. */}
+        <header className="px-4 pt-4 pb-6 sm:px-12 sm:pt-8 sm:pb-11">
+          <h1 className="text-[26px] leading-none text-[#393b3d] sm:text-[34px]">
+            <AiLogo />
+          </h1>
+          <p className="mt-2 text-[15px] leading-snug text-[#606163] sm:mt-2.5 sm:text-[17px]">Find a part from a photo or its part number.</p>
+        </header>
 
-        {/* After a search the composer stays at the bottom of the screen; on the start screen it sits in the middle. */}
-        {idle ? null : <div className="sticky bottom-0 z-10 pt-3 pb-5 sm:pb-8">{composer}</div>}
+        {/* The panel with the reference's pastel glow; everything happens inside it. */}
+        <section className="relative isolate flex flex-1 flex-col rounded-[36px] px-3.5 shadow-[0_0_0_1px_rgba(40,44,52,0.025),0_4px_40px_-8px_rgba(40,44,52,0.06)] sm:rounded-[56px] sm:px-6">
+          <PanelGlow />
+          <div className={cn("flex flex-1 flex-col pb-5 sm:pb-6", idle ? "justify-end pt-24 sm:pt-40" : "pt-6 sm:pt-10")} aria-live="polite">
+            {idle ? startScreen : body}
+            {error ? (
+              <p role="alert" className="mt-4 text-sm leading-normal text-destructive">
+                {error}
+              </p>
+            ) : null}
+          </div>
+          {/* The input row stays at the bottom of the panel (and of the screen while results scroll). */}
+          <div className="sticky bottom-0 z-10 pb-3.5 sm:pb-6">{composer}</div>
+        </section>
       </main>
 
       {dragging ? <div aria-hidden className="pointer-events-none fixed inset-3 z-30 rounded-[32px] border-2 border-dashed border-sky-azure/70 bg-sky-light/10" /> : null}
@@ -829,13 +819,19 @@ function PhotoViewer({ urls, start, onClose }: { urls: string[]; start: number; 
   );
 }
 
-/** The soft glow of the reference, in the buyer blues only: low on the screen, behind the composer. */
-function Glow() {
+/**
+ * The panel's glow, in the reference's own colours (sampled from "muhrak ai theme"): pink at the upper left
+ * and right edges, yellow and green low on the left, cyan, blue and violet low on the right; white in the
+ * middle and a soft white rim round the edge.
+ */
+function PanelGlow() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 -z-10 h-[75vh]">
-      <div className="absolute inset-0 bg-[radial-gradient(45%_60%_at_8%_95%,rgba(132,201,232,0.34),transparent_70%),radial-gradient(45%_60%_at_92%_90%,rgba(87,127,186,0.26),transparent_70%),radial-gradient(60%_45%_at_50%_105%,rgba(99,182,226,0.30),transparent_75%)]" />
-      {/* Fades into white at the top, as in the reference. */}
-      <div className="absolute inset-x-0 top-0 h-1/2 bg-linear-to-b from-white to-transparent" />
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-white">
+      <div className="absolute inset-0 bg-[radial-gradient(34%_34%_at_0%_34%,#fbe3e8,transparent_75%),radial-gradient(30%_32%_at_100%_46%,#fbe4ea,transparent_75%),radial-gradient(44%_36%_at_0%_80%,#f8f5d8,transparent_75%),radial-gradient(40%_34%_at_30%_100%,#d6f8de,transparent_75%),radial-gradient(34%_34%_at_60%_100%,#d6f0f9,transparent_75%),radial-gradient(40%_40%_at_82%_88%,#d0e0fa,transparent_75%),radial-gradient(32%_36%_at_100%_74%,#d8d4f5,transparent_75%)]" />
+      {/* White top and middle, as in the reference. */}
+      <div className="absolute inset-0 bg-[radial-gradient(70%_50%_at_45%_20%,#fff_40%,rgba(255,255,255,0)_100%)]" />
+      {/* The soft white rim. */}
+      <div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0_18px_6px_#fff]" />
     </div>
   );
 }
