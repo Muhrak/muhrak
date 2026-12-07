@@ -1536,6 +1536,12 @@ standalone apps, all frontend in `apps/web`, all backend in `apps/api`
   centred together), its top is level with the text beside it, and the photo
   background is white by default (buyer and seller side, products and Garage posts).
 
+### Smaller Muhrak logo (Mon 7 Dec, developer request)
+Navbar logo on the buyer and seller sides (and in the phone menu):
+132px wide from `sm` up (was 156), 100px on phones (was 112). Admin
+login: 190px on the left panel (was 234, "Admin Console" 18px), 132px on
+phones (was 156).
+
 ### Muhrak AI page in the "muhrak ai theme" reference (Mon 7 Dec, developer request)
 `/ai` now follows `refs/muhrak ai/muhrak ai theme.jpeg` exactly, as asked
 ("don't touch the colours, position of the elements"): the logo

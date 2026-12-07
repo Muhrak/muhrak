@@ -172,11 +172,11 @@ function AdminMark({ tone, size = "normal" }: { tone: "light" | "dark"; size?: "
       <Image
         src={tone === "light" ? "/portal/muhrak-logo-white.svg" : "/auth/muhrak-logo.svg"}
         alt="Muhrak"
-        width={large ? 234 : 156}
-        height={large ? 45 : 30}
+        width={large ? 190 : 132}
+        height={large ? 36 : 25}
         priority
       />
-      <p className={cn("bg-admin-gradient bg-clip-text leading-[normal] font-extrabold text-transparent italic", large ? "text-xl" : "text-sm")}>Admin Console</p>
+      <p className={cn("bg-admin-gradient bg-clip-text leading-[normal] font-extrabold text-transparent italic", large ? "text-lg" : "text-[13px]")}>Admin Console</p>
     </div>
   );
 }

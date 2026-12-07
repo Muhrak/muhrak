@@ -172,7 +172,7 @@ function MobileMenu({ user, side }: { user: PublicUser | null; side: LandingSide
 
           <div className="relative flex items-center px-4 py-5 sm:px-12">
             <Link href={side === "seller" ? "/sell" : "/"} onClick={close} aria-label="Muhrak home" className={cn("flex rounded-sm", focus)}>
-              <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={156.357} height={29.8588} className="h-auto w-[112px] sm:w-[156px]" />
+              <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={156.357} height={29.8588} className="h-auto w-[100px] sm:w-[132px]" />
             </Link>
             <div className="flex-1" />
             <button
