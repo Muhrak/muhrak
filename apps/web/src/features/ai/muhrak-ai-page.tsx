@@ -26,8 +26,8 @@ import { startIdentification, useAiAvailable, useBuyerIdentification, useBuyerId
 import { useBackdropClose } from "@/components/ui/use-backdrop-close";
 
 /**
- * /ai: Muhrak AI (Day 8). Colours follow the developer's reference
- * "refs/muhrak ai/muhrak ai theme" (7 Dec 2026): its soft pastel glow over
+ * /ai: Muhrak AI (Day 8). Layout from the developer's reference
+ * "refs/muhrak ai/muhrak ai theme" (7 Dec 2026): a soft light blue glow over
  * the whole page; at the bottom, the Muhrak AI logo and a short line, grey
  * chips, then a white input pill and a round white photo button beside it.
  *
@@ -503,19 +503,19 @@ export function MuhrakAiPage() {
           {/* Opens the rear camera on phones; each photo taken joins the tray. */}
           <PhotoInput inputRef={cameraRef} camera onFiles={addPhotos} />
         </form>
-        {/* The round button of the reference, here for photos (in the reference's blue-violet). */}
+        {/* The round button of the reference, here for photos (light blue, like the page). */}
         <button
           type="button"
           onClick={() => choosePhoto(false)}
           disabled={busy || photoOff || trayFull}
           aria-label={picked.length > 0 ? "Add another photo" : "Search with photos"}
           title={picked.length > 0 ? "Add another photo" : `Search with up to ${AI_MAX_PHOTOS} photos`}
-          className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-white text-[#586ba5] shadow-[0_12px_32px_-14px_rgba(40,44,52,0.16),inset_0_0_0_1px_rgba(40,44,52,0.04)] transition-colors outline-none hover:bg-[#fafafc] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:size-14"
+          className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-white text-[#3d7ab8] shadow-[0_12px_32px_-14px_rgba(40,44,52,0.16),inset_0_0_0_1px_rgba(40,44,52,0.04)] transition-colors outline-none hover:bg-[#fafafc] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:size-14"
         >
           {busy ? (
             <Loader2 aria-hidden className="size-5 animate-spin" />
           ) : (
-            <Camera aria-hidden className="size-5 fill-[#bec6ed]" strokeWidth={1.75} />
+            <Camera aria-hidden className="size-5 fill-[#cfe6f7]" strokeWidth={1.75} />
           )}
         </button>
       </div>
@@ -824,16 +824,15 @@ function PhotoViewer({ urls, start, onClose }: { urls: string[]; start: number; 
 }
 
 /**
- * The reference's glow, over the whole page (developer request, 7 Dec 2026: the theme on the entire page, not
- * in one card). Colours sampled from "muhrak ai theme": pink at the upper left and right edges, yellow and
- * green low on the left, cyan, blue and violet low on the right, white at the top and in the middle. Fixed,
- * so it stays put while results scroll.
+ * The page's glow over the whole page, in light blue only (developer request, 7 Dec 2026: one light blue
+ * instead of the reference's many colours; the buyer side's sky blues). Soft at the sides, stronger low
+ * on the page, white at the top and in the middle. Fixed, so it stays put while results scroll.
  */
 function PageGlow() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-white">
-      <div className="absolute inset-0 bg-[radial-gradient(30%_34%_at_0%_42%,#fbe3e8,transparent_75%),radial-gradient(26%_32%_at_100%_52%,#fbe4ea,transparent_75%),radial-gradient(40%_36%_at_0%_86%,#f8f5d8,transparent_75%),radial-gradient(38%_32%_at_30%_100%,#d6f8de,transparent_75%),radial-gradient(32%_32%_at_60%_100%,#d6f0f9,transparent_75%),radial-gradient(38%_40%_at_84%_92%,#d0e0fa,transparent_75%),radial-gradient(28%_36%_at_100%_80%,#d8d4f5,transparent_75%)]" />
-      {/* White top and middle, as in the reference. */}
+      <div className="absolute inset-0 bg-[radial-gradient(30%_34%_at_0%_42%,#e6f3fb,transparent_75%),radial-gradient(26%_32%_at_100%_52%,#e6f3fb,transparent_75%),radial-gradient(40%_36%_at_0%_86%,#d9eef9,transparent_75%),radial-gradient(38%_32%_at_30%_100%,#d3ebf8,transparent_75%),radial-gradient(32%_32%_at_60%_100%,#cfe8f7,transparent_75%),radial-gradient(38%_40%_at_84%_92%,#d3e9f8,transparent_75%),radial-gradient(28%_36%_at_100%_80%,#dcedf9,transparent_75%)]" />
+      {/* White top and middle. */}
       <div className="absolute inset-0 bg-[radial-gradient(70%_55%_at_50%_22%,#fff_40%,rgba(255,255,255,0)_100%)]" />
     </div>
   );
