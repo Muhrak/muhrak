@@ -1593,6 +1593,11 @@ it stays.
   the pile, in zoomed units. Checked on screen at 1440 × 900: buyer
   dashboard, Messenger and Orders fit with no extra scrollbar; admin Orders.
 
+### Seller landing: the hero wordmarks are back (Mon 7 Dec, developer request)
+The 10 seller wordmarks under the hero (each in its own font, Figma
+positions) are restored as they were before 1e76a69: all 10 on desktop,
+9 on tablets, 4 on phones.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,
