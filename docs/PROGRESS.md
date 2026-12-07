@@ -1557,6 +1557,8 @@ background is already white, busy (not one colour), or the same colour as
 the part (more than 92% of the photo would be filled). Built with sharp's raw
 pixels, no new dependency, no AI call. Photos uploaded before this keep
 their background. Tests in `photo.test.ts`.
+The seller Products list shows each thumbnail on a white tile with a thin
+border (was grey), to match.
 
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages

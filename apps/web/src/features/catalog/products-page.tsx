@@ -209,7 +209,7 @@ function ProductTable({
         {items.map((item) => (
           <li key={item.id} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0 md:h-[66px] md:gap-4 md:py-0">
             <Link href={`/seller/products/${item.id}`} className={cn("flex min-w-0 flex-1 items-center gap-3 rounded-[10px]", focusRing)}>
-              <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#ededf0]">
+              <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line bg-white">
                 {item.coverThumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- public photo thumbnail, fixed size
                   <img src={item.coverThumbUrl} alt="" className="size-full object-contain" />
