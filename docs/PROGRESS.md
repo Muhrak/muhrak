@@ -1688,6 +1688,20 @@ Orders, Messages, Products (manufacturers: Messages, Products, Company
 profile). On phones the two buttons share a row. Checked at 1440 × 900 and
 390 × 844.
 
+### Day 20: launch check (Tue 8 Dec)
+- Code side ready: no placeholder numbers left, legal pages (terms,
+  privacy, cancellation) live, logos and covers re-encoded on upload.
+- **No cookie banner needed (developer question):** only essential
+  cookies (one sign-in cookie per side, the 10-minute Google sign-in
+  cookie) and small browser settings; no analytics, ad pixels or trackers.
+  The privacy page's Cookies section now names the Google cookie and the
+  Notifications switch. Adding analytics or an ad pixel later means a
+  consent banner first (or a cookie-free tool).
+- Left for the developer before opening the site: the actions in "Open
+  items" (rotate the Stream and Google secrets, Railway backups, DMARC,
+  the Day 19 run on the live site from `docs/DAY19-CHECKLIST.md`), then
+  load the first sellers and watch the error emails, orders and AI cost.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,

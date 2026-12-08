@@ -101,9 +101,10 @@ const sections: LegalSection[] = [
     title: "Cookies and your browser",
     body: (
       <p>
-        We use one essential cookie per side (buyer, seller, admin) to keep you signed in securely; scripts on the page cannot read it. Your browser
-        also keeps a few small settings, such as who is signed in on that side and whether message sounds are on. We do not use advertising or
-        tracking cookies, so there is nothing to opt out of.
+        We use one essential cookie per side (buyer, seller, admin) to keep you signed in securely; scripts on the page cannot read it. When you
+        choose &quot;Continue with Google&quot;, a second essential cookie protects that sign-in step and expires within 10 minutes. Your browser also
+        keeps a few small settings, such as who is signed in on that side and whether notifications are on. We do not use analytics, advertising or
+        tracking cookies, so there is nothing to opt out of and no cookie banner.
       </p>
     ),
   },
