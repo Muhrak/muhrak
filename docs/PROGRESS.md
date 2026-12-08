@@ -1608,6 +1608,15 @@ dark sidebars use `.scrollbar-on-dark` (light thumb). The old per-element
 `[scrollbar-color]` / `[scrollbar-width]` classes on the sheets and the
 product form were removed. Checked on screen in Chrome at 1440 × 900.
 
+### Buyer Centre actions in buyer blue (Tue 8 Dec, developer request)
+`[data-side="buyer"] { --side-accent: #2c6db3 }` in globals.css: every main
+button in the Buyer Centre that uses `bg-side-accent` (Ask Muhrak AI,
+confirm quotation, confirm order, received, settings, workspace buttons)
+is now blue instead of navy, as the Seller Centre uses orange. #2c6db3
+gives white text 5.3:1. "Open chat with <seller>" on a request is now a
+solid blue button. "Send anyway" (contact-details warning) stays dark on
+purpose: it should not look like the main action.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,

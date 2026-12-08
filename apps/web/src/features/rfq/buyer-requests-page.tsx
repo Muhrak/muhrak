@@ -245,7 +245,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
       <Link
         href={`/buyer/messages?rfq=${encodeURIComponent(rfq.id)}`}
-        className={cn("w-fit rounded-full border border-line px-5 py-2.5 text-[15px] font-medium text-text-strong hover:bg-black/4", focusRing)}
+        className={cn("w-fit rounded-full bg-side-accent px-5 py-2.5 text-[15px] font-semibold text-white hover:opacity-90", focusRing)}
       >
         Open chat with {rfq.seller.companyName}
       </Link>

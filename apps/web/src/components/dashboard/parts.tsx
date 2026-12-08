@@ -42,7 +42,7 @@ export function OutlinePillLink({ href, onDark = false, children }: { href: stri
   );
 }
 
-/** `accent` is the side colour: orange for sellers, navy for buyers. */
+/** `accent` is the side colour: orange for sellers, blue for buyers. */
 export function SolidPillLink({ href, icon, children }: { href: string; icon?: IconName; children: ReactNode }) {
   return (
     <Link
