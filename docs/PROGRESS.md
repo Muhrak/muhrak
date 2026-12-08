@@ -1697,6 +1697,10 @@ height (top 3 parts, bottom 1 part), and below 760 px tall the title and
 steps get smaller so they always fit. Phones unchanged. Checked at
 1920 × 900, 1440 × 820 and 1366 × 650 (scrolled to the bottom).
 
+### Sign-up and login on phones: bigger logo (Tue 8 Dec, developer request)
+The Muhrak logo above the form on phones is a little bigger (156 to 180 px
+wide); the desktop panel logo is unchanged. Checked at 390 × 844.
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

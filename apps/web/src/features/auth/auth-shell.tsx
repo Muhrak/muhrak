@@ -78,7 +78,7 @@ export function AuthShell({ panelTitle, panelDescription, steps, title, descript
         {/* Seller: the seller hero's own glows (developer request, 7 Dec 2026). */}
         {admin ? <AdminMobileGlow /> : side === "seller" ? <SellerHeroGlow className="lg:hidden" /> : <MobileGlow edge="top" className="h-[300px]" palette={side} />}
         <div className="relative flex w-full max-w-[420px] flex-col items-center lg:my-auto">
-          <div className="mb-8 lg:hidden">{admin ? <AdminMark tone="light" /> : <MuhrakLogo />}</div>
+          <div className="mb-8 lg:hidden">{admin ? <AdminMark tone="light" /> : <MuhrakLogo large />}</div>
           <h1 className={cn("text-center text-[32px] leading-[normal] tracking-[-0.02em]", admin ? "text-white" : "text-ink")}>{title}</h1>
           {description ? <p className="mt-2.5 text-center text-sm leading-[normal] text-ink-tertiary">{description}</p> : null}
           <div className="mt-7 w-full">{children}</div>
@@ -181,10 +181,11 @@ function AdminMark({ tone, size = "normal" }: { tone: "light" | "dark"; size?: "
   );
 }
 
-function MuhrakLogo() {
+/** `large`: the phone header above the form (developer request, 8 Dec 2026: a little bigger, about 15%). */
+function MuhrakLogo({ large = false }: { large?: boolean }) {
   return (
     <Link href="/" aria-label="Muhrak home" className="flex rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-      <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={156.357} height={29.8588} priority />
+      <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={156.357} height={29.8588} priority className={large ? "h-auto w-[180px]" : undefined} />
     </Link>
   );
 }
