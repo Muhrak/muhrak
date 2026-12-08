@@ -30,10 +30,10 @@ interface AuthShellProps {
 export function AuthShell({ panelTitle, panelDescription, steps, title, description, side = "buyer", children }: AuthShellProps) {
   const admin = side === "admin";
   return (
-    <div className={cn("grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[640fr_784fr] lg:py-4 lg:pl-4", admin && "bg-sidebar-bg text-white")}>
+    <div className={cn("grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:h-dvh lg:grid-cols-[640fr_784fr] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:py-4 lg:pl-4", admin && "bg-sidebar-bg text-white")}>
       <aside
         className={cn(
-          "relative hidden overflow-hidden rounded-[24px] border bg-canvas lg:sticky lg:top-4 lg:grid lg:h-[calc(100dvh-2rem)] lg:grid-rows-[minmax(96px,429px)_auto_1fr]",
+          "relative hidden overflow-hidden rounded-[24px] border bg-canvas lg:grid lg:h-full lg:grid-rows-[minmax(56px,3fr)_auto_minmax(32px,1fr)]",
           side === "buyer" ? "border-glass-edge" : admin ? "border-white/6 bg-sidebar-bg" : "border-black/6",
         )}
       >
@@ -41,10 +41,10 @@ export function AuthShell({ panelTitle, panelDescription, steps, title, descript
 
         <div className={cn("relative flex flex-col items-center px-6 text-center", admin ? "row-span-3 justify-center" : "row-start-2")}>
           {admin ? <AdminMark tone="light" size="large" /> : <MuhrakLogo />}
-          {panelTitle ? <p className="mt-7 text-[40px] leading-[normal] tracking-[-0.02em] text-ink">{panelTitle}</p> : null}
+          {panelTitle ? <p className="mt-7 text-[40px] leading-[normal] tracking-[-0.02em] text-ink [@media(max-height:760px)]:mt-5 [@media(max-height:760px)]:text-[32px]">{panelTitle}</p> : null}
           {panelDescription ? <p className="mt-3.5 w-[330px] text-base leading-normal text-ink-secondary">{panelDescription}</p> : null}
           {steps ? (
-            <ol className="mt-9 flex w-[320px] flex-col gap-2.5 text-left">
+            <ol className="mt-9 flex w-[320px] flex-col gap-2.5 text-left [@media(max-height:760px)]:mt-6 [@media(max-height:760px)]:gap-2">
               {steps.map((step, index) => {
                 const current = index === 0;
                 return (
@@ -73,11 +73,11 @@ export function AuthShell({ panelTitle, panelDescription, steps, title, descript
         </div>
       </aside>
 
-      <main className="relative flex items-center justify-center overflow-hidden px-4 py-12">
+      <main className="relative flex items-center justify-center overflow-hidden px-4 py-12 lg:min-h-0 lg:items-start lg:overflow-y-auto">
         {/* Phones (panel hidden): the same top band as the mobile landing hero, in this side palette. */}
         {/* Seller: the seller hero's own glows (developer request, 7 Dec 2026). */}
         {admin ? <AdminMobileGlow /> : side === "seller" ? <SellerHeroGlow className="lg:hidden" /> : <MobileGlow edge="top" className="h-[300px]" palette={side} />}
-        <div className="relative flex w-full max-w-[420px] flex-col items-center">
+        <div className="relative flex w-full max-w-[420px] flex-col items-center lg:my-auto">
           <div className="mb-8 lg:hidden">{admin ? <AdminMark tone="light" /> : <MuhrakLogo />}</div>
           <h1 className={cn("text-center text-[32px] leading-[normal] tracking-[-0.02em]", admin ? "text-white" : "text-ink")}>{title}</h1>
           {description ? <p className="mt-2.5 text-center text-sm leading-[normal] text-ink-tertiary">{description}</p> : null}

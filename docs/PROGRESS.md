@@ -1688,6 +1688,15 @@ Orders, Messages, Products (manufacturers: Messages, Products, Company
 profile). On phones the two buttons share a row. Checked at 1440 × 900 and
 390 × 844.
 
+### Sign-up and login: the left panel stays still (Tue 8 Dec, developer report)
+On desktop the page scrolled as a whole when the form was taller than the
+screen, so the left panel slid up. Now the auth layout (`auth-shell.tsx`,
+buyer, seller and admin) is locked to the screen height: only the form
+column scrolls, the panel never moves. The panel's spacing scales with the
+height (top 3 parts, bottom 1 part), and below 760 px tall the title and
+steps get smaller so they always fit. Phones unchanged. Checked at
+1920 × 900, 1440 × 820 and 1366 × 650 (scrolled to the bottom).
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.
