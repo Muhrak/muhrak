@@ -1724,7 +1724,8 @@ Products, with the count), **About**, **Data Room**, **Model list**,
 card; it shows only on About. Data Room, Model list and Distributor list
 are UI only: each shows "Nothing here yet" with what will appear there (no
 sample data); no API or database yet, the developer will say what comes
-next. URLs: `?tab=overview` (About, kept for old links), `data-room`,
+next. Later the same day the About tab was renamed **Overview** (developer
+request; its card heading still reads "About <company>"). URLs: `?tab=overview` (About, kept for old links), `data-room`,
 `models`, `distributors`. On phones the tab row scrolls sideways. Checked
 at 1440 × 900 and 390 × 844 with a faked store response (no local sellers).
 

@@ -30,11 +30,11 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { month: "long", year: "nume
  * Store page sections (developer request, 8 Dec 2026), the same for parts
  * sellers and manufacturers. Data Room, Model list and Distributor list are UI
  * only for now: each shows an empty state until its data exists. "overview"
- * stays the About tab's URL value so old links keep working.
+ * is the Overview tab (named About until 8 Dec 2026).
  */
 const TABS = [
   { id: "products", label: "Product list" },
-  { id: "overview", label: "About" },
+  { id: "overview", label: "Overview" },
   { id: "data-room", label: "Data Room" },
   { id: "models", label: "Model list" },
   { id: "distributors", label: "Distributor list" },
