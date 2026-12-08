@@ -1708,6 +1708,14 @@ browser only: a mismatch shows "Passwords do not match" on that field and
 nothing is sent; the API still receives the password once (no API or
 schema change). Checked at 1440 × 900 and 390 × 844.
 
+### Buyer sign-up: one form, no Individual / Company switch (Tue 8 Dec, developer decision)
+Buyers are all treated the same: the Individual / Company tabs are gone and
+every buyer signs up with first name, last name, email, password and
+confirm password (plus Continue with Google). The old
+`/buyer/signup/company` link redirects (308) to `/buyer/signup`. The
+company form in `signup-form.tsx` is now seller-only. No API change (a
+buyer never had a company field there).
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

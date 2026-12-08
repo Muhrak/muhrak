@@ -17,8 +17,6 @@ import { SignedOutOnly } from "./guards";
 import { LOGIN_PATH } from "./paths";
 import { VerifyCodeStep } from "./verify-email";
 
-export type AccountType = "individual" | "company";
-
 const credentials = registerSchema.pick({ email: true, password: true });
 const PASSWORD_HINT = "Must be at least 10 characters.";
 
@@ -48,27 +46,25 @@ const companySchema = credentials
   .refine(passwordsMatch, mismatch);
 
 /**
- * Buyer sign-up from Figma "Buyer – Sign up (Individual / Company) (Light)".
+ * Buyer sign-up from Figma "Buyer – Sign up (Individual) (Light)": one form for
+ * every buyer (developer decision, 8 Dec 2026: no Individual / Company switch;
+ * a business buyer signs up the same way).
  * Seller sign-up follows "Seller – Sign up", in the light style, with the
  * design's "Parts seller / Manufacturer" switch (developer decision, 6 Dec
  * 2026: manufacturers are a second kind of seller account, chosen here and
  * fixed).
  */
-export function SignupForm(props: { side: "buyer"; accountType: AccountType } | { side: "seller" }) {
-  const seller = props.side === "seller";
+export function SignupForm({ side }: { side: "buyer" | "seller" }) {
+  const seller = side === "seller";
   const [sellerKind, setSellerKind] = useState<SellerKind>("seller");
   return (
-    <SignedOutOnly side={props.side}>
+    <SignedOutOnly side={side}>
       <div className="flex flex-col">
-        {props.side === "buyer" ? (
-          <div className="mb-5">
-            <AccountTypeTabs current={props.accountType} />
-          </div>
-        ) : (
+        {seller ? (
           <div className="mb-5">
             <SellerKindSwitch value={sellerKind} onChange={setSellerKind} />
           </div>
-        )}
+        ) : null}
         {seller ? null : (
           <>
             <GoogleButton />
@@ -78,49 +74,16 @@ export function SignupForm(props: { side: "buyer"; accountType: AccountType } | 
           </>
         )}
         <div className={seller ? undefined : "mt-5"}>
-          {props.side === "buyer" && props.accountType === "individual" ? (
-            <IndividualForm />
-          ) : (
-            <CompanyForm role={props.side} sellerKind={sellerKind} />
-          )}
+          {seller ? <CompanyForm sellerKind={sellerKind} /> : <IndividualForm />}
         </div>
         <p className="mt-6 text-center text-sm leading-[normal] text-ink/80">
           {seller ? "Already selling on Muhrak?" : "Already have an account?"}{" "}
-          <Link href={LOGIN_PATH[props.side]} className="font-medium text-ink hover:underline">
+          <Link href={LOGIN_PATH[side]} className="font-medium text-ink hover:underline">
             Log in
           </Link>
         </p>
       </div>
     </SignedOutOnly>
-  );
-}
-
-function AccountTypeTabs({ current }: { current: AccountType }) {
-  const tabs = [
-    { value: "individual", label: "Individual", href: "/buyer/signup" },
-    { value: "company", label: "Company", href: "/buyer/signup/company" },
-  ] as const;
-  return (
-    <nav aria-label="Account type" className="flex gap-1 rounded-full border border-black/9 bg-black/4 p-1">
-      {tabs.map((tab) => {
-        const active = tab.value === current;
-        return (
-          <Link
-            key={tab.value}
-            href={tab.href}
-            replace
-            scroll={false}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex h-[38px] flex-1 items-center justify-center rounded-full text-sm leading-[normal] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              active ? "bg-ink text-white" : "text-ink-secondary hover:text-ink",
-            )}
-          >
-            {tab.label}
-          </Link>
-        );
-      })}
-    </nav>
   );
 }
 
@@ -245,8 +208,8 @@ function IndividualForm() {
   );
 }
 
-function CompanyForm({ role, sellerKind = "seller" }: { role: "buyer" | "seller"; sellerKind?: SellerKind }) {
-  const seller = role === "seller";
+/** Seller sign-up (parts seller or manufacturer). */
+function CompanyForm({ sellerKind }: { sellerKind: SellerKind }) {
   const {
     register,
     handleSubmit,
@@ -265,7 +228,7 @@ function CompanyForm({ role, sellerKind = "seller" }: { role: "buyer" | "seller"
     if (email) setValue("email", email.slice(0, 254));
   }, [setValue]);
 
-  if (mutation.isSuccess) return <VerifyCodeStep email={mutation.variables.email} side={role} />;
+  if (mutation.isSuccess) return <VerifyCodeStep email={mutation.variables.email} side="seller" />;
 
   return (
     <form
@@ -273,7 +236,7 @@ function CompanyForm({ role, sellerKind = "seller" }: { role: "buyer" | "seller"
       noValidate
       className="flex flex-col"
       onSubmit={handleSubmit(({ companyName, email, password }) =>
-        mutation.mutate({ role, fullName: companyName, email, password, ...(seller ? { sellerKind } : {}) }),
+        mutation.mutate({ role: "seller", fullName: companyName, email, password, sellerKind }),
       )}
     >
       <div className="flex flex-col gap-[18px]">
@@ -282,7 +245,7 @@ function CompanyForm({ role, sellerKind = "seller" }: { role: "buyer" | "seller"
             id="companyName"
             label="Company name"
             autoComplete="organization"
-            placeholder={seller ? (sellerKind === "manufacturer" ? "eg. Al Noor Industries" : "eg. Al Noor Spare Parts") : "eg. Al Hadi Garage"}
+            placeholder={sellerKind === "manufacturer" ? "eg. Al Noor Industries" : "eg. Al Noor Spare Parts"}
             error={errors.companyName?.message}
             {...register("companyName")}
           />
@@ -300,7 +263,7 @@ function CompanyForm({ role, sellerKind = "seller" }: { role: "buyer" | "seller"
           label="Work email"
           type="email"
           autoComplete="email"
-          placeholder={seller ? "eg. ahmed@alnoorparts.om" : "eg. khalid@alhadigarage.om"}
+          placeholder="eg. ahmed@alnoorparts.om"
           error={errors.email?.message}
           {...register("email")}
         />
