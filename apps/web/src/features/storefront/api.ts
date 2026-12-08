@@ -8,6 +8,7 @@ import {
   sellerProductsResponseSchema,
   type SellerDirectoryQuery,
 } from "@/schemas";
+import { apiProductFilters, type ProductFilterValues } from "./product-filters";
 import { apiRequest } from "@/lib/api";
 
 /** Public storefront data (no sign-in; nothing personal). */
@@ -40,12 +41,13 @@ export function usePublicSeller(id: string) {
   });
 }
 
-export function useSellerProducts(id: string, query: { category?: string; page: number }) {
+export function useSellerProducts(id: string, query: { category?: string; page: number; filters?: ProductFilterValues }) {
   return useQuery({
     queryKey: ["storefront", "seller-products", id, query],
     queryFn: async () => {
       const params = new URLSearchParams({ page: String(query.page) });
       if (query.category) params.set("category", query.category);
+      if (query.filters) apiProductFilters(params, query.filters);
       return apiRequest(`/v1/sellers/${encodeURIComponent(id)}/products?${params}`, sellerProductsResponseSchema);
     },
     placeholderData: keepPreviousData,

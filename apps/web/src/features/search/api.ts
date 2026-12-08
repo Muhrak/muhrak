@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { partSearchResponseSchema } from "@/schemas";
 import { apiRequest } from "@/lib/api";
+import { apiProductFilters, type ProductFilterValues } from "@/features/storefront/product-filters";
 
 /**
  * Public part search (no sign-in; nothing personal). `q` alone is the
@@ -14,6 +15,7 @@ export interface PartSearchParams {
   partNumber?: string;
   machine?: string;
   category?: string;
+  filters?: ProductFilterValues;
   page: number;
 }
 
@@ -31,6 +33,7 @@ export function usePartSearch(query: PartSearchParams, enabled = true) {
       if (query.partNumber?.trim()) params.set("partNumber", query.partNumber.trim());
       if (query.machine?.trim()) params.set("machine", query.machine.trim());
       if (query.category) params.set("category", query.category);
+      if (query.filters) apiProductFilters(params, query.filters);
       return apiRequest(`/v1/parts?${params}`, partSearchResponseSchema);
     },
     enabled: enabled && canSearch(query),

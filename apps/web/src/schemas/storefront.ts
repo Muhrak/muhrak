@@ -1,5 +1,15 @@
 import { z } from "zod";
-import { productAvailabilitySchema, productConditionSchema, productPartSourceSchema, productUnitSchema } from "./catalog";
+import {
+  CONDITION_LABELS,
+  PACK_UNITS,
+  PART_SOURCE_LABELS,
+  productAvailabilitySchema,
+  productConditionSchema,
+  productPartSourceSchema,
+  productUnitSchema,
+  UNIT_LABELS,
+  warrantyLabel,
+} from "./catalog";
 import { moneySchema } from "./money-schema";
 import { mapPinSchema } from "./seller";
 
@@ -89,7 +99,29 @@ export type PublicSeller = z.infer<typeof publicSellerSchema>;
 export const publicSellerResponseSchema = z.object({ seller: publicSellerSchema });
 export type PublicSellerResponse = z.infer<typeof publicSellerResponseSchema>;
 
-export const sellerProductsQuerySchema = z.object({
+/**
+ * Buyer filters (8 Dec 2026), on a store's product list and on part search:
+ * part type, condition, brand (who made it), machine make, availability.
+ * Blank values count as not given.
+ */
+const filterText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((value) => (value ? value : undefined))
+    .optional();
+
+export const productFiltersSchema = z.object({
+  partSource: productPartSourceSchema.optional(),
+  condition: productConditionSchema.optional(),
+  brand: filterText(60),
+  make: filterText(40),
+  availability: productAvailabilitySchema.optional(),
+});
+export type ProductFilters = z.infer<typeof productFiltersSchema>;
+
+export const sellerProductsQuerySchema = productFiltersSchema.extend({
   category: z.string().uuid().optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
@@ -101,8 +133,11 @@ export const publicProductCardSchema = z.object({
   partNumber: z.string().nullable(),
   categoryName: z.string(),
   condition: productConditionSchema,
+  /** Part type badge (Genuine / Aftermarket; "other" shows none). */
+  partSource: productPartSourceSchema,
   price: moneySchema.nullable(),
   unit: productUnitSchema,
+  unitsPerPack: z.number().int(),
   /** First machine it fits, e.g. "Kobelco SK380" (pre-fills the quote request). */
   fitment: z.string().nullable(),
   /** Null stock = not tracked. */
@@ -124,21 +159,89 @@ export const publicProductDetailSchema = z.object({
   name: z.string(),
   partNumbers: z.array(z.string()),
   brand: z.string().nullable(),
-  partSource: productPartSourceSchema.nullable(),
+  partSource: productPartSourceSchema,
   categoryName: z.string(),
   condition: productConditionSchema,
   price: moneySchema.nullable(),
   unit: productUnitSchema,
+  unitsPerPack: z.number().int(),
+  minOrderQuantity: z.number().int(),
   stockQuantity: z.number().int().nullable(),
   availability: productAvailabilitySchema,
   leadTimeDays: z.number().int().nullable(),
+  warrantyMonths: z.number().int().nullable(),
+  originCountry: z.string().nullable(),
+  weightGrams: z.number().int().nullable(),
+  dimensionsMm: z.object({ length: z.number().int(), width: z.number().int(), height: z.number().int() }).nullable(),
   description: z.string().nullable(),
-  /** Machines it fits, e.g. "Kobelco SK380". */
+  /** Machines it fits, e.g. "Volvo EC210 2018–2022". */
   fitments: z.array(z.string()),
   photoUrls: z.array(z.string().url()),
   isNew: z.boolean(),
 });
 export type PublicProductDetail = z.infer<typeof publicProductDetailSchema>;
+
+/** "2.5 kg", "0.35 kg", "12 kg": up to 2 decimals, no trailing zeros. */
+export function weightLabel(grams: number): string {
+  return `${Number((grams / 1000).toFixed(2))} kg`;
+}
+
+/** "30 × 20 × 10 cm" (stored in millimetres). */
+export function dimensionsLabel(mm: { length: number; width: number; height: number }): string {
+  const cm = (value: number) => String(Number((value / 10).toFixed(1)));
+  return `${cm(mm.length)} × ${cm(mm.width)} × ${cm(mm.height)} cm`;
+}
+
+/** "Box of 12", "Pair", "Piece". */
+export function unitOfSaleLabel(unit: z.infer<typeof productUnitSchema>, unitsPerPack: number): string {
+  const name = UNIT_LABELS[unit].one;
+  const word = name.charAt(0).toUpperCase() + name.slice(1);
+  return PACK_UNITS.includes(unit) && unitsPerPack > 1 ? `${word} of ${unitsPerPack}` : word;
+}
+
+export type SpecRowKey =
+  | "brand"
+  | "partNumber"
+  | "otherPartNumbers"
+  | "category"
+  | "partType"
+  | "condition"
+  | "fits"
+  | "unit"
+  | "warranty"
+  | "origin"
+  | "weight"
+  | "dimensions";
+
+/**
+ * The product page's Specifications table (8 Dec 2026), in order. A row with
+ * no value is left out: never a "-" placeholder. Part type "other" says
+ * nothing to a buyer, so it is left out too. Never the SKU or any id.
+ */
+export function productSpecRows(product: PublicProductDetail): { key: SpecRowKey; label: string; value: string }[] {
+  const country = (code: string) => {
+    try {
+      return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+    } catch {
+      return code;
+    }
+  };
+  const rows: { key: SpecRowKey; label: string; value: string | null }[] = [
+    { key: "brand", label: "Brand", value: product.brand },
+    { key: "partNumber", label: "Part number", value: product.partNumbers[0] ?? null },
+    { key: "otherPartNumbers", label: "Other part numbers", value: product.partNumbers.slice(1).join(", ") },
+    { key: "category", label: "Category", value: product.categoryName },
+    { key: "partType", label: "Part type", value: product.partSource === "other" ? null : PART_SOURCE_LABELS[product.partSource] },
+    { key: "condition", label: "Condition", value: CONDITION_LABELS[product.condition] },
+    { key: "fits", label: "Fits machines", value: product.fitments.join("\n") },
+    { key: "unit", label: "Unit of sale", value: unitOfSaleLabel(product.unit, product.unitsPerPack) },
+    { key: "warranty", label: "Warranty", value: product.warrantyMonths === null ? null : warrantyLabel(product.warrantyMonths) },
+    { key: "origin", label: "Country of origin", value: product.originCountry ? country(product.originCountry) : null },
+    { key: "weight", label: "Weight", value: product.weightGrams === null ? null : weightLabel(product.weightGrams) },
+    { key: "dimensions", label: "Dimensions (L × W × H)", value: product.dimensionsMm ? dimensionsLabel(product.dimensionsMm) : null },
+  ];
+  return rows.flatMap((row) => (row.value && row.value.trim() !== "" ? [{ key: row.key, label: row.label, value: row.value }] : []));
+}
 
 export const publicProductResponseSchema = z.object({
   product: publicProductDetailSchema,

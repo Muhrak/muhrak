@@ -14,7 +14,8 @@ import { SiteNav } from "@/components/landing/sections";
 import { LOGIN_PATH } from "@/features/auth/paths";
 import { useSession } from "@/features/auth/session";
 import { useCategories } from "@/features/catalog/api";
-import { priceLabel } from "@/features/catalog/parts";
+import { PartTypeBadge, priceWithUnit } from "@/features/storefront/part-type";
+import { hasProductFilters, ProductFilterBar, readProductFilters, writeProductFilters, type ProductFilterValues } from "@/features/storefront/product-filters";
 import { availability, ProductPhoto, QuoteRequestDialog } from "@/features/rfq/quote-request-dialog";
 import { usePartSearch } from "@/features/search/api";
 import { useSellerDirectory } from "@/features/storefront/api";
@@ -109,6 +110,7 @@ export function MuhrakAiPage() {
   const q = (params.get("q") ?? "").trim().slice(0, 80);
   const page = Math.max(1, Math.min(50, Number(params.get("page")) || 1));
   const quoteFor = params.get("quote");
+  const filters = readProductFilters(params);
 
   const [local, setLocal] = useState<LocalRun | null>(null);
   const [picked, setPicked] = useState<Picked[]>([]);
@@ -171,16 +173,16 @@ export function MuhrakAiPage() {
   const category = details?.category ? categories.data?.find((item) => item.id === details.category) : undefined;
   const photoSearch = usePartSearch(
     // An unknown category id (tampered URL) is dropped rather than sent.
-    { q: details?.name ?? "", partNumber: details?.partNumber, machine: details?.machine, category: category?.id, page },
+    { q: details?.name ?? "", partNumber: details?.partNumber, machine: details?.machine, category: category?.id, filters, page },
     details !== null && (!details.category || categories.isSuccess),
   );
-  const textSearch = usePartSearch({ q, page }, !id && q.length >= 2);
+  const textSearch = usePartSearch({ q, filters, page }, !id && q.length >= 2);
   const search = id ? photoSearch : textSearch;
   const results = (id ? details !== null : q.length >= 2) ? search.data : undefined;
   // The quote form is for a signed-in buyer only (a visitor, or a seller signed in, goes to the buyer login first).
   const open = buyer?.user.role === "buyer" && quoteFor ? (results?.items.find((item) => item.productId === quoteFor) ?? null) : null;
 
-  function href(next: { details?: Details; page?: number; quote?: string | null }) {
+  function href(next: { details?: Details; page?: number; quote?: string | null; filters?: ProductFilterValues }) {
     const query = new URLSearchParams();
     if (id) query.set("id", id);
     else if (q) query.set("q", q);
@@ -191,7 +193,8 @@ export function MuhrakAiPage() {
       query.set(KEYS.machine, values.machine);
       query.set(KEYS.category, values.category);
     }
-    const nextPage = next.page ?? (next.details ? 1 : page);
+    writeProductFilters(query, next.filters ?? filters);
+    const nextPage = next.page ?? (next.details || next.filters ? 1 : page);
     if (nextPage > 1) query.set("page", String(nextPage));
     if (next.quote) query.set("quote", next.quote);
     return query.size ? `${PAGE}?${query}` : PAGE;
@@ -335,6 +338,7 @@ export function MuhrakAiPage() {
     else router.push(`${LOGIN_PATH.buyer}?next=${encodeURIComponent(withForm)}`);
   };
   const goPage = (next: number) => router.push(href({ page: next }), { scroll: false });
+  const goFilters = (next: ProductFilterValues) => router.push(href({ filters: next }), { scroll: false });
 
   let body: ReactNode;
   if (id && identification.isError) {
@@ -394,6 +398,8 @@ export function MuhrakAiPage() {
                   isError={search.isError}
                   onOpen={openQuote}
                   onPage={goPage}
+                  filters={filters}
+                  onFilters={goFilters}
                   empty="No live part from a verified seller matches these details yet. Edit the details, or type a part number below."
                 />
               )}
@@ -431,6 +437,8 @@ export function MuhrakAiPage() {
                   isError={search.isError}
                   onOpen={openQuote}
                   onPage={goPage}
+                  filters={filters}
+                  onFilters={goFilters}
                   empty="No live part matches this yet. Check the part number, or try a photo."
                 />
                 <div className="mt-5">
@@ -931,18 +939,33 @@ function Results({
   empty,
   onOpen,
   onPage,
+  filters,
+  onFilters,
 }: {
   results: PartSearchResponse | undefined;
   isError: boolean;
   empty: string;
   onOpen: (item: PartSearchResult) => void;
   onPage: (page: number) => void;
+  filters: ProductFilterValues;
+  onFilters: (next: ProductFilterValues) => void;
 }) {
+  const filtered = hasProductFilters(filters);
+  // The bar shows once there is something to narrow, and stays while filters are set (to clear them).
+  const bar = (results && results.total > 1) || filtered ? <ProductFilterBar value={filters} onChange={onFilters} className="mb-3" /> : null;
   if (isError) return <Message text="Could not search right now. Please try again." />;
-  if (!results || results.items.length === 0) return <Message text={empty} />;
+  if (!results || results.items.length === 0) {
+    return (
+      <>
+        {bar}
+        <Message text={filtered ? "No part matches these filters." : empty} />
+      </>
+    );
+  }
   const pages = Math.ceil(results.total / results.pageSize);
   return (
     <div className="flex flex-col gap-3">
+      {bar}
       <p className="text-[13px] text-ink-tertiary">From verified sellers. Open a part to ask for a quote.</p>
       <ul className="flex flex-col gap-2">
         {results.items.map((item) => (
@@ -954,7 +977,10 @@ function Results({
             >
               <ProductPhoto src={item.photoUrl} className="size-14 rounded-[16px]" />
               <span className="flex min-w-0 flex-1 flex-col gap-1 leading-tight">
-                <span className="truncate text-[15px] text-ink">{item.name}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-[15px] text-ink">{item.name}</span>
+                  <PartTypeBadge partSource={item.partSource} />
+                </span>
                 <span className="truncate text-[13px] text-ink-tertiary">
                   {item.seller.companyName} · {item.seller.city}, {item.seller.countryName}
                 </span>
@@ -962,7 +988,7 @@ function Results({
                   {PART_MATCH_LABELS[item.match]} · {availability(item)}
                 </span>
               </span>
-              <span className="hidden shrink-0 text-[15px] whitespace-nowrap text-ink sm:block">{priceLabel(item.price)}</span>
+              <span className="hidden shrink-0 text-[15px] whitespace-nowrap text-ink sm:block">{priceWithUnit(item)}</span>
               <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-placeholder" />
             </button>
           </li>

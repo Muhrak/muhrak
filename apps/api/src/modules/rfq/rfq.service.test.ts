@@ -124,7 +124,7 @@ beforeEach(() => {
   vi.mocked(repo.findByRequestKey).mockResolvedValue(undefined);
   vi.mocked(repo.countOpenForBuyer).mockResolvedValue(0);
   vi.mocked(repo.insertRfq).mockImplementation(async (_tx, values) => row({ ...values, unit: values.unit, expiresAt: values.expiresAt as Date }));
-  vi.mocked(getLiveProductForRfq).mockResolvedValue({ id: PRODUCT, sellerUserId: SELLER, name: "Front head bushing", unit: "set" });
+  vi.mocked(getLiveProductForRfq).mockResolvedValue({ id: PRODUCT, sellerUserId: SELLER, name: "Front head bushing", unit: "set", minOrderQuantity: 1 });
   vi.mocked(isSellerVerified).mockResolvedValue(true);
   vi.mocked(getUsersByIds).mockResolvedValue([user(SELLER, "seller", "Najd Equipment"), user(BUYER, "buyer", "Khalid Al Amri")]);
   vi.mocked(getProductSnapshots).mockResolvedValue(new Map([[PRODUCT, { id: PRODUCT, name: "Front head bushing", photoUrl: null }]]));
@@ -174,6 +174,14 @@ describe("createRfq", () => {
     vi.mocked(getUsersByIds).mockResolvedValue([user(SELLER, "seller", "Najd"), user(BUYER, "seller", "Not a buyer")]);
     await expect(service.createRfq(BUYER, input(), now)).rejects.toMatchObject({ status: 404 });
     expect(repo.insertRfq).not.toHaveBeenCalled();
+  });
+
+  it("refuses fewer than the product's minimum order quantity (server side)", async () => {
+    vi.mocked(getLiveProductForRfq).mockResolvedValue({ id: PRODUCT, sellerUserId: SELLER, name: "Front head bushing", unit: "set", minOrderQuantity: 5 });
+    await expect(service.createRfq(BUYER, input({ quantity: 4 }), now)).rejects.toMatchObject({ status: 400 });
+    expect(repo.insertRfq).not.toHaveBeenCalled();
+    const { created } = await service.createRfq(BUYER, input({ quantity: 5 }), now);
+    expect(created).toBe(true);
   });
 
   it("caps open requests per buyer", async () => {

@@ -139,6 +139,7 @@ export async function getSellerProducts(sellerId: string, query: SellerProductsQ
   const result = await listPublishedProducts({
     sellerUserId: sellerId,
     categoryId: query.category ?? null,
+    filters: { partSource: query.partSource, condition: query.condition, brand: query.brand, make: query.make, availability: query.availability },
     page: query.page,
     pageSize: STOREFRONT_PAGE_SIZE,
   });
@@ -180,6 +181,7 @@ export async function searchParts(query: PartSearchQuery): Promise<PartSearchRes
     partNumber: query.partNumber,
     machine: query.machine,
     categoryId: query.category ?? null,
+    filters: { partSource: query.partSource, condition: query.condition, brand: query.brand, make: query.make, availability: query.availability },
     sellerIds: verifiedIds,
     page: query.page,
     pageSize: PART_SEARCH_PAGE_SIZE,

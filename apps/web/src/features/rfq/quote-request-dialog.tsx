@@ -15,6 +15,7 @@ import {
   gccCountrySchema,
   RFQ_EXPIRY_DAYS,
   RFQ_LIMITS,
+  availabilityLabel,
   RFQ_NEEDED_BY_LABELS,
   rfqNeededBySchema,
   type BuyerRfq,
@@ -72,7 +73,10 @@ const FIELDS = ["partName", "partNumber", "fitment", "quantity", "neededBy", "de
 export type QuoteTarget = Pick<
   PartSearchResult,
   "productId" | "name" | "partNumber" | "fitment" | "photoUrl" | "price" | "seller" | "availability" | "stockQuantity" | "leadTimeDays"
->;
+> & {
+  /** The seller's minimum order quantity (8 Dec 2026): the quantity starts here; the API refuses less. */
+  minOrderQuantity?: number;
+};
 
 /** The buyer's own photos from Muhrak AI (up to 4), offered for sharing with this seller. */
 export interface QuotePhoto {
@@ -151,7 +155,7 @@ function FormView({
       partName: result.name.slice(0, 120),
       partNumber: result.partNumber ?? "",
       fitment: result.fitment ?? "",
-      quantity: 1,
+      quantity: Math.max(1, result.minOrderQuantity ?? 1),
       neededBy: "one_week",
       deliveryCountry: "OM",
       deliveryCity: "",
@@ -162,8 +166,14 @@ function FormView({
   const quantity = Number(useWatch({ control, name: "quantity" })) || 0;
   const checked = useWatch({ control, name: "checked" }) === true;
 
+  const minimum = Math.max(1, result.minOrderQuantity ?? 1);
+
   async function onSubmit(values: FormValues) {
     if (create.isPending) return;
+    if (values.quantity < minimum) {
+      setError("quantity", { message: `The minimum order is ${minimum}` });
+      return;
+    }
     try {
       const rfq = await create.mutateAsync({
         productId: result.productId,
@@ -191,7 +201,7 @@ function FormView({
   }
 
   const step = (delta: number) => {
-    const next = Math.min(RFQ_LIMITS.maxQuantity, Math.max(1, (quantity || 0) + delta));
+    const next = Math.min(RFQ_LIMITS.maxQuantity, Math.max(minimum, (quantity || 0) + delta));
     setValue("quantity", next, { shouldValidate: true });
   };
 
@@ -267,16 +277,16 @@ function FormView({
 
       {/* Figma "Order details": Quantity stepper and Needed by. */}
       <div className="flex flex-col gap-[18px] sm:flex-row sm:gap-4">
-        <Field id="rfq-quantity" label="Quantity" error={errors.quantity?.message}>
+        <Field id="rfq-quantity" label={minimum > 1 ? `Quantity (minimum ${minimum})` : "Quantity"} error={errors.quantity?.message}>
           <div className={cn("flex items-center rounded-[12px] border border-black/10 bg-black/[0.025]", errors.quantity && "border-destructive")}>
-            <button type="button" aria-label="One less" onClick={() => step(-1)} disabled={quantity <= 1} className={cn("flex h-[50px] w-12 items-center justify-center rounded-l-[12px] text-ink-tertiary hover:text-ink disabled:opacity-40", focus)}>
+            <button type="button" aria-label="One less" onClick={() => step(-1)} disabled={quantity <= minimum} className={cn("flex h-[50px] w-12 items-center justify-center rounded-l-[12px] text-ink-tertiary hover:text-ink disabled:opacity-40", focus)}>
               <Minus aria-hidden className="size-4" />
             </button>
             <input
               id="rfq-quantity"
               type="number"
               inputMode="numeric"
-              min={1}
+              min={minimum}
               max={RFQ_LIMITS.maxQuantity}
               aria-invalid={Boolean(errors.quantity)}
               className={cn("h-[50px] min-w-0 flex-1 bg-transparent text-center text-base text-ink [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none", focus)}
@@ -463,7 +473,6 @@ export function ProductPhoto({ src, className }: { src: string | null; className
 
 /** "In stock", "2–3 days" (Figma), "Out of stock", or "On order · 3 days". */
 export function availability(result: Pick<PartSearchResult, "availability" | "leadTimeDays" | "stockQuantity">): string {
-  if (result.availability === "on_order") return result.leadTimeDays ? `On order · ${result.leadTimeDays} ${result.leadTimeDays === 1 ? "day" : "days"}` : "On order";
-  if (result.stockQuantity === 0) return "Out of stock";
-  return "In stock";
+  if (result.availability === "in_stock" && result.stockQuantity === 0) return "Out of stock";
+  return availabilityLabel(result);
 }

@@ -6,10 +6,9 @@ import {
   productStatusActionSchema,
   productUpdateSchema,
   type CategoriesResponse,
-  type ProductInput,
+  type ProductData,
   type ProductListQuery,
   type ProductResponse,
-  type ProductUpdate,
 } from "../../schemas";
 import { validateBody, validateParams, validateQuery } from "../../shared/http";
 import { limitByIp, limitByUser } from "../../shared/rate-limit";
@@ -44,8 +43,15 @@ sellerProductsRouter.get("/", readLimit, validateQuery(productListQuerySchema), 
   res.json(await catalogService.listProducts(req.auth!.userId, res.locals.query as ProductListQuery));
 });
 
+/** Brand suggestions for the product form: brands already used on Muhrak (8 Dec 2026). */
+const brandQuery = z.object({ q: z.string().trim().max(60).default("") });
+sellerProductsRouter.get("/brands", readLimit, validateQuery(brandQuery), async (req, res) => {
+  const { q } = res.locals.query as z.infer<typeof brandQuery>;
+  res.json({ brands: await catalogService.suggestBrands(req.auth!.userId, q) });
+});
+
 sellerProductsRouter.post("/", writeLimit, validateBody(productInputSchema), async (req, res) => {
-  const body: ProductResponse = { product: await catalogService.createProduct(req.auth!.userId, req.body as ProductInput) };
+  const body: ProductResponse = { product: await catalogService.createProduct(req.auth!.userId, req.body as ProductData) };
   res.status(201).json(body);
 });
 
@@ -56,7 +62,7 @@ sellerProductsRouter.get("/:id", readLimit, validateParams(idParams), async (req
 
 sellerProductsRouter.put("/:id", writeLimit, validateParams(idParams), validateBody(productUpdateSchema), async (req, res) => {
   const body: ProductResponse = {
-    product: await catalogService.updateProduct(req.auth!.userId, (req.params as { id: string }).id, req.body as ProductUpdate),
+    product: await catalogService.updateProduct(req.auth!.userId, (req.params as { id: string }).id, req.body as { version: number; product: ProductData }),
   };
   res.json(body);
 });

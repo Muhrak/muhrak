@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { ProductDocuments } from "@/features/documents/public-documents";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
-import { CONDITION_LABELS, formatMoney, PART_SOURCE_LABELS, UNIT_LABELS, type PublicProductResponse } from "@/schemas";
+import { useState, type ReactNode } from "react";
+import { Check, Copy } from "lucide-react";
+import { CONDITION_LABELS, productSpecRows, type PublicProductResponse } from "@/schemas";
 import { Footer, SiteNav } from "@/components/landing/sections";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { LOGIN_PATH } from "@/features/auth/paths";
@@ -13,7 +14,8 @@ import { availability, QuoteRequestDialog, type QuoteTarget } from "@/features/r
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { usePublicSellerProduct, useSellerProducts } from "./api";
-import { ActionArrow, DetailGallery, DetailHeading, DetailPage, DetailText, detailActionClass, FactList } from "./detail";
+import { ActionArrow, DetailGallery, DetailHeading, DetailPage, DetailText, detailActionClass } from "./detail";
+import { PartTypeBadge, priceWithUnit } from "./part-type";
 import { ProductCardView } from "./seller-profile";
 import { LogoTile, softFocus, SoftHero, VerifiedMark } from "./soft";
 
@@ -93,17 +95,10 @@ function Product({ data }: { data: PublicProductResponse }) {
     availability: product.availability,
     stockQuantity: product.stockQuantity,
     leadTimeDays: product.leadTimeDays,
+    minOrderQuantity: product.minOrderQuantity,
     seller: { id: seller.id, companyName: seller.companyName, city: seller.city, countryName: seller.countryName, isManufacturer: seller.isManufacturer },
   };
 
-  const unit = product.unit === "piece" ? "" : ` / ${UNIT_LABELS[product.unit].one}`;
-  const details = [
-    { label: "Part number", value: product.partNumbers.join(", ") },
-    { label: "Brand", value: product.brand ?? "" },
-    { label: "Condition", value: CONDITION_LABELS[product.condition] },
-    { label: "Part type", value: product.partSource ? PART_SOURCE_LABELS[product.partSource] : "" },
-    { label: "Fits", value: product.fitments.join("\n") },
-  ].filter((row) => row.value);
   const place = [seller.city, seller.countryName].filter(Boolean).join(", ");
 
   return (
@@ -114,12 +109,21 @@ function Product({ data }: { data: PublicProductResponse }) {
     >
       <div className="flex flex-col gap-7">
         <DetailHeading
-          eyebrow={product.categoryName}
+          eyebrow={
+            <>
+              {product.categoryName ? <span>{product.categoryName}</span> : null}
+              <PartTypeBadge partSource={product.partSource} />
+            </>
+          }
           title={product.name}
+          meta={[product.brand, CONDITION_LABELS[product.condition]].filter(Boolean).join(" · ")}
           keyLine={
             <>
-              {product.price ? `${formatMoney(product.price)}${unit}` : "Price on request"}
+              {priceWithUnit(product)}
               <span className="ml-2 align-middle text-[14px] tracking-normal text-ink-tertiary">{availability(product)}</span>
+              {product.minOrderQuantity > 1 ? (
+                <span className="mt-1.5 block text-[14px] tracking-normal text-ink-tertiary">Minimum order: {product.minOrderQuantity}</span>
+              ) : null}
             </>
           }
         />
@@ -134,7 +138,7 @@ function Product({ data }: { data: PublicProductResponse }) {
 
       {product.description ? <DetailText>{product.description}</DetailText> : null}
 
-      <FactList title="Part details" rows={details.map((row) => ({ label: row.label, value: <span className="whitespace-pre-line">{row.value}</span> }))} />
+      <Specifications product={product} />
 
       <ProductDocuments sellerId={seller.id} productId={product.id} />
 
@@ -180,5 +184,57 @@ function MoreFromSeller({ sellerId, sellerName, currentId }: { sellerId: string;
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * The Specifications table (8 Dec 2026): rows left out when empty (never a
+ * dash), a Copy button on the main part number. Never the SKU or any ID:
+ * the public product has neither.
+ */
+function Specifications({ product }: { product: PublicProductResponse["product"] }) {
+  const rows = productSpecRows(product);
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="product-specs" className="flex flex-col gap-3">
+      <h2 id="product-specs" className="text-[15px] font-medium text-ink">
+        Specifications
+      </h2>
+      <dl className="flex flex-col">
+        {rows.map((row) => (
+          <div key={row.key} className="grid grid-cols-[120px_minmax(0,1fr)] items-start gap-x-6 py-[7px] text-[14px] leading-[1.45] sm:grid-cols-[170px_minmax(0,1fr)]">
+            <dt className="text-ink-tertiary">{row.label}</dt>
+            <dd className="flex min-w-0 items-start gap-2 text-ink">
+              <span className="min-w-0 break-words whitespace-pre-line">{row.value}</span>
+              {row.key === "partNumber" ? <CopyText text={row.value} label="part number" /> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function CopyText({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked (permissions): the number stays on screen to copy by hand.
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={copied ? "Copied" : `Copy ${label}`}
+      title={copied ? "Copied" : `Copy ${label}`}
+      className={cn("-my-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-ink-tertiary hover:bg-black/[0.055] hover:text-ink", softFocus)}
+    >
+      {copied ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
+    </button>
   );
 }

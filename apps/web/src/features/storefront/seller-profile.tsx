@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Copy, ExternalLink, MapPin } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { formatMoney, UNIT_LABELS, type PublicProductCard, type PublicSeller } from "@/schemas";
+import { type PublicProductCard, type PublicSeller } from "@/schemas";
 import { Footer, SiteNav } from "@/components/landing/sections";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { Spinner } from "@/components/ui/spinner";
@@ -15,6 +15,8 @@ import { usePublicSeller, useSellerProducts } from "./api";
 import { Pagination } from "./parts";
 import { Chip, LogoTile, softCard, softFocus, SoftHero, VerifiedMark } from "./soft";
 import { StaticMap } from "./static-map";
+import { PartTypeBadge, priceWithUnit } from "./part-type";
+import { hasProductFilters, ProductFilterBar, readProductFilters, writeProductFilters, type ProductFilterValues } from "./product-filters";
 import { useStoreDocuments } from "@/features/documents/api";
 import { DataRoom } from "@/features/documents/public-documents";
 
@@ -102,17 +104,20 @@ function Profile({ seller }: { seller: PublicSeller }) {
   const tabs = TABS.filter((item) => item.id !== "data-room" || documents.length > 0);
   const category = params.get("category") ?? "";
   const page = Math.max(1, Math.min(1000, Number(params.get("page")) || 1));
+  const filters = readProductFilters(params);
 
-  function href(next: { tab?: TabId; category?: string; page?: number }) {
-    const merged = { tab, category, page: 1, ...next };
+  // Filters stay while paging or changing the category; another tab leaves them behind.
+  function href(next: { tab?: TabId; category?: string; page?: number; filters?: ProductFilterValues }) {
+    const merged = { tab, category, page: 1, filters: next.tab && next.tab !== "products" ? {} : filters, ...next };
     const search = new URLSearchParams();
     if (merged.tab !== "overview") search.set("tab", merged.tab);
     if (merged.category) search.set("category", merged.category);
     if (merged.page > 1) search.set("page", String(merged.page));
+    if (merged.tab === "products") writeProductFilters(search, merged.filters);
     return search.size ? `/sellers/${seller.id}?${search}` : `/sellers/${seller.id}`;
   }
 
-  function go(next: { tab?: TabId; category?: string; page?: number }) {
+  function go(next: { tab?: TabId; category?: string; page?: number; filters?: ProductFilterValues }) {
     router.push(href(next), { scroll: false });
   }
 
@@ -198,6 +203,8 @@ function Profile({ seller }: { seller: PublicSeller }) {
               seller={seller}
               category={category}
               page={page}
+              filters={filters}
+              onFilters={(next) => go({ tab: "products", category, filters: next })}
               onCategory={(id) => go({ tab: "products", category: id })}
               onPage={(next) => go({ tab: "products", category, page: next })}
             />
@@ -214,16 +221,20 @@ function Products({
   seller,
   category,
   page,
+  filters,
+  onFilters,
   onCategory,
   onPage,
 }: {
   seller: PublicSeller;
   category: string;
   page: number;
+  filters: ProductFilterValues;
+  onFilters: (next: ProductFilterValues) => void;
   onCategory: (id: string) => void;
   onPage: (page: number) => void;
 }) {
-  const products = useSellerProducts(seller.id, { category: category || undefined, page });
+  const products = useSellerProducts(seller.id, { category: category || undefined, page, filters });
   const data = products.data;
   return (
     <div className="flex flex-col gap-8">
@@ -239,6 +250,7 @@ function Products({
           ))}
         </div>
       ) : null}
+      {seller.productCount > 1 ? <ProductFilterBar value={filters} onChange={onFilters} className={seller.categories.length > 1 ? "-mt-4" : undefined} /> : null}
       {products.isPending ? (
         <Spinner label="Loading products" className="py-20" />
       ) : products.isError ? (
@@ -257,7 +269,9 @@ function Products({
           <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={onPage} />
         </>
       ) : (
-        <p className="py-16 text-center text-base text-ink-tertiary">This seller has no live products here yet.</p>
+        <p className="py-16 text-center text-base text-ink-tertiary">
+          {hasProductFilters(filters) ? "No products match these filters." : "This seller has no live products here yet."}
+        </p>
       )}
     </div>
   );
@@ -265,7 +279,6 @@ function Products({
 
 /** A product, kept simple: its photo, name, part number and price. The whole card opens the product's page. */
 export function ProductCardView({ sellerId, product }: { sellerId: string; product: PublicProductCard }) {
-  const unit = product.unit === "piece" ? "" : ` / ${UNIT_LABELS[product.unit].one}`;
   return (
     <Link href={`/sellers/${sellerId}/products/${product.id}`} className={cn("group flex h-full flex-col gap-3 rounded-[14px]", softFocus)}>
       {/* Photo alone in a plain white frame; the details sit below it, outside the frame. */}
@@ -278,10 +291,11 @@ export function ProductCardView({ sellerId, product }: { sellerId: string; produ
         )}
       </div>
       <div className="flex flex-col gap-1 px-0.5">
+        <PartTypeBadge partSource={product.partSource} className="mb-0.5 self-start" />
         <h3 className="line-clamp-2 text-base leading-snug font-medium text-ink group-hover:underline">{product.name}</h3>
         {product.partNumber ? <p className="line-clamp-2 text-[14px] leading-snug text-ink-tertiary">{product.partNumber}</p> : null}
         <p className="text-[14px] text-ink-secondary">
-          {product.price ? `${formatMoney(product.price)}${unit}` : "Price on request"}
+          {priceWithUnit(product)}
           <span className="text-ink-tertiary"> · {availability(product)}</span>
         </p>
       </div>

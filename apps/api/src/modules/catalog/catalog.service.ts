@@ -5,7 +5,10 @@ import {
   toMinor,
   type Category,
   type Product,
-  type ProductInput,
+  type ProductData,
+  type ProductFilters,
+  fitmentLabel,
+  PACK_UNITS,
   type ProductListQuery,
   type ProductListResponse,
   type ProductStatus,
@@ -80,13 +83,23 @@ async function toProducts(rows: ProductRow[]): Promise<Product[]> {
       brand: row.brand,
       partSource: row.partSource,
       condition: row.condition,
+      sku: row.sku,
       price: row.priceAmount !== null && row.priceCurrency ? { amountMinor: row.priceAmount, currency: PRODUCT_CURRENCY } : null,
       unit: row.unit,
+      unitsPerPack: row.unitsPerPack,
+      minOrderQuantity: row.minOrderQuantity,
       stockQuantity: row.stockQuantity,
       availability: row.availability,
       leadTimeDays: row.leadTimeDays,
+      warrantyMonths: row.warrantyMonths,
+      originCountry: row.originCountry,
+      weightGrams: row.weightGrams,
+      dimensionsMm:
+        row.lengthMm !== null && row.widthMm !== null && row.heightMm !== null ? { length: row.lengthMm, width: row.widthMm, height: row.heightMm } : null,
       description: row.description,
-      fitments: children.fitments.filter((f) => f.productId === row.id).map((f) => ({ make: f.make, model: f.model })),
+      fitments: children.fitments
+        .filter((f) => f.productId === row.id)
+        .map((f) => ({ make: f.make, model: f.model, yearFrom: f.yearFrom, yearTo: f.yearTo })),
       photos: children.photos
         .filter((photo) => photo.productId === row.id)
         .flatMap((photo) => {
@@ -117,7 +130,7 @@ async function ownProduct(sellerUserId: string, productId: string): Promise<Prod
 // ---------------------------------------------------------------- input
 
 /** Validated input -> database fields. Server-side price conversion; OMR only. */
-function toFields(input: ProductInput): repo.ProductFields {
+function toFields(input: ProductData): repo.ProductFields {
   let priceAmount: number | null = null;
   if (input.price !== null) {
     try {
@@ -134,20 +147,35 @@ function toFields(input: ProductInput): repo.ProductFields {
     brand: input.brand,
     partSource: input.partSource,
     condition: input.condition,
+    sku: input.sku,
     priceAmount,
     priceCurrency: priceAmount === null ? null : PRODUCT_CURRENCY,
     unit: input.unit,
+    unitsPerPack: PACK_UNITS.includes(input.unit) ? input.unitsPerPack : 1,
+    minOrderQuantity: input.minOrderQuantity,
     stockQuantity: input.stockQuantity,
     availability: input.availability,
     leadTimeDays: input.availability === "on_order" ? input.leadTimeDays : null,
+    warrantyMonths: input.warrantyMonths,
+    originCountry: input.originCountry,
+    weightGrams: input.weightGrams,
+    lengthMm: input.dimensionsMm?.length ?? null,
+    widthMm: input.dimensionsMm?.width ?? null,
+    heightMm: input.dimensionsMm?.height ?? null,
     description: input.description,
   };
 }
 
-function toChildren(input: ProductInput): repo.ProductChildren {
+function toChildren(input: ProductData): repo.ProductChildren {
   return {
     partNumbers: input.partNumbers.map((value) => ({ value, normalized: normalizePartNumber(value) })),
-    fitments: input.fitments.map((fit) => ({ make: fit.make, model: fit.model, normalized: normalizeFitment(fit.make, fit.model) })),
+    fitments: input.fitments.map((fit) => ({
+      make: fit.make,
+      model: fit.model,
+      yearFrom: fit.yearFrom,
+      yearTo: fit.yearFrom === null ? null : fit.yearTo,
+      normalized: normalizeFitment(fit.make, fit.model),
+    })),
     photoUploadIds: input.photoUploadIds,
   };
 }
@@ -175,7 +203,7 @@ async function preparePhotos(sellerUserId: string, productId: string | null, upl
 
 // ---------------------------------------------------------------- seller actions
 
-export async function createProduct(sellerUserId: string, input: ProductInput, now = new Date()): Promise<Product> {
+export async function createProduct(sellerUserId: string, input: ProductData, now = new Date()): Promise<Product> {
   const counts = await repo.countSellerProducts(sellerUserId);
   if (counts.all + counts.archived >= MAX_PRODUCTS_PER_SELLER) {
     throw forbidden(`You have reached the limit of ${MAX_PRODUCTS_PER_SELLER} products. Contact Muhrak support to raise it.`);
@@ -198,7 +226,7 @@ export async function getProduct(sellerUserId: string, productId: string): Promi
 export async function updateProduct(
   sellerUserId: string,
   productId: string,
-  update: { version: number; product: ProductInput },
+  update: { version: number; product: ProductData },
   now = new Date(),
 ): Promise<Product> {
   const current = await ownProduct(sellerUserId, productId);
@@ -291,9 +319,11 @@ export async function listProducts(sellerUserId: string, query: ProductListQuery
     status: product.status,
     name: product.name,
     partNumber: product.partNumbers[0] ?? null,
+    sku: product.sku,
     categoryName: product.category.name,
     price: product.price,
     unit: product.unit,
+    unitsPerPack: product.unitsPerPack,
     stockQuantity: product.stockQuantity,
     coverThumbUrl: product.photos[0]?.thumbUrl ?? null,
     updatedAt: product.updatedAt,
@@ -370,6 +400,7 @@ const NEW_PRODUCT_DAYS = 30;
 export async function listPublishedProducts(input: {
   sellerUserId: string;
   categoryId: string | null;
+  filters?: ProductFilters;
   page: number;
   pageSize: number;
   now?: Date;
@@ -377,6 +408,7 @@ export async function listPublishedProducts(input: {
   const { rows, total } = await repo.listPublishedForSeller({
     sellerUserId: input.sellerUserId,
     categoryId: input.categoryId,
+    filters: toFilterSql(input.filters),
     offset: (input.page - 1) * input.pageSize,
     limit: input.pageSize,
   });
@@ -390,9 +422,11 @@ export async function listPublishedProducts(input: {
       partNumber: product.partNumbers[0] ?? null,
       categoryName: product.category.name,
       condition: product.condition,
+      partSource: product.partSource,
       price: product.price,
       unit: product.unit,
-      fitment: product.fitments[0] ? `${product.fitments[0].make} ${product.fitments[0].model}` : null,
+      unitsPerPack: product.unitsPerPack,
+      fitment: product.fitments[0] ? fitmentLabel(product.fitments[0]) : null,
       stockQuantity: product.stockQuantity,
       availability: product.availability,
       leadTimeDays: product.leadTimeDays,
@@ -422,11 +456,18 @@ export async function getPublishedProduct(sellerUserId: string, productId: strin
     condition: product.condition,
     price: product.price,
     unit: product.unit,
+    unitsPerPack: product.unitsPerPack,
+    minOrderQuantity: product.minOrderQuantity,
     stockQuantity: product.stockQuantity,
     availability: product.availability,
     leadTimeDays: product.leadTimeDays,
+    warrantyMonths: product.warrantyMonths,
+    originCountry: product.originCountry,
+    weightGrams: product.weightGrams,
+    dimensionsMm: product.dimensionsMm,
     description: product.description,
-    fitments: product.fitments.map((fitment) => `${fitment.make} ${fitment.model}`),
+    // Never the SKU: it is the seller's private stock code.
+    fitments: product.fitments.map(fitmentLabel),
     photoUrls: product.photos.map((photo) => photo.url),
     isNew: product.publishedAt !== null && now.getTime() - new Date(product.publishedAt).getTime() < NEW_PRODUCT_DAYS * 86_400_000,
   };
@@ -486,6 +527,7 @@ export async function searchLiveProducts(input: {
   partNumber?: string;
   machine?: string;
   categoryId: string | null;
+  filters?: ProductFilters;
   sellerIds: string[];
   page: number;
   pageSize: number;
@@ -497,6 +539,7 @@ export async function searchLiveProducts(input: {
   const { rows, total } = await repo.searchPublishedProducts({
     sellerIds: input.sellerIds,
     categoryId: input.categoryId,
+    filters: toFilterSql(input.filters),
     partNumber: normalizePartNumber(fields ? (input.partNumber ?? "") : text),
     fitment: machine.toLowerCase().replace(/[^a-z0-9]/g, ""),
     fitsNeedsWords: fields && words.length > 0,
@@ -528,10 +571,13 @@ export async function searchLiveProducts(input: {
         partNumber: product.partNumbers[0] ?? null,
         brand: product.brand,
         condition: product.condition,
+        partSource: product.partSource,
         categoryName: product.category.name,
-        fitment: fit ? `${fit.make} ${fit.model}` : null,
+        fitment: fit ? fitmentLabel(fit) : null,
         price: product.price,
         unit: product.unit,
+        unitsPerPack: product.unitsPerPack,
+        minOrderQuantity: product.minOrderQuantity,
         stockQuantity: product.stockQuantity,
         availability: product.availability,
         leadTimeDays: product.leadTimeDays,
@@ -547,10 +593,10 @@ export async function searchLiveProducts(input: {
 /** A LIVE product a buyer can ask a quote for, or undefined (unknown, draft or archived). */
 export async function getLiveProductForRfq(
   productId: string,
-): Promise<{ id: string; sellerUserId: string; name: string; unit: ProductRow["unit"] } | undefined> {
+): Promise<{ id: string; sellerUserId: string; name: string; unit: ProductRow["unit"]; minOrderQuantity: number } | undefined> {
   const row = await repo.findProduct(productId);
   if (!row || row.status !== "published") return undefined;
-  return { id: row.id, sellerUserId: row.sellerUserId, name: row.name, unit: row.unit };
+  return { id: row.id, sellerUserId: row.sellerUserId, name: row.name, unit: row.unit, minOrderQuantity: row.minOrderQuantity };
 }
 
 /** Name and cover thumbnail of products, whatever their status (old requests keep showing them). */
@@ -583,4 +629,28 @@ export async function getOwnedProductNames(sellerUserId: string, ids: string[]):
 export async function isPublishedProductOf(sellerUserId: string, productId: string): Promise<boolean> {
   const row = await repo.findProduct(productId);
   return row !== undefined && row.status === "published" && row.sellerUserId === sellerUserId;
+}
+
+// ---------------------------------------------------------------- filters and brands
+
+/** Buyer filters -> what the repository matches (brand and make ignore case; make on the normalised machine). */
+function toFilterSql(filters: ProductFilters | undefined): repo.ProductFilterSql {
+  return {
+    partSource: filters?.partSource ?? null,
+    condition: filters?.condition ?? null,
+    availability: filters?.availability ?? null,
+    brand: filters?.brand ? filters.brand.toLowerCase() : null,
+    make: filters?.make ? filters.make.toLowerCase().replace(/[^a-z0-9]/g, "") || null : null,
+  };
+}
+
+/**
+ * Brand suggestions for the product form (8 Dec 2026): brands already used
+ * on live products, plus the seller's own (drafts included), that start with
+ * what was typed. Brands are public facts on product pages.
+ */
+export async function suggestBrands(sellerUserId: string, prefix: string): Promise<string[]> {
+  const text = prefix.trim().toLowerCase();
+  if (text.length === 0) return [];
+  return repo.findBrandsStartingWith(sellerUserId, text.replace(/[\\%_]/g, (char) => `\\${char}`), 8);
 }

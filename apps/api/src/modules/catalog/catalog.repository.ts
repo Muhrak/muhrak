@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/client";
 import {
   categories,
@@ -46,9 +46,46 @@ export type ProductFields = Omit<
 
 export interface ProductChildren {
   partNumbers: { value: string; normalized: string }[];
-  fitments: { make: string; model: string; normalized: string }[];
+  fitments: { make: string; model: string; yearFrom: number | null; yearTo: number | null; normalized: string }[];
   photoUploadIds: string[];
 }
+
+/** Buyer filters, already normalised by the service (brand lower case, make letters and digits only). */
+export interface ProductFilterSql {
+  partSource: ProductRow["partSource"] | null;
+  condition: ProductRow["condition"] | null;
+  availability: ProductRow["availability"] | null;
+  brand: string | null;
+  make: string | null;
+}
+
+/** The filters as one condition over the given product columns (bound parameters only). */
+function filterSql(
+  filters: ProductFilterSql | undefined,
+  col: { id: SQL; partSource: SQL; condition: SQL; availability: SQL; brand: SQL },
+): SQL | undefined {
+  if (!filters) return undefined;
+  const parts: SQL[] = [];
+  if (filters.partSource) parts.push(sql`${col.partSource} = ${filters.partSource}`);
+  if (filters.condition) parts.push(sql`${col.condition} = ${filters.condition}`);
+  if (filters.availability) parts.push(sql`${col.availability} = ${filters.availability}`);
+  // "fleet" finds Fleetguard: the brand starts with it (LIKE wildcards in the text escaped).
+  if (filters.brand) parts.push(sql`lower(${col.brand}) like ${`${filters.brand.replace(/[\\%_]/g, "\\$&")}%`}`);
+  // "Volvo" matches every Volvo machine ("volvoec210"): the stored make + model, normalised, starts with it.
+  if (filters.make) {
+    parts.push(sql`exists (select 1 from ${productFitments} f where f.product_id = ${col.id} and f.normalized like ${`${filters.make}%`})`);
+  }
+  return parts.length > 0 ? sql.join(parts, sql` and `) : undefined;
+}
+
+const PRODUCT_COLUMNS = {
+  id: sql`${products.id}`,
+  partSource: sql`${products.partSource}`,
+  condition: sql`${products.condition}`,
+  availability: sql`${products.availability}`,
+  brand: sql`${products.brand}`,
+};
+const ALIAS_COLUMNS = { id: sql`p.id`, partSource: sql`p.part_source`, condition: sql`p.condition`, availability: sql`p.availability`, brand: sql`p.brand` };
 
 export async function insertProduct(tx: Tx, values: ProductFields & { sellerUserId: string; at: Date }): Promise<ProductRow> {
   const { at, ...fields } = values;
@@ -186,6 +223,8 @@ export async function listSellerProducts(input: {
   const search = q
     ? or(
         ilike(products.name, `%${q.text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`),
+        // The seller's own stock code (seller side only).
+        ilike(products.sku, `${q.text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`),
         q.partNumber
           ? sql`exists (select 1 from ${productPartNumbers} where ${productPartNumbers.productId} = ${products.id} and ${productPartNumbers.normalized} like ${`${q.partNumber}%`})`
           : undefined,
@@ -289,6 +328,7 @@ export async function findSellersByProductText(
 export async function listPublishedForSeller(input: {
   sellerUserId: string;
   categoryId: string | null;
+  filters?: ProductFilterSql;
   offset: number;
   limit: number;
 }): Promise<{ rows: ProductRow[]; total: number }> {
@@ -296,6 +336,7 @@ export async function listPublishedForSeller(input: {
     published,
     eq(products.sellerUserId, input.sellerUserId),
     input.categoryId ? eq(products.categoryId, input.categoryId) : undefined,
+    filterSql(input.filters, PRODUCT_COLUMNS),
   );
   const [rows, counted] = await Promise.all([
     db.select().from(products).where(where).orderBy(desc(products.publishedAt), desc(products.id)).offset(input.offset).limit(input.limit),
@@ -328,6 +369,8 @@ export async function searchPublishedProducts(input: {
   sellerIds: string[];
   /** Same-category matches rank first; null = no preference. */
   categoryId: string | null;
+  /** Buyer filters: only matching products are shown. */
+  filters?: ProductFilterSql;
   /** Normalised part number ("6020F4"); empty = no part number search. */
   partNumber: string;
   /** Normalised machine ("kobelcosk380"); empty = no machine search. */
@@ -371,7 +414,9 @@ export async function searchPublishedProducts(input: {
   const words = input.wordPatterns.length > 0 ? sql`((${hits}) >= ${Math.max(1, input.minWords)})` : sql`false`;
   const fits = input.fitsNeedsWords ? sql`(${fitsMachine} and ${words})` : fitsMachine;
   const sameCategory = input.categoryId ? sql`(p.category_id = ${input.categoryId})` : sql`false`;
-  const seller = inArray(sql`p.seller_user_id`, input.sellerIds);
+  const filtered = filterSql(input.filters, ALIAS_COLUMNS);
+  const inSellers = inArray(sql`p.seller_user_id`, input.sellerIds);
+  const seller = filtered ? sql`${inSellers} and ${filtered}` : inSellers;
 
   const result = await db.execute<{ id: string; rank: number; total: number }>(sql`
     with ranked as (
@@ -405,4 +450,20 @@ export async function searchPublishedProducts(input: {
 export async function findProductsByIds(ids: string[]): Promise<ProductRow[]> {
   if (ids.length === 0) return [];
   return db.select().from(products).where(inArray(products.id, ids));
+}
+
+/**
+ * Brands starting with `prefix` (lower case, wildcards escaped): on live
+ * products, or on this seller's own. One spelling per brand, A to Z.
+ * Uses products_brand_lower_idx.
+ */
+export async function findBrandsStartingWith(sellerUserId: string, prefix: string, limit: number): Promise<string[]> {
+  const rows = await db.execute<{ brand: string }>(sql`
+    select min(brand) as brand from ${products}
+    where lower(brand) like ${`${prefix}%`} and (status = 'published' or seller_user_id = ${sellerUserId})
+    group by lower(brand)
+    order by lower(brand)
+    limit ${limit}
+  `);
+  return rows.rows.map((row) => String(row.brand));
 }

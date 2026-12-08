@@ -7,16 +7,22 @@ import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CONDITION_LABELS,
+  formatYearRange,
+  ISO_COUNTRY_CODES,
   normalizePartNumber,
+  PACK_UNITS,
   PART_SOURCE_LABELS,
+  parseYearRange,
   priceInputSchema,
   PRODUCT_LIMITS,
   productConditionSchema,
+  productPartSourceSchema,
   productUnitSchema,
   UNIT_LABELS,
+  WARRANTY_MONTHS,
+  warrantyLabel,
   type AiConfidence,
   type AiSuggestion,
-  type Fitment,
   type Product,
   type ProductInput,
   type ProductStatusAction,
@@ -34,40 +40,67 @@ import { useSellerAccount } from "@/features/seller/api";
 import { describedBy, FieldBlock, focusRing, inputClass } from "@/features/seller/parts";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useCategories, useCreateProduct, useProductStatus, useUpdateProduct } from "./api";
+import { useBrandSuggestions, useCategories, useCreateProduct, useProductStatus, useUpdateProduct } from "./api";
 import { AiFill } from "./ai-fill";
 import { ProductStatusChip, STATUS_DONE, toDecimalText } from "./parts";
 import { PhotoPicker, type PhotoItem } from "./photo-picker";
 import { useToast } from "@/components/ui/toast";
 
 /**
- * Figma "Seller – Add product (Light)" (121:335): the "Product form" card
- * with Photos, Product name / Part number, Category / Condition, Price /
- * Quantity in stock and Description, exactly as designed. A second card in
- * the same style holds what buyers search by (from real buyer requests:
- * other part numbers, machines it fits, brand, genuine or aftermarket,
- * unit, lead time).
- *
- * Every rule is enforced again by the API; this form only helps.
+ * Add / Edit product (Figma "Seller – Add product (Light)", fields from
+ * 8 Dec 2026): seven sections in order: Basics, Identification, Fitment
+ * (left); Price and selling terms, Warranty and origin, Shipping details,
+ * Photos and Documents (right). Every rule is enforced again by the API;
+ * this form only helps.
  */
 
 const FORM_ID = "product-form";
 
+/** "2.5" kg -> 2500 g; "" -> null; undefined when it cannot be read (no floats: digits only). */
+function kgToGrams(text: string): number | null | undefined {
+  if (text === "") return null;
+  const match = /^(\d{1,6})(?:\.(\d{1,2}))?$/.exec(text);
+  if (!match) return undefined;
+  return Number(match[1]) * 1000 + Number((match[2] ?? "").padEnd(3, "0"));
+}
+
+/** "30.5" cm -> 305 mm; "" -> null; undefined when it cannot be read. */
+function cmToMm(text: string): number | null | undefined {
+  if (text === "") return null;
+  const match = /^(\d{1,5})(?:\.(\d))?$/.exec(text);
+  if (!match) return undefined;
+  return Number(match[1]) * 10 + Number(match[2] ?? "0");
+}
+
+const gramsToKg = (grams: number) => String(Number((grams / 1000).toFixed(2)));
+const mmToCm = (mm: number) => String(Number((mm / 10).toFixed(1)));
+
+const wholeNumber = (max: number) => (text: string) => /^\d{1,7}$/.test(text) && Number(text) >= 1 && Number(text) <= max;
+
 const formSchema = z
   .object({
-    name: z.string().trim().min(3, "Enter a product name of at least 3 characters").max(120),
-    partNumber: z.string().trim().max(40),
+    name: z.string().trim().min(3, "Enter a product name of at least 3 characters").max(120, "Keep the name under 120 characters"),
+    brand: z.string().trim().max(60),
     categoryId: z.string().min(1, "Choose a category"),
+    partSource: z.union([productPartSourceSchema, z.literal("")]).refine((value) => value !== "", "Choose a part type"),
     condition: productConditionSchema,
+    description: z.string().trim().max(2000),
+    partNumber: z.string().trim().max(40),
+    sku: z.string().trim().max(60, "Keep the SKU under 60 characters"),
     price: z.string().trim(),
     priceOnRequest: z.boolean(),
-    stock: z.string().trim().regex(/^\d{0,7}$/, "Enter a whole number"),
-    description: z.string().trim().max(2000),
-    brand: z.string().trim().max(60),
-    partSource: z.enum(["", "genuine", "aftermarket"]),
     unit: productUnitSchema,
-    availability: z.enum(["in_stock", "on_order"]),
+    unitsPerPack: z.string().trim(),
+    minOrderQuantity: z.string().trim().refine(wholeNumber(PRODUCT_LIMITS.maxStock), "Enter a whole number, 1 or more"),
+    stock: z.string().trim().regex(/^\d{0,7}$/, "Enter a whole number"),
+    availability: z.enum(["in_stock", "on_order", "on_request"]),
     leadTimeDays: z.string().trim(),
+    warrantyMonths: z.string(),
+    originCountry: z.string(),
+    weight: z.string().trim(),
+    length: z.string().trim(),
+    width: z.string().trim(),
+    height: z.string().trim(),
   })
   .superRefine((values, ctx) => {
     if (!values.priceOnRequest) {
@@ -75,32 +108,78 @@ const formSchema = z
       if (!price.success) ctx.addIssue({ code: "custom", path: ["price"], message: price.error.issues[0]?.message ?? "Enter a price" });
       else if (/^0+(\.0+)?$/.test(values.price)) ctx.addIssue({ code: "custom", path: ["price"], message: "The price must be more than zero" });
     }
+    if (PACK_UNITS.includes(values.unit) && !wholeNumber(PRODUCT_LIMITS.maxUnitsPerPack)(values.unitsPerPack)) {
+      ctx.addIssue({ code: "custom", path: ["unitsPerPack"], message: "Enter a whole number, 1 or more" });
+    }
     if (values.availability === "on_order") {
       const days = Number(values.leadTimeDays);
-      if (!/^\d{1,3}$/.test(values.leadTimeDays) || days < 1 || days > PRODUCT_LIMITS.maxLeadTimeDays) {
-        ctx.addIssue({ code: "custom", path: ["leadTimeDays"], message: "Enter 1 to 365 days" });
+      if (!/^\d{1,2}$/.test(values.leadTimeDays) || days < 1 || days > PRODUCT_LIMITS.maxLeadTimeDays) {
+        ctx.addIssue({ code: "custom", path: ["leadTimeDays"], message: `Enter 1 to ${PRODUCT_LIMITS.maxLeadTimeDays} days` });
+      }
+    }
+    const weight = kgToGrams(values.weight);
+    if (weight === undefined || weight === 0) ctx.addIssue({ code: "custom", path: ["weight"], message: "Enter kilograms above 0, e.g. 2.5" });
+    const sides = [values.length, values.width, values.height];
+    if (sides.some(Boolean)) {
+      for (const [index, side] of (["length", "width", "height"] as const).entries()) {
+        const mm = cmToMm(sides[index]!);
+        if (mm === undefined || mm === null || mm === 0) ctx.addIssue({ code: "custom", path: [side], message: "Enter all three sizes in cm, above 0" });
       }
     }
   });
-type FormValues = z.infer<typeof formSchema>;
+type FormValues = z.input<typeof formSchema>;
 
-const FIELDS = ["name", "partNumber", "categoryId", "condition", "price", "stock", "description", "brand", "unit", "leadTimeDays"] as const;
+const FIELDS = [
+  "name",
+  "brand",
+  "categoryId",
+  "partSource",
+  "condition",
+  "description",
+  "partNumber",
+  "sku",
+  "price",
+  "unitsPerPack",
+  "minOrderQuantity",
+  "stock",
+  "leadTimeDays",
+  "warrantyMonths",
+  "originCountry",
+  "weight",
+  "length",
+] as const;
+
+/** A "Fits machines" row as typed: the year is text ("2021" or "2018-2022"). */
+type FitmentRow = { make: string; model: string; year: string };
+
+function fitmentRowsFrom(product: Product | null): FitmentRow[] {
+  return (product?.fitments ?? []).map((fit) => ({ make: fit.make, model: fit.model, year: formatYearRange(fit).replace("–", "-") }));
+}
 
 function valuesFrom(product: Product | null): FormValues {
   return {
     name: product?.name ?? "",
-    partNumber: product?.partNumbers[0] ?? "",
+    brand: product?.brand ?? "",
     categoryId: product?.category.id ?? "",
+    partSource: product?.partSource ?? "",
     condition: product?.condition ?? "new",
+    description: product?.description ?? "",
+    partNumber: product?.partNumbers[0] ?? "",
+    sku: product?.sku ?? "",
     price: product?.price ? toDecimalText(product.price) : "",
     priceOnRequest: product ? product.price === null : false,
-    stock: product?.stockQuantity === null || product?.stockQuantity === undefined ? "" : String(product.stockQuantity),
-    description: product?.description ?? "",
-    brand: product?.brand ?? "",
-    partSource: product?.partSource ?? "",
     unit: product?.unit ?? "piece",
+    unitsPerPack: String(product?.unitsPerPack ?? 1),
+    minOrderQuantity: String(product?.minOrderQuantity ?? 1),
+    stock: product?.stockQuantity === null || product?.stockQuantity === undefined ? "" : String(product.stockQuantity),
     availability: product?.availability ?? "in_stock",
     leadTimeDays: product?.leadTimeDays ? String(product.leadTimeDays) : "",
+    warrantyMonths: product?.warrantyMonths === null || product?.warrantyMonths === undefined ? "" : String(product.warrantyMonths),
+    originCountry: product?.originCountry ?? "",
+    weight: product?.weightGrams ? gramsToKg(product.weightGrams) : "",
+    length: product?.dimensionsMm ? mmToCm(product.dimensionsMm.length) : "",
+    width: product?.dimensionsMm ? mmToCm(product.dimensionsMm.width) : "",
+    height: product?.dimensionsMm ? mmToCm(product.dimensionsMm.height) : "",
   };
 }
 
@@ -114,21 +193,31 @@ function photosFrom(product: Product | null): PhotoItem[] {
   }));
 }
 
-function toInput(values: FormValues, extraPartNumbers: string[], fitments: Fitment[], photos: PhotoItem[]): ProductInput {
+/** Form values (already validated) -> the API input. */
+function toInput(values: FormValues, extraPartNumbers: string[], fitments: FitmentRow[], photos: PhotoItem[]): ProductInput {
+  const pack = PACK_UNITS.includes(values.unit);
+  const dims = [cmToMm(values.length), cmToMm(values.width), cmToMm(values.height)];
   return {
-    name: values.name,
+    name: values.name.trim(),
     categoryId: values.categoryId,
     partNumbers: [values.partNumber, ...extraPartNumbers].map((value) => value.trim()).filter(Boolean),
-    brand: values.brand || null,
-    partSource: values.partSource || null,
+    brand: values.brand.trim() || null,
+    partSource: values.partSource === "" ? "other" : values.partSource,
     condition: values.condition,
-    price: values.priceOnRequest ? null : values.price,
+    sku: values.sku.trim() || null,
+    price: values.priceOnRequest ? null : values.price.trim(),
     unit: values.unit,
-    stockQuantity: values.stock === "" ? null : Number(values.stock),
+    unitsPerPack: pack ? Number(values.unitsPerPack) : 1,
+    minOrderQuantity: Number(values.minOrderQuantity),
+    stockQuantity: values.stock.trim() === "" ? null : Number(values.stock),
     availability: values.availability,
     leadTimeDays: values.availability === "on_order" ? Number(values.leadTimeDays) : null,
-    description: values.description || null,
-    fitments,
+    warrantyMonths: values.warrantyMonths === "" ? null : (Number(values.warrantyMonths) as 0 | 3 | 6 | 12 | 24),
+    originCountry: (values.originCountry || null) as ProductInput["originCountry"],
+    weightGrams: kgToGrams(values.weight.trim()) ?? null,
+    dimensionsMm: dims.every((side) => typeof side === "number") ? { length: dims[0]!, width: dims[1]!, height: dims[2]! } : null,
+    description: values.description.trim() || null,
+    fitments: fitments.map((fit) => ({ make: fit.make.trim(), model: fit.model.trim(), ...(parseYearRange(fit.year) ?? { yearFrom: null, yearTo: null }) })),
     photoUploadIds: photos.flatMap((photo) => (photo.state === "ready" && photo.uploadId ? [photo.uploadId] : [])),
   };
 }
@@ -153,7 +242,7 @@ export function ProductForm({ product }: { product: Product | null }) {
 
   const [photos, setPhotos] = useState<PhotoItem[]>(() => photosFrom(product));
   const [extraPartNumbers, setExtraPartNumbers] = useState<string[]>(() => product?.partNumbers.slice(1) ?? []);
-  const [fitments, setFitments] = useState<Fitment[]>(() => product?.fitments ?? []);
+  const [fitments, setFitments] = useState<FitmentRow[]>(() => fitmentRowsFrom(product));
   const toast = useToast();
   const [stale, setStale] = useState(false);
   const [listError, setListError] = useState<string>();
@@ -176,10 +265,11 @@ export function ProductForm({ product }: { product: Product | null }) {
     setValue,
     formState: { errors, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: valuesFrom(product) });
-  const [priceOnRequest, availability] = useWatch({ control, name: ["priceOnRequest", "availability"] });
+  const [priceOnRequest, availability, unit, brandTyped] = useWatch({ control, name: ["priceOnRequest", "availability", "unit", "brand"] });
+  const brands = useBrandSuggestions(brandTyped ?? "");
 
   /** What the AI last put in the form, to tell its values apart from the seller's own. */
-  const aiSet = useRef<{ text: Partial<Record<AiTextField, string>>; extras: string[]; fitments: Fitment[] | null }>({
+  const aiSet = useRef<{ text: Partial<Record<AiTextField, string>>; extras: string[]; fitments: FitmentRow[] | null }>({
     text: {},
     extras: [],
     fitments: null,
@@ -242,7 +332,7 @@ export function ProductForm({ product }: { product: Product | null }) {
       }
     }
     if (sure(suggestion.fitments.confidence) && suggestion.fitments.value.length > 0 && fitments.every((fit) => !fit.make.trim() && !fit.model.trim())) {
-      const next = suggestion.fitments.value.slice(0, PRODUCT_LIMITS.fitments);
+      const next = suggestion.fitments.value.slice(0, PRODUCT_LIMITS.fitments).map((fit) => ({ make: fit.make, model: fit.model, year: "" }));
       setFitments(next);
       aiSet.current.fitments = next;
       filled.fitments = suggestion.fitments.confidence;
@@ -264,17 +354,21 @@ export function ProductForm({ product }: { product: Product | null }) {
       setListError("Fill in the make and model of every machine, or remove the empty row.");
       return false;
     }
+    if (fitments.some((fit) => parseYearRange(fit.year) === undefined)) {
+      setListError("Write the year as 2021 or a range like 2018-2022.");
+      return false;
+    }
     setListError(undefined);
     return true;
   }
 
   function onApiError(error: unknown) {
     if (error instanceof ApiError && error.status === 409 && error.message.includes("another window")) setStale(true);
-    applyApiError(error, setError, FIELDS, { partNumbers: "partNumber", stockQuantity: "stock" });
+    applyApiError(error, setError, FIELDS, { partNumbers: "partNumber", stockQuantity: "stock", weightGrams: "weight", dimensionsMm: "length" });
   }
 
   /** The lists and photos as last saved, to tell whether the seller changed them. */
-  const [savedLists, setSavedLists] = useState(() => listSnapshot(product?.partNumbers.slice(1) ?? [], product?.fitments ?? [], photosFrom(product)));
+  const [savedLists, setSavedLists] = useState(() => listSnapshot(product?.partNumbers.slice(1) ?? [], fitmentRowsFrom(product), photosFrom(product)));
   const listsChanged = listSnapshot(extraPartNumbers, fitments, photos) !== savedLists;
 
   /**
@@ -303,7 +397,8 @@ export function ProductForm({ product }: { product: Product | null }) {
               onSuccess: (next) => {
                 reset(valuesFrom(next));
                 setPhotos(photosFrom(next));
-                setSavedLists(listSnapshot(next.partNumbers.slice(1), next.fitments, photosFrom(next)));
+                setFitments(fitmentRowsFrom(next));
+                setSavedLists(listSnapshot(next.partNumbers.slice(1), fitmentRowsFrom(next), photosFrom(next)));
                 resolve(true);
               },
             },
@@ -346,7 +441,8 @@ export function ProductForm({ product }: { product: Product | null }) {
           onSuccess: (next) => {
             reset(valuesFrom(next));
             setPhotos(photosFrom(next));
-            setSavedLists(listSnapshot(next.partNumbers.slice(1), next.fitments, photosFrom(next)));
+            setFitments(fitmentRowsFrom(next));
+                setSavedLists(listSnapshot(next.partNumbers.slice(1), fitmentRowsFrom(next), photosFrom(next)));
             toast.success("Changes saved.");
           },
         },
@@ -460,78 +556,155 @@ export function ProductForm({ product }: { product: Product | null }) {
         aria-label="Product details"
         className="grid gap-5 xl:min-h-0 xl:flex-1 xl:grid-cols-2"
       >
-        {/* Left column: the AI fill, the photos and the basics. */}
+        {/* Left column: what the part is, how buyers find it, what it fits. */}
         <div className={columnClass}>
           {!product && aiAvailable.data ? (
             <AiFill onStart={clearAiFill} onPhoto={(item) => setPhotos((current) => [item, ...current])} onSuggestion={applySuggestion} />
           ) : null}
           <fieldset disabled={archived} className="flex min-w-0 flex-col gap-5 disabled:opacity-70">
-          <section aria-label="Product" className="flex flex-col gap-5 rounded-[24px] bg-panel shadow-raised px-5 pt-7 pb-[30px] sm:px-[30px]">
-            <FormError message={errors.root?.server?.message} />
-            <div className="flex flex-col gap-2">
-              <p id="photos-label" className="text-sm leading-[normal] font-medium text-text-strong">
-                Photos
-              </p>
-              <PhotoPicker items={photos} onChange={setPhotos} labelledBy="photos-label" />
-            </div>
-
-            <Row>
+            <Card id="basics" title="Basics">
+              <FormError message={errors.root?.server?.message} />
               <FieldBlock id="name" label="Product name" error={errors.name?.message} hint={aiHint("name")}>
                 <input
                   id="name"
-                  placeholder="e.g. Front head bushing for KHB-1550"
+                  placeholder="e.g. Fuel filter for Volvo EC210"
                   maxLength={120}
                   aria-invalid={errors.name ? true : undefined}
-                  aria-describedby={describedBy("name", errors.name?.message)}
+                  aria-describedby={describedBy("name", errors.name?.message, aiHint("name"))}
                   className={inputClass}
                   {...register("name")}
                 />
               </FieldBlock>
-              <FieldBlock id="partNumber" label="Part number" optional error={errors.partNumber?.message} hint={aiHint("partNumber")}>
-                <input
-                  id="partNumber"
-                  placeholder="e.g. 15-FB-02"
-                  maxLength={40}
-                  autoComplete="off"
-                  aria-invalid={errors.partNumber ? true : undefined}
-                  aria-describedby={describedBy("partNumber", errors.partNumber?.message)}
-                  className={inputClass}
-                  {...register("partNumber")}
+              <Row>
+                <FieldBlock id="brand" label="Brand" optional error={errors.brand?.message} hint={aiHint("brand") ?? "Who made the part, not your company"}>
+                  <input
+                    id="brand"
+                    list="brand-suggestions"
+                    placeholder="e.g. Volvo, Fleetguard, Bosch"
+                    maxLength={60}
+                    autoComplete="off"
+                    aria-describedby={describedBy("brand", errors.brand?.message, "brand")}
+                    className={inputClass}
+                    {...register("brand")}
+                  />
+                  <datalist id="brand-suggestions">
+                    {(brands.data?.brands ?? []).map((brand) => (
+                      <option key={brand} value={brand} />
+                    ))}
+                  </datalist>
+                </FieldBlock>
+                <FieldBlock id="partSource" label="Part type" error={errors.partSource?.message}>
+                  <Select id="partSource" invalid={Boolean(errors.partSource)} error={errors.partSource?.message} {...register("partSource")}>
+                    <option value="" disabled>
+                      Select a part type
+                    </option>
+                    {productPartSourceSchema.options.map((value) => (
+                      <option key={value} value={value}>
+                        {PART_SOURCE_LABELS[value]}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+              </Row>
+              <Row>
+                <FieldBlock id="categoryId" label="Category" error={errors.categoryId?.message} hint={aiHint("categoryId")}>
+                  {/* Mounted again once the list arrives: an edited product's category is only selectable then (else the first option showed). */}
+                  <Select
+                    key={categories.data ? "categories" : "loading"}
+                    id="categoryId"
+                    invalid={Boolean(errors.categoryId)}
+                    error={errors.categoryId?.message}
+                    {...register("categoryId")}
+                  >
+                    <option value="" disabled>
+                      {categories.isPending ? "Loading categories…" : "Select a category"}
+                    </option>
+                    {(categories.data ?? []).map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+                <FieldBlock id="condition" label="Condition">
+                  <Select id="condition" {...register("condition")}>
+                    {productConditionSchema.options.map((value) => (
+                      <option key={value} value={value}>
+                        {CONDITION_LABELS[value]}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+              </Row>
+              <FieldBlock id="description" label="Description" optional error={errors.description?.message} hint={aiHint("description")}>
+                <textarea
+                  id="description"
+                  rows={4}
+                  maxLength={2000}
+                  placeholder="Size, material and anything buyers should know."
+                  aria-invalid={errors.description ? true : undefined}
+                  aria-describedby={describedBy("description", errors.description?.message)}
+                  className={cn(inputClass, "h-[120px] resize-y py-3.5")}
+                  {...register("description")}
                 />
               </FieldBlock>
-            </Row>
+            </Card>
 
-            <Row>
-              <FieldBlock id="categoryId" label="Category" error={errors.categoryId?.message} hint={aiHint("categoryId")}>
-                <Select id="categoryId" invalid={Boolean(errors.categoryId)} error={errors.categoryId?.message} {...register("categoryId")}>
-                  <option value="" disabled>
-                    {categories.isPending ? "Loading categories…" : "Select a category"}
-                  </option>
-                  {(categories.data ?? []).map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </Select>
-              </FieldBlock>
-              <FieldBlock id="condition" label="Condition">
-                <Select id="condition" {...register("condition")}>
-                  {productConditionSchema.options.map((value) => (
-                    <option key={value} value={value}>
-                      {CONDITION_LABELS[value]}
-                    </option>
-                  ))}
-                </Select>
-              </FieldBlock>
-            </Row>
+            <Card id="identification" title="Identification" description="What buyers search by. Part numbers match with or without dashes and spaces.">
+              <Row>
+                <FieldBlock id="partNumber" label="Part number" optional error={errors.partNumber?.message} hint={aiHint("partNumber") ?? "The maker's part number"}>
+                  <input
+                    id="partNumber"
+                    placeholder="e.g. 15-FB-02"
+                    maxLength={40}
+                    autoComplete="off"
+                    aria-invalid={errors.partNumber ? true : undefined}
+                    aria-describedby={describedBy("partNumber", errors.partNumber?.message, "hint")}
+                    className={inputClass}
+                    {...register("partNumber")}
+                  />
+                </FieldBlock>
+                <FieldBlock id="sku" label="SKU" optional error={errors.sku?.message} hint="Your own stock code. Only you see it.">
+                  <input
+                    id="sku"
+                    placeholder="e.g. WH-A12-0042"
+                    maxLength={60}
+                    autoComplete="off"
+                    aria-invalid={errors.sku ? true : undefined}
+                    aria-describedby={describedBy("sku", errors.sku?.message, "hint")}
+                    className={inputClass}
+                    {...register("sku")}
+                  />
+                </FieldBlock>
+              </Row>
+              <ChipList
+                label="Other part numbers"
+                hint={aiHint("otherPartNumbers") ?? "OEM or cross-reference numbers, e.g. 6020/F4"}
+                addLabel="+ Add part number"
+                values={extraPartNumbers}
+                max={PRODUCT_LIMITS.partNumbers - 1}
+                onChange={setExtraPartNumbers}
+                isDuplicate={(value, all) => all.some((item) => normalizePartNumber(item) === normalizePartNumber(value))}
+              />
+            </Card>
 
-            <Row>
-              <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+            <Card id="fitment" title="Fitment">
+              <MachineList fitments={fitments} onChange={setFitments} note={aiHint("fitments")} />
+              <FormError message={listError} />
+            </Card>
+          </fieldset>
+        </div>
+
+        {/* Right column: selling terms, details, files. */}
+        <div className={columnClass}>
+          <fieldset disabled={archived} className="flex min-w-0 flex-col gap-5 disabled:opacity-70">
+            <Card id="selling" title="Price and selling terms">
+              <div className="flex flex-col gap-2.5">
                 <FieldBlock id="price" label="Price (OMR)" error={priceOnRequest ? undefined : errors.price?.message}>
                   <input
                     id="price"
                     inputMode="decimal"
-                    placeholder={priceOnRequest ? "Price on request" : "e.g. 120.000"}
+                    placeholder={priceOnRequest ? "Buyers ask for a quote" : "e.g. 120.000"}
                     disabled={priceOnRequest}
                     autoComplete="off"
                     aria-invalid={!priceOnRequest && errors.price ? true : undefined}
@@ -545,99 +718,71 @@ export function ProductForm({ product }: { product: Product | null }) {
                   Price on request
                 </label>
               </div>
-              <FieldBlock id="stock" label="Quantity in stock" optional error={errors.stock?.message}>
-                <input
-                  id="stock"
-                  inputMode="numeric"
-                  placeholder="e.g. 10"
-                  maxLength={7}
-                  autoComplete="off"
-                  aria-invalid={errors.stock ? true : undefined}
-                  aria-describedby={describedBy("stock", errors.stock?.message)}
-                  className={inputClass}
-                  {...register("stock")}
-                />
-              </FieldBlock>
-            </Row>
-          </section>
-          </fieldset>
-        </div>
-
-        {/* Right column: what buyers read and search by. */}
-        <div className={columnClass}>
-          <fieldset disabled={archived} className="flex min-w-0 flex-col gap-5 disabled:opacity-70">
-          <section aria-label="Description" className="flex flex-col gap-5 rounded-[24px] bg-panel shadow-raised px-5 pt-7 pb-[30px] sm:px-[30px]">
-            <FieldBlock id="description" label="Description" optional error={errors.description?.message} hint={aiHint("description")}>
-              <textarea
-                id="description"
-                rows={4}
-                maxLength={2000}
-                placeholder="Size, material, compatible machines and anything buyers should know."
-                aria-invalid={errors.description ? true : undefined}
-                aria-describedby={describedBy("description", errors.description?.message)}
-                className={cn(inputClass, "h-[120px] resize-y py-3.5")}
-                {...register("description")}
-              />
-            </FieldBlock>
-          </section>
-
-          <section aria-labelledby="search-details" className="flex flex-col gap-5 rounded-[24px] bg-panel shadow-raised px-5 pt-7 pb-[30px] sm:px-[30px]">
-            <div className="flex flex-col gap-1 leading-[normal]">
-              <h2 id="search-details" className="text-xl font-medium text-text-strong">
-                Details buyers search by
-              </h2>
-              <p className="text-sm text-text-muted">Buyers look for parts by machine and part number. The more you fill in, the more often you are found.</p>
-            </div>
-
-            <MachineList fitments={fitments} onChange={setFitments} note={aiHint("fitments")} />
-
-            <ChipList
-              label="Other part numbers"
-              hint={aiHint("otherPartNumbers") ?? "OEM or cross-reference numbers, e.g. 6020/F4"}
-              addLabel="+ Add part number"
-              values={extraPartNumbers}
-              max={PRODUCT_LIMITS.partNumbers - 1}
-              onChange={setExtraPartNumbers}
-              isDuplicate={(value, all) => all.some((item) => normalizePartNumber(item) === normalizePartNumber(value))}
-            />
-
-            <Row>
-              <FieldBlock id="brand" label="Brand" optional error={errors.brand?.message} hint={aiHint("brand")}>
-                <input id="brand" placeholder="e.g. Bosch, CAT, Komatsu" maxLength={60} className={inputClass} {...register("brand")} />
-              </FieldBlock>
-              <FieldBlock id="partSource" label="Genuine or aftermarket" optional>
-                <Select id="partSource" {...register("partSource")}>
-                  <option value="">Not specified</option>
-                  <option value="genuine">{PART_SOURCE_LABELS.genuine}</option>
-                  <option value="aftermarket">{PART_SOURCE_LABELS.aftermarket}</option>
-                </Select>
-              </FieldBlock>
-            </Row>
-
-            <Row>
-              <FieldBlock id="unit" label="Sold per" hint="Price and quantity are per this unit">
-                <Select id="unit" {...register("unit")}>
-                  {productUnitSchema.options.map((value) => (
-                    <option key={value} value={value}>
-                      {UNIT_LABELS[value].one[0]!.toUpperCase() + UNIT_LABELS[value].one.slice(1)}
-                    </option>
-                  ))}
-                </Select>
-              </FieldBlock>
-              <div className="flex min-w-0 flex-1 flex-col gap-[18px] sm:flex-row">
+              <Row>
+                <FieldBlock id="unit" label="Unit of sale" hint="The price and quantities are per this unit">
+                  <Select id="unit" {...register("unit")}>
+                    {productUnitSchema.options.map((value) => (
+                      <option key={value} value={value}>
+                        {UNIT_LABELS[value].one[0]!.toUpperCase() + UNIT_LABELS[value].one.slice(1)}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+                {PACK_UNITS.includes(unit) ? (
+                  <FieldBlock id="unitsPerPack" label="Units per pack" error={errors.unitsPerPack?.message} hint={`Items in one ${UNIT_LABELS[unit].one}`}>
+                    <input
+                      id="unitsPerPack"
+                      inputMode="numeric"
+                      maxLength={5}
+                      aria-invalid={errors.unitsPerPack ? true : undefined}
+                      aria-describedby={describedBy("unitsPerPack", errors.unitsPerPack?.message, "hint")}
+                      className={inputClass}
+                      {...register("unitsPerPack")}
+                    />
+                  </FieldBlock>
+                ) : null}
+              </Row>
+              <Row>
+                <FieldBlock id="minOrderQuantity" label="Minimum order" error={errors.minOrderQuantity?.message} hint={`In ${UNIT_LABELS[unit].many}`}>
+                  <input
+                    id="minOrderQuantity"
+                    inputMode="numeric"
+                    maxLength={7}
+                    aria-invalid={errors.minOrderQuantity ? true : undefined}
+                    aria-describedby={describedBy("minOrderQuantity", errors.minOrderQuantity?.message, "hint")}
+                    className={inputClass}
+                    {...register("minOrderQuantity")}
+                  />
+                </FieldBlock>
+                <FieldBlock id="stock" label="Quantity in stock" optional error={errors.stock?.message}>
+                  <input
+                    id="stock"
+                    inputMode="numeric"
+                    placeholder="e.g. 10"
+                    maxLength={7}
+                    autoComplete="off"
+                    aria-invalid={errors.stock ? true : undefined}
+                    aria-describedby={describedBy("stock", errors.stock?.message)}
+                    className={inputClass}
+                    {...register("stock")}
+                  />
+                </FieldBlock>
+              </Row>
+              <Row>
                 <FieldBlock id="availability" label="Availability">
                   <Select id="availability" {...register("availability")}>
                     <option value="in_stock">In stock</option>
-                    <option value="on_order">On order</option>
+                    <option value="on_order">Ships in X days</option>
+                    <option value="on_request">On request</option>
                   </Select>
                 </FieldBlock>
                 {availability === "on_order" ? (
-                  <FieldBlock id="leadTimeDays" label="Ready in (days)" error={errors.leadTimeDays?.message}>
+                  <FieldBlock id="leadTimeDays" label="Ships in (days)" error={errors.leadTimeDays?.message}>
                     <input
                       id="leadTimeDays"
                       inputMode="numeric"
-                      placeholder="e.g. 5"
-                      maxLength={3}
+                      placeholder="1 to 90"
+                      maxLength={2}
                       aria-invalid={errors.leadTimeDays ? true : undefined}
                       aria-describedby={describedBy("leadTimeDays", errors.leadTimeDays?.message)}
                       className={inputClass}
@@ -645,10 +790,76 @@ export function ProductForm({ product }: { product: Product | null }) {
                     />
                   </FieldBlock>
                 ) : null}
+              </Row>
+            </Card>
+
+            <Card id="warranty" title="Warranty and origin" optional>
+              <Row>
+                <FieldBlock id="warrantyMonths" label="Warranty">
+                  <Select id="warrantyMonths" {...register("warrantyMonths")}>
+                    <option value="">Not stated</option>
+                    {WARRANTY_MONTHS.map((months) => (
+                      <option key={months} value={String(months)}>
+                        {months === 0 ? "None" : warrantyLabel(months)}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+                <FieldBlock id="originCountry" label="Country of origin">
+                  <Select id="originCountry" {...register("originCountry")}>
+                    <option value="">Not stated</option>
+                    {COUNTRY_OPTIONS.map((country) => (
+                      <option key={country.code} value={country.code}>
+                        {country.name}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+              </Row>
+            </Card>
+
+            <Card id="shipping" title="Shipping details" optional description="Kept for shipping costs later. Buyers see them in the specifications.">
+              <FieldBlock id="weight" label="Weight (kg)" error={errors.weight?.message}>
+                <input
+                  id="weight"
+                  inputMode="decimal"
+                  placeholder="e.g. 2.5"
+                  maxLength={9}
+                  aria-invalid={errors.weight ? true : undefined}
+                  aria-describedby={describedBy("weight", errors.weight?.message)}
+                  className={cn(inputClass, "sm:max-w-[220px]")}
+                  {...register("weight")}
+                />
+              </FieldBlock>
+              <div className="flex flex-col gap-2">
+                <p className="text-sm leading-[normal] font-medium text-text-strong">Dimensions (cm)</p>
+                <div className="flex items-center gap-2">
+                  {(["length", "width", "height"] as const).map((side, index) => (
+                    <div key={side} className="flex min-w-0 flex-1 items-center gap-2">
+                      {index > 0 ? (
+                        <span aria-hidden className="text-text-subtle">
+                          ×
+                        </span>
+                      ) : null}
+                      <input
+                        aria-label={`${side[0]!.toUpperCase()}${side.slice(1)} (cm)`}
+                        inputMode="decimal"
+                        placeholder={side === "length" ? "L" : side === "width" ? "W" : "H"}
+                        maxLength={7}
+                        aria-invalid={errors[side] ? true : undefined}
+                        className={cn(inputClass, "min-w-0 text-center")}
+                        {...register(side)}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <FormError message={errors.length?.message ?? errors.width?.message ?? errors.height?.message} />
               </div>
-            </Row>
-            <FormError message={listError} />
-          </section>
+            </Card>
+
+            <Card id="photos" title="Photos">
+              <PhotoPicker items={photos} onChange={setPhotos} labelledBy="photos" />
+            </Card>
           </fieldset>
           <ProductDocumentsCard product={product ? { id: product.id, name: product.name } : null} />
         </div>
@@ -668,13 +879,35 @@ type AiTextField = "name" | "brand" | "description" | "partNumber" | "categoryId
 type AiField = AiTextField | "otherPartNumbers" | "fitments";
 
 /** The other part numbers, machines and photos as one comparable value. */
-function listSnapshot(extraPartNumbers: string[], fitments: Fitment[], photos: PhotoItem[]): string {
-  return JSON.stringify([extraPartNumbers, fitments.map((fit) => [fit.make, fit.model]), photos.map((photo) => photo.uploadId)]);
+function listSnapshot(extraPartNumbers: string[], fitments: FitmentRow[], photos: PhotoItem[]): string {
+  return JSON.stringify([extraPartNumbers, fitments.map((fit) => [fit.make, fit.model, fit.year]), photos.map((photo) => photo.uploadId)]);
 }
 
-function sameFitments(a: Fitment[], b: Fitment[]): boolean {
-  return a.length === b.length && a.every((fit, index) => fit.make === b[index]?.make && fit.model === b[index]?.model);
+function sameFitments(a: FitmentRow[], b: FitmentRow[]): boolean {
+  return a.length === b.length && a.every((fit, index) => fit.make === b[index]?.make && fit.model === b[index]?.model && fit.year === b[index]?.year);
 }
+
+/** One section of the form: a card with a title (and "Optional" when the whole section is). */
+function Card({ id, title, description, optional, children }: { id: string; title: string; description?: string; optional?: boolean; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-5 rounded-[24px] bg-panel px-5 pt-7 pb-[30px] shadow-raised sm:px-[30px]">
+      <div className="flex flex-col gap-1 leading-[normal]">
+        <h2 id={id} className="flex items-center gap-1.5 text-xl font-medium text-text-strong">
+          {title}
+          {optional ? <span className="text-[13px] font-normal text-text-subtle">Optional</span> : null}
+        </h2>
+        {description ? <p className="text-sm text-text-muted">{description}</p> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Every ISO country, by English name (Intl, no extra package). */
+const COUNTRY_OPTIONS = (() => {
+  const names = new Intl.DisplayNames(["en"], { type: "region" });
+  return ISO_COUNTRY_CODES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name));
+})();
 
 function Row({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-[18px] sm:flex-row sm:items-start">{children}</div>;
@@ -766,33 +999,44 @@ function SmallButton({ children, primary, ...rest }: { children: ReactNode; prim
   );
 }
 
-/** "Fits machines": rows of make + model (e.g. Kobelco / SK380). */
-function MachineList({ fitments, onChange, note }: { fitments: Fitment[]; onChange: (next: Fitment[]) => void; note?: string }) {
-  const set = (index: number, field: keyof Fitment, value: string) =>
+/** "Fits machines": rows of make, model and (optional) year or year range. */
+function MachineList({ fitments, onChange, note }: { fitments: FitmentRow[]; onChange: (next: FitmentRow[]) => void; note?: string }) {
+  const set = (index: number, field: keyof FitmentRow, value: string) =>
     onChange(fitments.map((fit, i) => (i === index ? { ...fit, [field]: value } : fit)));
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-col gap-0.5 leading-[normal]">
         <p className="text-sm font-medium text-text-strong">Fits machines</p>
-        <p className="text-[13px] text-text-muted">{note ?? "Make and model, e.g. Kobelco SK380, Doosan DX300, Hitachi ZW310"}</p>
+        <p className="text-[13px] text-text-muted">{note ?? "Make and model; the year or a range like 2018-2022 if it matters"}</p>
       </div>
       {fitments.map((fit, index) => (
-        <div key={index} className="flex items-center gap-2.5">
+        <div key={index} className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap">
           <input
             aria-label={`Machine ${index + 1} make`}
-            placeholder="Make"
+            placeholder="Make, e.g. Volvo"
             maxLength={40}
             value={fit.make}
             onChange={(event) => set(index, "make", event.target.value)}
-            className={cn(inputClass, "flex-1")}
+            className={cn(inputClass, "min-w-0 flex-1 basis-[40%]")}
           />
           <input
             aria-label={`Machine ${index + 1} model`}
-            placeholder="Model"
+            placeholder="Model, e.g. EC210"
             maxLength={60}
             value={fit.model}
+            aria-invalid={fit.make.trim() && !fit.model.trim() ? true : undefined}
             onChange={(event) => set(index, "model", event.target.value)}
-            className={cn(inputClass, "flex-1")}
+            className={cn(inputClass, "min-w-0 flex-1 basis-[40%]")}
+          />
+          <input
+            aria-label={`Machine ${index + 1} year (optional)`}
+            placeholder="Year, e.g. 2021"
+            maxLength={11}
+            inputMode="numeric"
+            value={fit.year}
+            aria-invalid={parseYearRange(fit.year) === undefined ? true : undefined}
+            onChange={(event) => set(index, "year", event.target.value)}
+            className={cn(inputClass, "min-w-0 flex-1 sm:w-[150px] sm:flex-none")}
           />
           <button
             type="button"
@@ -807,7 +1051,7 @@ function MachineList({ fitments, onChange, note }: { fitments: Fitment[]; onChan
       {fitments.length < PRODUCT_LIMITS.fitments ? (
         <button
           type="button"
-          onClick={() => onChange([...fitments, { make: "", model: "" }])}
+          onClick={() => onChange([...fitments, { make: "", model: "", year: "" }])}
           className={cn(
             "w-fit rounded-full border border-dashed border-line px-3.5 py-[7px] text-[13px] leading-[normal] font-medium text-text-muted hover:text-text-strong",
             focusRing,

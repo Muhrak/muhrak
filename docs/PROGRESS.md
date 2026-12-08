@@ -1859,6 +1859,56 @@ deleted document's file stays in the private bucket, unreachable.
   path 404, deleted document 404. One test PDF is left in the staging
   bucket's private `files/store_document/` folder (no delete permission).
 
+### Product fields: a fuller product format (Tue 8 Dec, developer spec)
+
+The seller product form and the buyer pages carry the fields of a real
+parts listing. Developer direction: existing products are dummy data, so
+"do what is best for the platform". My choices from that: no cart (orders
+still come only from an accepted quotation, so a price-on-request product
+cannot be ordered at a price nobody set; the quotation sets it); MOQ is
+enforced on quote requests; all 8 units kept, "units per pack" only for set,
+kit, box and carton; the "Manufacturer" label stays for manufacturer
+accounts only; old rows get simple defaults, no review flags.
+
+- **Form sections** (Add and Edit): Basics (name, brand with suggestions
+  from the seller's own and live brands, category, part type required:
+  Genuine (OEM) / Aftermarket / Other, condition, description),
+  Identification (part number, other part numbers, SKU: private, never
+  public), Fitment (make, model, year or range "2018-2022"), Price and
+  selling terms (price on request, price OMR 3 decimals, unit of sale,
+  units per pack, minimum order, stock, availability: In stock / Ships in
+  1–90 days / On request), Warranty and origin (none / 3 / 6 / 12 / 24
+  months, ISO country), Shipping (weight kg, L × W × H cm; stored as whole
+  grams and millimetres), Photos, Documents.
+- **API**: migration 0037 (part type `other`, NOT NULL with `other` for old
+  rows; new columns `sku`, `units_per_pack`, `min_order_quantity`,
+  `warranty_months`, `origin_country`, `weight_grams`, `length_mm`,
+  `width_mm`, `height_mm`; fitment `year_from` / `year_to`; checks on every
+  range; lead times over 90 cut to 90; a model that was only a year moved
+  to the year columns). `GET /v1/seller/products/brands?q=`. Buyer filters
+  on the store list and part search: part type, condition, brand (starts
+  with), machine make, availability. Search results carry the minimum order.
+  A quote request below the minimum order is refused (400).
+- **Buyer side**: part type badge on cards and AI results; price with unit
+  ("5.250 OMR / box of 12", or "Request a quote"); product page header
+  (category, badge, brand · condition, price, availability, "Minimum order"
+  when above 1); a Specifications table (empty rows left out, never "-",
+  Copy on the part number, never the SKU or an ID); the quote form starts
+  at the minimum order. Filter bar on the store's product list and on
+  Muhrak AI results (kept in the URL; one scrolling row on phones).
+- **Fix found while testing**: opening Edit product directly showed the
+  first category in the dropdown until a change (the list arrived after
+  the form); the select now remounts when the list arrives.
+- **Tests** (772 API): SKU never in any public response or schema,
+  part-number search with and without dashes, spaces and dots, empty spec
+  rows hidden, MOQ refused, years and pack size rules, filters normalised.
+- Checked end to end with temporary local accounts (deleted after): create
+  with every field, bad inputs refused (pack size on a piece, 91 days,
+  unknown country, reversed years, no part type), SKU absent from public
+  detail, list and search, search by 15FB02 / 15-FB-02 / "15 fb 02" /
+  15.FB.02, each filter, MOQ 400, Edit form loads and saves every field,
+  product page, store and AI results on desktop and phone.
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

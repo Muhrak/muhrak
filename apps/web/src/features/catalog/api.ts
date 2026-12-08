@@ -10,6 +10,7 @@ import {
   type ProductListFilter,
   type ProductStatusAction,
 } from "@/schemas";
+import { z } from "zod";
 import { authedRequest } from "@/features/auth/authed-request";
 import { apiRequest } from "@/lib/api";
 import { useSession } from "@/features/auth/session";
@@ -111,3 +112,18 @@ export function useProductStatus() {
       ).product,
   );
 }
+
+/** Brand suggestions for the product form (8 Dec 2026): brands already used on Muhrak, starting with `prefix`. */
+export function useBrandSuggestions(prefix: string) {
+  const session = useSession(SIDE);
+  const text = prefix.trim();
+  return useQuery({
+    queryKey: ["seller", "brands", session?.user.id, text.toLowerCase()],
+    queryFn: () => authedRequest(SIDE, `/v1/seller/products/brands?q=${encodeURIComponent(text)}`, brandsResponseSchema),
+    enabled: Boolean(session) && text.length >= 1,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+const brandsResponseSchema = z.object({ brands: z.array(z.string()) });

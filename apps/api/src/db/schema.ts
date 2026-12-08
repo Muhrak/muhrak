@@ -475,9 +475,9 @@ export const categories = pgTable("categories", {
 
 export const productStatus = pgEnum("product_status", ["draft", "published", "archived"]);
 export const productCondition = pgEnum("product_condition", ["new", "used", "refurbished"]);
-export const productPartSource = pgEnum("product_part_source", ["genuine", "aftermarket"]);
+export const productPartSource = pgEnum("product_part_source", ["genuine", "aftermarket", "other"]);
 export const productUnit = pgEnum("product_unit", ["piece", "pair", "set", "kit", "box", "carton", "metre", "litre"]);
-export const productAvailability = pgEnum("product_availability", ["in_stock", "on_order"]);
+export const productAvailability = pgEnum("product_availability", ["in_stock", "on_order", "on_request"]);
 
 /**
  * A seller's product. Never deleted: archived instead (business record).
@@ -497,15 +497,33 @@ export const products = pgTable(
       .notNull()
       .references(() => categories.id),
     name: text("name").notNull(),
+    /** Who made the part (not the seller). */
     brand: text("brand"),
-    partSource: productPartSource("part_source"),
+    /** Part type: genuine (OEM), aftermarket or other (required since 8 Dec 2026). */
+    partSource: productPartSource("part_source").notNull().default("other"),
     condition: productCondition("condition").notNull().default("new"),
+    /** The seller's own stock code. PRIVATE: only in seller responses (8 Dec 2026). */
+    sku: text("sku"),
     priceAmount: bigint("price_amount", { mode: "number" }),
     priceCurrency: text("price_currency"),
     unit: productUnit("unit").notNull().default("piece"),
+    /** Items in one unit of sale (a box of 12); 1 unless the unit is a pack. */
+    unitsPerPack: integer("units_per_pack").notNull().default(1),
+    /** Smallest quantity a buyer may ask for (checked on quote requests). */
+    minOrderQuantity: integer("min_order_quantity").notNull().default(1),
     stockQuantity: integer("stock_quantity"),
     availability: productAvailability("availability").notNull().default("in_stock"),
+    /** Days to ship when availability is on_order ("Ships in X days"). */
     leadTimeDays: integer("lead_time_days"),
+    /** 0 = no warranty, null = not stated. */
+    warrantyMonths: integer("warranty_months"),
+    /** ISO 3166-1 alpha-2. */
+    originCountry: text("origin_country"),
+    /** Shipping details (8 Dec 2026, for shipping costs later): whole grams and millimetres, never floats. */
+    weightGrams: integer("weight_grams"),
+    lengthMm: integer("length_mm"),
+    widthMm: integer("width_mm"),
+    heightMm: integer("height_mm"),
     description: text("description"),
     status: productStatus("status").notNull().default("draft"),
     version: integer("version").notNull().default(1),
@@ -524,7 +542,19 @@ export const products = pgTable(
     check("products_price_positive", sql`${table.priceAmount} IS NULL OR ${table.priceAmount} > 0`),
     check("products_price_currency", sql`${table.priceCurrency} IS NULL OR ${table.priceCurrency} IN ('OMR','KWD','BHD','SAR','AED','QAR')`),
     check("products_stock", sql`${table.stockQuantity} IS NULL OR ${table.stockQuantity} >= 0`),
-    check("products_lead_time", sql`${table.leadTimeDays} IS NULL OR ${table.leadTimeDays} BETWEEN 1 AND 365`),
+    check("products_lead_time", sql`${table.leadTimeDays} IS NULL OR ${table.leadTimeDays} BETWEEN 1 AND 90`),
+    check("products_units_per_pack", sql`${table.unitsPerPack} BETWEEN 1 AND 10000`),
+    check("products_moq", sql`${table.minOrderQuantity} BETWEEN 1 AND 1000000`),
+    check("products_warranty", sql`${table.warrantyMonths} IS NULL OR ${table.warrantyMonths} IN (0, 3, 6, 12, 24)`),
+    check("products_origin_country", sql`${table.originCountry} IS NULL OR ${table.originCountry} ~ '^[A-Z]{2}$'`),
+    check("products_weight", sql`${table.weightGrams} IS NULL OR ${table.weightGrams} BETWEEN 1 AND 100000000`),
+    check(
+      "products_dimensions",
+      sql`(${table.lengthMm} IS NULL AND ${table.widthMm} IS NULL AND ${table.heightMm} IS NULL) OR (${table.lengthMm} BETWEEN 1 AND 100000 AND ${table.widthMm} BETWEEN 1 AND 100000 AND ${table.heightMm} BETWEEN 1 AND 100000)`,
+    ),
+    check("products_sku", sql`${table.sku} IS NULL OR char_length(${table.sku}) BETWEEN 1 AND 60`),
+    // Brand autocomplete on the product form: brands starting with what was typed.
+    index("products_brand_lower_idx").on(sql`lower(${table.brand}) text_pattern_ops`),
   ],
 );
 
@@ -557,6 +587,9 @@ export const productFitments = pgTable(
       .references(() => products.id),
     make: text("make").notNull(),
     model: text("model").notNull(),
+    /** Model year or range (8 Dec 2026), optional: year_to only with year_from. */
+    yearFrom: integer("year_from"),
+    yearTo: integer("year_to"),
     /** Lower case make + model, letters and digits only: what search matches on. */
     normalized: text("normalized").notNull(),
     position: integer("position").notNull(),
@@ -564,6 +597,10 @@ export const productFitments = pgTable(
   (table) => [
     index("product_fitments_normalized_idx").on(table.normalized),
     index("product_fitments_product_idx").on(table.productId),
+    check(
+      "product_fitments_years",
+      sql`(${table.yearFrom} IS NULL AND ${table.yearTo} IS NULL) OR (${table.yearFrom} BETWEEN 1950 AND 2100 AND (${table.yearTo} IS NULL OR ${table.yearTo} BETWEEN ${table.yearFrom} AND 2100))`,
+    ),
   ],
 );
 

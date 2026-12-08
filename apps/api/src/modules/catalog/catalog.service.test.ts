@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CategoryRow, ProductRow } from "../../db/schema";
-import type { ProductInput } from "../../schemas";
+import type { ProductData as ProductInput } from "../../schemas";
 
 vi.hoisted(() => {
   Object.assign(process.env, {
@@ -53,13 +53,20 @@ function input(overrides: Partial<ProductInput> = {}): ProductInput {
     brand: "Bosch",
     partSource: "aftermarket",
     condition: "new",
+    sku: null,
     price: "120.500",
     unit: "piece",
+    unitsPerPack: 1,
+    minOrderQuantity: 1,
     stockQuantity: 4,
     availability: "in_stock",
     leadTimeDays: null,
+    warrantyMonths: null,
+    originCountry: null,
+    weightGrams: null,
+    dimensionsMm: null,
     description: null,
-    fitments: [{ make: "Hitachi", model: "ZW310" }],
+    fitments: [{ make: "Hitachi", model: "ZW310", yearFrom: null, yearTo: null }],
     photoUploadIds: [PHOTO],
     ...overrides,
   };
@@ -72,14 +79,23 @@ function product(overrides: Partial<ProductRow> = {}): ProductRow {
     categoryId: CATEGORY,
     name: "Alternator 24V 80A",
     brand: null,
-    partSource: null,
+    partSource: "other",
     condition: "new",
+    sku: null,
     priceAmount: 120_500,
     priceCurrency: "OMR",
     unit: "piece",
+    unitsPerPack: 1,
+    minOrderQuantity: 1,
     stockQuantity: 4,
     availability: "in_stock",
     leadTimeDays: null,
+    warrantyMonths: null,
+    originCountry: null,
+    weightGrams: null,
+    lengthMm: null,
+    widthMm: null,
+    heightMm: null,
     description: null,
     status: "draft",
     version: 3,
@@ -124,7 +140,7 @@ describe("createProduct", () => {
       { value: "AL2528SEG", normalized: "AL2528SEG" },
       { value: "0 124 555 006", normalized: "0124555006" },
     ]);
-    expect(kids?.fitments).toEqual([{ make: "Hitachi", model: "ZW310", normalized: "hitachizw310" }]);
+    expect(kids?.fitments).toEqual([{ make: "Hitachi", model: "ZW310", yearFrom: null, yearTo: null, normalized: "hitachizw310" }]);
   });
 
   it("stores price on request as no price at all", async () => {
@@ -329,7 +345,7 @@ describe("getPublishedProduct (public product page)", () => {
     vi.mocked(repo.findProduct).mockResolvedValue(product({ status: "published", publishedAt: now }));
     vi.mocked(repo.findChildren).mockResolvedValue({
       ...children(),
-      fitments: [{ id: "f-0", productId: PRODUCT, make: "Kobelco", model: "SK380", normalized: "kobelcosk380", position: 0 }],
+      fitments: [{ id: "f-0", productId: PRODUCT, make: "Kobelco", model: "SK380", normalized: "kobelcosk380", yearFrom: null, yearTo: null, position: 0 }],
     } as never);
     const result = await getPublishedProduct(SELLER, PRODUCT, now);
     expect(result).toMatchObject({ id: PRODUCT, fitments: ["Kobelco SK380"], photoUrls: ["https://b/public/products/p.webp"], isNew: true });
@@ -360,8 +376,8 @@ describe("listPublishedProducts (public seller page)", () => {
     vi.mocked(repo.findChildren).mockResolvedValue({
       ...children(),
       fitments: [
-        { id: "f-0", productId: PRODUCT, make: "Kobelco", model: "SK380", normalized: "kobelcosk380", position: 0 },
-        { id: "f-1", productId: PRODUCT, make: "Hitachi", model: "ZW310", normalized: "hitachizw310", position: 1 },
+        { id: "f-0", productId: PRODUCT, make: "Kobelco", model: "SK380", normalized: "kobelcosk380", yearFrom: null, yearTo: null, position: 0 },
+        { id: "f-1", productId: PRODUCT, make: "Hitachi", model: "ZW310", normalized: "hitachizw310", yearFrom: null, yearTo: null, position: 1 },
       ],
     } as never);
     const result = await listPublishedProducts({ sellerUserId: SELLER, categoryId: null, page: 1, pageSize: 8, now });
@@ -372,5 +388,78 @@ describe("listPublishedProducts (public seller page)", () => {
     vi.mocked(repo.listPublishedForSeller).mockResolvedValue({ rows: [product({ status: "published", publishedAt: now })], total: 1 });
     const result = await listPublishedProducts({ sellerUserId: SELLER, categoryId: null, page: 1, pageSize: 8, now });
     expect(result.items[0]?.fitment).toBeNull();
+  });
+});
+
+describe("product fields (8 Dec 2026)", () => {
+  const live = () =>
+    product({
+      status: "published",
+      publishedAt: now,
+      sku: "SECRET-SKU-77",
+      partSource: "genuine",
+      unit: "box",
+      unitsPerPack: 12,
+      minOrderQuantity: 3,
+      warrantyMonths: 12,
+      originCountry: "DE",
+      weightGrams: 2500,
+      lengthMm: 300,
+      widthMm: 200,
+      heightMm: 100,
+    });
+
+  it("SKU never appears in any public response (product page, store list, search)", async () => {
+    vi.mocked(repo.findProduct).mockResolvedValue(live());
+    vi.mocked(repo.listPublishedForSeller).mockResolvedValue({ rows: [live()], total: 1 });
+    vi.mocked(repo.searchPublishedProducts).mockResolvedValue({ rows: [{ id: PRODUCT, rank: 4 }], total: 1 });
+    vi.mocked(repo.findProductsByIds).mockResolvedValue([live()]);
+    const detail = await getPublishedProduct(SELLER, PRODUCT, now);
+    const list = await listPublishedProducts({ sellerUserId: SELLER, categoryId: null, page: 1, pageSize: 8, now });
+    const search = await searchLiveProducts({ text: "AL2528SEG", categoryId: null, sellerIds: [SELLER], page: 1, pageSize: 20 });
+    for (const result of [detail, list, search]) {
+      expect(JSON.stringify(result)).not.toContain("SECRET-SKU-77");
+      expect(JSON.stringify(result)).not.toMatch(/"sku"/);
+    }
+    expect(detail).toMatchObject({ unitsPerPack: 12, minOrderQuantity: 3, warrantyMonths: 12, originCountry: "DE", weightGrams: 2500, dimensionsMm: { length: 300, width: 200, height: 100 } });
+    // The seller's own view has it.
+    expect((await getProduct(SELLER, PRODUCT)).sku).toBe("SECRET-SKU-77");
+  });
+
+  it("the public schemas have no SKU field at all", async () => {
+    const { publicProductDetailSchema, publicProductCardSchema, partSearchResultSchema } = await import("../../schemas");
+    for (const schema of [publicProductDetailSchema, publicProductCardSchema, partSearchResultSchema]) {
+      expect(Object.keys(schema.shape)).not.toContain("sku");
+    }
+  });
+
+  it("part-number search matches with and without dashes, spaces and dots", async () => {
+    const { normalizePartNumber } = await import("../../schemas");
+    expect(normalizePartNumber("15-FB-12")).toBe("15FB12");
+    expect(normalizePartNumber("15 fb.12")).toBe("15FB12");
+    for (const typed of ["15-FB-12", "15FB12", "15 FB 12", "15.fb.12"]) {
+      await searchLiveProducts({ text: typed, categoryId: null, sellerIds: [SELLER], page: 1, pageSize: 20 });
+      expect(vi.mocked(repo.searchPublishedProducts).mock.calls.at(-1)![0].partNumber).toBe("15FB12");
+    }
+  });
+
+  it("stores fitment years and a pack size only for pack units", async () => {
+    await createProduct(SELLER, input({ unit: "piece", unitsPerPack: 1, fitments: [{ make: "Volvo", model: "EC210", yearFrom: 2018, yearTo: 2022 }] }), now);
+    const [, fields] = vi.mocked(repo.insertProduct).mock.calls.at(-1)! as unknown as [unknown, { unitsPerPack: number }];
+    expect(fields.unitsPerPack).toBe(1);
+    const kids = vi.mocked(repo.replaceChildren).mock.calls.at(-1)![2];
+    expect(kids.fitments[0]).toMatchObject({ make: "Volvo", model: "EC210", yearFrom: 2018, yearTo: 2022 });
+  });
+
+  it("passes buyer filters to the store list and search, normalised", async () => {
+    vi.mocked(repo.listPublishedForSeller).mockResolvedValue({ rows: [], total: 0 });
+    await listPublishedProducts({ sellerUserId: SELLER, categoryId: null, filters: { partSource: "genuine", brand: "Bosch", make: "Volvo CE" }, page: 1, pageSize: 8, now });
+    expect(vi.mocked(repo.listPublishedForSeller).mock.calls.at(-1)![0].filters).toEqual({
+      partSource: "genuine",
+      condition: null,
+      availability: null,
+      brand: "bosch",
+      make: "volvoce",
+    });
   });
 });

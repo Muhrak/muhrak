@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { productAvailabilitySchema, productConditionSchema, productUnitSchema } from "./catalog";
+import { productAvailabilitySchema, productConditionSchema, productPartSourceSchema, productUnitSchema } from "./catalog";
+import { productFiltersSchema } from "./storefront";
 import { moneySchema } from "./money-schema";
 
 /**
@@ -29,8 +30,8 @@ const optionalText = (max: number) =>
  * `category` narrows name and machine matches; a part-number match is shown
  * whatever its category (the number is the stronger evidence).
  */
-export const partSearchQuerySchema = z
-  .object({
+export const partSearchQuerySchema = productFiltersSchema
+  .extend({
     /** Part number ("6020/F4"), part name ("breaker bushing") or machine ("Kobelco SK380"). */
     q: optionalText(80),
     partNumber: optionalText(40),
@@ -67,12 +68,16 @@ export const partSearchResultSchema = z.object({
   partNumber: z.string().nullable(),
   brand: z.string().nullable(),
   condition: productConditionSchema,
+  partSource: productPartSourceSchema,
   categoryName: z.string(),
   /** First machine it fits, e.g. "Kobelco SK380". */
   fitment: z.string().nullable(),
   /** Null = price on request. */
   price: moneySchema.nullable(),
   unit: productUnitSchema,
+  unitsPerPack: z.number().int(),
+  /** The least a buyer may ask for (a quote request below it is refused). */
+  minOrderQuantity: z.number().int().min(1),
   stockQuantity: z.number().int().nullable(),
   availability: productAvailabilitySchema,
   leadTimeDays: z.number().int().nullable(),

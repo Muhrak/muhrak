@@ -152,7 +152,7 @@ describe("getSeller / getSellerProducts", () => {
     vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue(profile(A, 3));
     vi.mocked(catalog.listPublishedProducts).mockResolvedValue({ items: [], total: 0 });
     await getSellerProducts(A, { page: 3, category: CATEGORY });
-    expect(catalog.listPublishedProducts).toHaveBeenCalledWith({ sellerUserId: A, categoryId: CATEGORY, page: 3, pageSize: 8 });
+    expect(catalog.listPublishedProducts).toHaveBeenCalledWith({ sellerUserId: A, categoryId: CATEGORY, filters: { partSource: undefined, condition: undefined, brand: undefined, make: undefined, availability: undefined }, page: 3, pageSize: 8 });
   });
 });
 
@@ -168,6 +168,9 @@ describe("searchParts", () => {
     fitment: null,
     price: { amountMinor: 46000, currency: "OMR" as const },
     unit: "piece" as const,
+    unitsPerPack: 1,
+    minOrderQuantity: 1,
+    partSource: "genuine" as const,
     stockQuantity: 3,
     availability: "in_stock" as const,
     leadTimeDays: null,
@@ -179,7 +182,7 @@ describe("searchParts", () => {
     vi.mocked(catalog.searchLiveProducts).mockResolvedValue({ items: [match(A, CATEGORY)], total: 1 });
     vi.mocked(seller.getVerifiedSellerProfiles).mockResolvedValue(new Map([[A, profile(A, 3)]]));
     const result = await searchParts({ q: "15-FB-02", page: 2 });
-    expect(catalog.searchLiveProducts).toHaveBeenCalledWith({ text: "15-FB-02", categoryId: null, sellerIds: [A, B], page: 2, pageSize: 20 });
+    expect(catalog.searchLiveProducts).toHaveBeenCalledWith({ text: "15-FB-02", categoryId: null, filters: { partSource: undefined, condition: undefined, brand: undefined, make: undefined, availability: undefined }, sellerIds: [A, B], page: 2, pageSize: 20 });
     expect(result.items[0]?.seller).toEqual({ id: A, companyName: "Gulf Breaker Parts", city: "Muscat", countryName: "Oman", isManufacturer: false });
     expect(JSON.stringify(result)).not.toContain("sellerUserId");
   });
@@ -199,14 +202,20 @@ describe("getSellerProduct (public product page)", () => {
     name: "Breather Filter",
     partNumbers: ["15-FB-13"],
     brand: null,
-    partSource: null,
+    partSource: "other" as const,
     categoryName: "Filters",
     condition: "new" as const,
     price: { amountMinor: 3750, currency: "OMR" as const },
     unit: "piece" as const,
+    unitsPerPack: 1,
+    minOrderQuantity: 1,
     stockQuantity: 12,
     availability: "in_stock" as const,
     leadTimeDays: null,
+    warrantyMonths: null,
+    originCountry: null,
+    weightGrams: null,
+    dimensionsMm: null,
     description: "Fits Volvo",
     fitments: ["Volvo EC210"],
     photoUrls: ["https://b/public/products/p.webp"],

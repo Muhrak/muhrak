@@ -160,6 +160,12 @@ export async function createRfq(buyerUserId: string, input: RfqCreateInput, now 
   const product = await getLiveProductForRfq(input.productId);
   if (!product || product.sellerUserId === buyerUserId) throw notFound(PRODUCT_GONE);
   if (!(await isSellerVerified(product.sellerUserId))) throw notFound(PRODUCT_GONE);
+  // The seller's minimum order quantity (8 Dec 2026), checked here, not only in the form.
+  if (input.quantity < product.minOrderQuantity) {
+    throw badRequest(`The minimum order for this product is ${product.minOrderQuantity}.`, [
+      { path: "quantity", message: `At least ${product.minOrderQuantity}` },
+    ]);
+  }
 
   if ((await repo.countOpenForBuyer(buyerUserId, now)) >= RFQ_LIMITS.maxOpenPerBuyer) {
     throw forbidden(`You have ${RFQ_LIMITS.maxOpenPerBuyer} open quote requests. Wait for replies or cancel some before sending more.`);

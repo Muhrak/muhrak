@@ -127,6 +127,28 @@ endpoint can serve a verification file. At most 50 documents per seller
 products. Deleting a document removes its row and links; the file stays in
 private storage, unreachable (the API's AWS key has no delete permission).
 
+## Product fields (8 Dec 2026)
+
+- One schema file holds the rules: `schemas/catalog.ts` (input, seller
+  response, helpers such as `unitSuffix`, `parseYearRange`,
+  `availabilityLabel`) and `schemas/storefront.ts` (public shapes,
+  `productFiltersSchema`, `productSpecRows`). ISO country codes are in
+  `schemas/countries.ts`.
+- **SKU is private.** It is in the seller's own product responses only.
+  Public shapes (`publicProductCard`, `publicProductDetail`,
+  `partSearchResult`) have no `sku` key, and a test checks that.
+- No floats: price in minor units, weight in whole grams, dimensions in
+  whole millimetres (the form converts kg and cm).
+- Part numbers are matched on their normalised form (letters and digits,
+  upper case), so dashes, spaces and dots do not matter.
+- Minimum order is enforced by `rfq` on quote requests (from
+  `catalog.getLiveProductForRfq`). There is no cart: an order exists only
+  from an accepted quotation.
+- Buyer filters (part type, condition, availability, brand prefix, machine
+  make prefix) are bound parameters in `catalog.repository` `filterSql`;
+  LIKE wildcards in the brand are escaped. `products_brand_lower_idx`
+  serves the brand prefix.
+
 ## Core workflow
 
 1. Buyer uploads a photo. `ai` identifies the part (queued job) and returns
