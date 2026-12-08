@@ -1701,6 +1701,13 @@ steps get smaller so they always fit. Phones unchanged. Checked at
 The Muhrak logo above the form on phones is a little bigger (156 to 180 px
 wide); the desktop panel logo is unchanged. Checked at 390 × 844.
 
+### Sign-up: confirm password (Tue 8 Dec, developer request)
+Every sign-up form (buyer Individual and Company, seller Parts seller and
+Manufacturer) has a "Confirm password" field under Password. Checked in the
+browser only: a mismatch shows "Passwords do not match" on that field and
+nothing is sent; the API still receives the password once (no API or
+schema change). Checked at 1440 × 900 and 390 × 844.
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

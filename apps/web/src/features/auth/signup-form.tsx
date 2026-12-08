@@ -22,16 +22,30 @@ export type AccountType = "individual" | "company";
 const credentials = registerSchema.pick({ email: true, password: true });
 const PASSWORD_HINT = "Must be at least 10 characters.";
 
-const individualSchema = credentials.extend({
-  firstName: z.string().trim().min(1, "Enter your first name").max(60),
-  lastName: z.string().trim().min(1, "Enter your last name").max(60),
-});
+/**
+ * "Confirm password" (developer request, 8 Dec 2026): checked here only, so a
+ * typo cannot lock a new account out; the API receives the password once.
+ */
+const confirmPassword = z.string().min(1, "Enter your password again").max(200);
+const passwordsMatch = (value: { password: string; confirmPassword: string }) => value.password === value.confirmPassword;
+const mismatch = { message: "Passwords do not match", path: ["confirmPassword"] };
 
-const companySchema = credentials.extend({
-  companyName: z.string().trim().min(2, "Enter your company name").max(120),
-  // Collected for the market test; not stored by the API yet (no company profile).
-  crNumber: z.string().trim().min(1, "Enter your CR number").max(30),
-});
+const individualSchema = credentials
+  .extend({
+    firstName: z.string().trim().min(1, "Enter your first name").max(60),
+    lastName: z.string().trim().min(1, "Enter your last name").max(60),
+    confirmPassword,
+  })
+  .refine(passwordsMatch, mismatch);
+
+const companySchema = credentials
+  .extend({
+    companyName: z.string().trim().min(2, "Enter your company name").max(120),
+    // Collected for the market test; not stored by the API yet (no company profile).
+    crNumber: z.string().trim().min(1, "Enter your CR number").max(30),
+    confirmPassword,
+  })
+  .refine(passwordsMatch, mismatch);
 
 /**
  * Buyer sign-up from Figma "Buyer – Sign up (Individual / Company) (Light)".
@@ -162,7 +176,7 @@ function IndividualForm() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(individualSchema),
-    defaultValues: { firstName: "", lastName: "", email: "", password: "" },
+    defaultValues: { firstName: "", lastName: "", email: "", password: "", confirmPassword: "" },
   });
   const mutation = useRegister(setError, "firstName", ["email", "password"]);
   if (mutation.isSuccess) return <VerifyCodeStep email={mutation.variables.email} side="buyer" />;
@@ -213,6 +227,14 @@ function IndividualForm() {
           error={errors.password?.message}
           {...register("password")}
         />
+        <PasswordField
+          id="confirmPassword"
+          label="Confirm password"
+          autoComplete="new-password"
+          placeholder="Enter your password again"
+          error={errors.confirmPassword?.message}
+          {...register("confirmPassword")}
+        />
         <FormError message={errors.root?.server?.message} />
       </div>
       <Button type="submit" disabled={mutation.isPending} className={cn("mt-7", primaryButtonClass)}>
@@ -233,7 +255,7 @@ function CompanyForm({ role, sellerKind = "seller" }: { role: "buyer" | "seller"
     formState: { errors },
   } = useForm({
     resolver: zodResolver(companySchema),
-    defaultValues: { companyName: "", crNumber: "", email: "", password: "" },
+    defaultValues: { companyName: "", crNumber: "", email: "", password: "", confirmPassword: "" },
   });
   const mutation = useRegister(setError, "companyName", ["email", "password"]);
 
@@ -290,6 +312,14 @@ function CompanyForm({ role, sellerKind = "seller" }: { role: "buyer" | "seller"
           hint={PASSWORD_HINT}
           error={errors.password?.message}
           {...register("password")}
+        />
+        <PasswordField
+          id="confirmPassword"
+          label="Confirm password"
+          autoComplete="new-password"
+          placeholder="Enter your password again"
+          error={errors.confirmPassword?.message}
+          {...register("confirmPassword")}
         />
         <FormError message={errors.root?.server?.message} />
       </div>
