@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { Icon } from "@/components/layout/icon";
+import { Icon, type IconName } from "@/components/layout/icon";
 import { useCurrentUser } from "@/features/auth/hooks";
 import { useProductsPreview } from "@/features/catalog/api";
 import { priceLabel, ProductStatusChip } from "@/features/catalog/parts";
-import { useSellerRfqsPreview } from "@/features/rfq/api";
+import { useSellerRfqsPreview, useSellerUnseenRfqs } from "@/features/rfq/api";
+import { useUnreadMessages } from "@/features/chat/chat-provider";
+import { useOrdersWaiting } from "@/features/order/order-alerts";
 import { inquiryStatus, quantityLabel, sellerStatus, statusIcon } from "@/features/rfq/parts";
 import { useSellerAccount } from "@/features/seller/api";
-import type { VerificationStatus } from "@/schemas";
+import { GCC_COUNTRY_NAMES, type SellerAccount, type VerificationStatus } from "@/schemas";
 import { SellerSales } from "@/features/order/seller-sales";
 import { cn } from "@/lib/utils";
 import { EmptyPanel, ListPanel, ListRow, OutlinePillLink, PanelRow, SolidPillLink, StatCards } from "./parts";
@@ -44,27 +46,14 @@ export function SellerDashboard() {
 
   return (
     <>
-      {/* The seller's details in a black card, like the Buyer Centre welcome card (developer request, 18 Nov 2026). */}
-      <section
-        aria-label="Your account"
-        className="flex flex-col gap-6 rounded-[24px] bg-feature px-5 py-6 sm:px-7 xl:flex-row xl:items-center xl:gap-4"
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5 leading-[normal]">
-          <h1 className="text-[24px] font-medium tracking-[-0.02em] break-words text-white sm:text-[32px]">Welcome, {user.fullName}</h1>
-          <p className="truncate text-base text-feature-muted">{user.email}</p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <OutlinePillLink href="/seller/store" onDark>
-            View my store
-          </OutlinePillLink>
-          {/* Products come after verification (developer report, 7 Dec 2026): the button shows once the company is verified. */}
-          {account.data?.verification.status === "approved" ? (
-            <SolidPillLink href="/seller/products/new" icon="plus">
-              Add product
-            </SolidPillLink>
-          ) : null}
-        </div>
-      </section>
+      {/*
+        Two cards side by side, like the Buyer Centre (developer request, 8 Dec 2026; was one long black card):
+        the seller's details on the left, the main buttons and quick links on the right.
+      */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <AccountCard name={user.fullName} email={user.email} manufacturer={manufacturer} account={account.data} />
+        <ActionsCard manufacturer={manufacturer} verified={account.data?.verification.status === "approved"} />
+      </div>
       {/* Shown only while something is left to do; gone once all steps are done. */}
       {steps && steps.some((step) => !step.done) ? <FinishSetup steps={steps} /> : null}
       <StatCards
@@ -132,6 +121,114 @@ export function SellerDashboard() {
         )}
       </PanelRow>
     </>
+  );
+}
+
+const VERIFICATION_LINE: Record<VerificationStatus, { text: string; className: string; icon: IconName }> = {
+  approved: { text: "Verified", className: "text-success", icon: "check-circle" },
+  pending: { text: "Verification in review", className: "text-text-muted", icon: "clock" },
+  rejected: { text: "Verification needs changes", className: "text-destructive", icon: "alert-circle" },
+  draft: { text: "Not verified yet", className: "text-text-muted", icon: "shield" },
+};
+
+/** Left card: who is signed in, the company's logo, kind, place and verification (plain text with icons, no pills). */
+function AccountCard({ name, email, manufacturer, account }: { name: string; email: string; manufacturer: boolean; account: SellerAccount | undefined }) {
+  const profile = account?.profile ?? null;
+  const verification = VERIFICATION_LINE[account?.verification.status ?? "draft"];
+  const initials = (profile?.companyName ?? name)
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
+  return (
+    <section aria-label="Your account" className="flex min-w-0 items-center gap-4 rounded-[24px] bg-panel px-5 py-6 shadow-raised sm:gap-5 sm:px-7">
+      <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-[#ededf0] text-lg font-semibold text-text-strong sm:size-[72px] sm:text-xl">
+        {profile?.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- short-lived signed link to the seller's own logo
+          <img src={profile.logo.url} alt="" className="size-full object-cover" />
+        ) : (
+          initials
+        )}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
+        <h1 className="text-[22px] font-medium tracking-[-0.02em] break-words text-text-strong sm:text-[28px]">Welcome, {name}</h1>
+        <p className="truncate text-[15px] text-text-muted">{email}</p>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-text-muted">
+          <span>{manufacturer ? "Manufacturer" : "Parts seller"}</span>
+          {profile ? (
+            <span className="flex items-center gap-1">
+              <Icon name="globe" className="size-3.5" />
+              {profile.city}, {GCC_COUNTRY_NAMES[profile.country]}
+            </span>
+          ) : null}
+          <span className={cn("flex items-center gap-1 font-medium", verification.className)}>
+            <Icon name={verification.icon} className="size-3.5" />
+            {verification.text}
+          </span>
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Right card (black, like the Muhrak AI card on the buyer side): the main
+ * buttons and quick links to the pages a seller opens most, each with its
+ * live count (the same numbers as the sidebar). No duplicate of the setup
+ * steps' buttons: "Add product" shows only once the company is verified.
+ */
+function ActionsCard({ manufacturer, verified }: { manufacturer: boolean; verified: boolean }) {
+  const unseenRfqs = useSellerUnseenRfqs();
+  const unread = useUnreadMessages();
+  const waiting = useOrdersWaiting("seller");
+  const links: { href: string; label: string; icon: IconName; count?: number }[] = manufacturer
+    ? [
+        { href: "/seller/messages", label: "Messages", icon: "message", count: unread },
+        { href: "/seller/products", label: "Products", icon: "box" },
+        { href: "/seller/company-profile", label: "Company profile", icon: "building" },
+      ]
+    : [
+        { href: "/seller/rfq-inbox", label: "RFQ Inbox", icon: "mail", count: unseenRfqs },
+        { href: "/seller/orders", label: "Orders", icon: "truck", count: waiting },
+        { href: "/seller/messages", label: "Messages", icon: "message", count: unread },
+        { href: "/seller/products", label: "Products", icon: "box" },
+      ];
+  return (
+    <section aria-label="Quick actions" className="flex min-w-0 flex-col gap-4 rounded-[24px] bg-feature px-5 py-5 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[15px] font-medium text-white">Quick actions</p>
+        {/* Phones: the two buttons share one row. */}
+        <div className="flex w-full gap-2.5 sm:w-auto max-sm:[&>a]:flex-1 max-sm:[&>a]:justify-center max-sm:[&>a]:px-3">
+          <OutlinePillLink href="/seller/store" onDark>
+            View my store
+          </OutlinePillLink>
+          {/* Products come after verification (developer report, 7 Dec 2026). */}
+          {verified ? (
+            <SolidPillLink href="/seller/products/new" icon="plus">
+              Add product
+            </SolidPillLink>
+          ) : null}
+        </div>
+      </div>
+      <nav aria-label="Go to" className={cn("grid gap-2.5", manufacturer ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4")}>
+        {links.map((link) => (
+          <Link
+            key={link.href}
+            href={link.href}
+            className="flex min-w-0 items-center gap-2.5 rounded-[14px] border border-white/9 bg-white/5 px-3 py-3 text-sm text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-white/30"
+          >
+            <Icon name={link.icon} className="size-[18px] shrink-0 text-feature-muted" />
+            <span className="min-w-0 flex-1 truncate">{link.label}</span>
+            {link.count ? (
+              <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-side-accent px-1.5 text-[11px] leading-none font-semibold tabular-nums">
+                {link.count > 99 ? "99+" : link.count}
+                <span className="sr-only"> new</span>
+              </span>
+            ) : null}
+          </Link>
+        ))}
+      </nav>
+    </section>
   );
 }
 

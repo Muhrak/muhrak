@@ -1677,6 +1677,17 @@ portal-sidebar.tsx (RFQ Inbox's badge uses it too).
   new order. The messages badge was not checked on screen (needs two
   accounts chatting).
 
+### Seller dashboard: welcome card split in two (Tue 8 Dec, developer request)
+The long black welcome card is now two cards side by side (stacked on
+phones), like the Buyer Centre: **left (white)** the company logo (or
+initials), "Welcome, <name>", email, and one line with the account kind,
+city and country, and verification (icon + word, no pill); **right
+(black) "Quick actions"**: View my store and Add product (verified only),
+then quick links with the same live counts as the sidebar: RFQ Inbox,
+Orders, Messages, Products (manufacturers: Messages, Products, Company
+profile). On phones the two buttons share a row. Checked at 1440 × 900 and
+390 × 844.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,
