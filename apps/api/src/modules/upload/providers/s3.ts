@@ -111,10 +111,22 @@ export function createS3Storage(config: {
         ResponseContentType: file.contentType,
         // PDFs (seller documents) download instead of opening in the browser (Day 17): a PDF can carry scripts
         // for the browser's viewer. Photos open inline (they were re-encoded by the API).
-        ResponseContentDisposition: `${file.contentType === "application/pdf" ? "attachment" : "inline"}; filename="${file.fileName}"`,
+        // Store documents (8 Dec 2026) are public catalogues and open inline in a new tab, on the
+        // storage origin (never ours), so a script in a PDF cannot reach a Muhrak session.
+        ResponseContentDisposition: contentDisposition(file.disposition ?? (file.contentType === "application/pdf" ? "attachment" : "inline"), file.fileName),
         ResponseCacheControl: "private, max-age=300",
       });
       return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
     },
   };
+}
+
+/**
+ * A Content-Disposition value safe for any file name: a plain-ASCII fallback
+ * (quotes and backslashes removed) plus the exact UTF-8 name (RFC 6266).
+ */
+export function contentDisposition(disposition: "inline" | "attachment", fileName: string): string {
+  const ascii = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "") || "file";
+  const exact = encodeURIComponent(fileName).replace(/['()*!]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${disposition}; filename="${ascii}"; filename*=UTF-8''${exact}`;
 }

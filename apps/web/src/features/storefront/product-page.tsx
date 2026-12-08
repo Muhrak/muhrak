@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ProductDocuments } from "@/features/documents/public-documents";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { CONDITION_LABELS, formatMoney, PART_SOURCE_LABELS, UNIT_LABELS, type PublicProductResponse } from "@/schemas";
@@ -134,6 +135,8 @@ function Product({ data }: { data: PublicProductResponse }) {
       {product.description ? <DetailText>{product.description}</DetailText> : null}
 
       <FactList title="Part details" rows={details.map((row) => ({ label: row.label, value: <span className="whitespace-pre-line">{row.value}</span> }))} />
+
+      <ProductDocuments sellerId={seller.id} productId={product.id} />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-[15px] font-medium text-ink">{seller.isManufacturer ? "Manufacturer" : "Sold by"}</h2>

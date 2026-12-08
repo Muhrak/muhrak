@@ -8,6 +8,7 @@ import { buyerChatRouter, sellerChatRouter } from "./modules/chat";
 import { authRouter } from "./modules/auth";
 import { buyerGarageRouter, garageRouter } from "./modules/garage";
 import { catalogRouter, sellerProductsRouter } from "./modules/catalog";
+import { publicStoreDocumentRouter, sellerStoreDocumentRouter } from "./modules/document";
 import { healthRouter } from "./modules/health/health.routes";
 import { maintenanceGate, statusRouter } from "./modules/maintenance";
 import { buyerOrderRouter, sellerOrderRouter } from "./modules/order";
@@ -51,6 +52,7 @@ export function createApp() {
   v1.use("/uploads", uploadRouter);
   v1.use("/catalog", catalogRouter);
   // Public: verified sellers and their live products.
+  v1.use("/sellers", publicStoreDocumentRouter);
   v1.use("/sellers", storefrontRouter);
   v1.use("/parts", partSearchRouter);
   v1.use("/garage", garageRouter);
@@ -63,6 +65,7 @@ export function createApp() {
   v1.use("/buyer/payments", buyerPaymentRouter);
   // Before /seller: these sub-routers have their own auth and limits.
   v1.use("/seller/products", sellerProductsRouter);
+  v1.use("/seller/store-documents", sellerStoreDocumentRouter);
   v1.use("/seller/rfqs", sellerRfqRouter);
   v1.use("/seller/quotes", sellerQuoteRouter);
   v1.use("/seller/orders", sellerOrderRouter);

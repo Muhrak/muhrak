@@ -9,6 +9,7 @@ export * from "./admin-users";
 export * from "./admin-orders";
 export * from "./catalog";
 export * from "./storefront";
+export * from "./document";
 export * from "./maintenance";
 export * from "./search";
 export * from "./rfq";

@@ -1818,6 +1818,47 @@ at 1440 × 900 and 390 × 844 with a local seller (deleted afterwards).
   the clicked page; Keep editing stays with the typed value; the product
   form asks too. Test account deleted.
 
+### Seller Documents: the store's Data Room (Tue 8 Dec, developer spec)
+
+Public PDFs per seller (catalogues, manuals, certificates, warranty terms),
+linked to any of the seller's products. Developer choices: tables named
+`store_documents` / `store_document_products` (the verification table is
+already `seller_documents`), shown in the existing **Data Room** tab, files
+private behind 5-minute links. No S3 delete permission was added, so a
+deleted document's file stays in the private bucket, unreachable.
+
+- **API**: new `document` module. Migration 0036 (two tables, two enums,
+  upload purpose `store_document`). Seller routes under
+  `/v1/seller/store-documents` (list, create, edit, delete, open, link and
+  unlink one product); public routes under `/v1/sellers/:id/…` (store list,
+  product list, download redirect), live stores and published products only.
+  PDF only (type checked from the bytes), 10 MB, 50 per seller (advisory
+  lock), title 120 characters, file name cleaned. Catalog exports
+  `getOwnedProductNames` and `isPublishedProductOf`; upload exports
+  `getStoreDocumentLink` (store documents only, inline). S3 Content-Disposition
+  now has a safe ASCII name plus the exact UTF-8 name.
+- **Tests** (760 API): bad input (missing or long title, wrong type), the
+  51st document, non-PDF type, over 10 MB, PNG bytes named .pdf, ownership
+  (seller B cannot edit, delete, link, unlink or open A's document; A cannot
+  link B's product), verification files never served or listed, nothing for
+  a store that is not live or a draft product.
+- **Seller Centre**: Company → Documents (`/seller/documents`, between
+  Company Profile and Verification, both seller kinds): table (title, type,
+  language, products, size, date, Edit, Delete with confirmation), Add/Edit
+  dialog (file, title, type, language, searchable product multi-select),
+  empty state. Edit product: a "Documents · Optional" card under "Details
+  buyers search by" with unlink (✕), Attach existing (picker) and Upload new
+  (same dialog, this product ticked); new products say "save first".
+- **Buyer side**: store page Data Room tab lists the documents with a type
+  filter (when there is more than one type) and Download (new tab); the tab
+  is hidden when a store has none. Product page: a Documents section, hidden
+  when nothing is linked.
+- Checked in the browser end to end with two temporary local sellers
+  (deleted after): fake PDF refused, add, link, unlink, attach, delete,
+  Data Room, product page, download 302 → S3 200 inline, another store's
+  path 404, deleted document 404. One test PDF is left in the staging
+  bucket's private `files/store_document/` folder (no delete permission).
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

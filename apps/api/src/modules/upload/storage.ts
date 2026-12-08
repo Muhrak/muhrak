@@ -35,8 +35,15 @@ export interface StorageProvider {
   publicUrl(key: string): string;
   /** Copy that exact version to `toKey` (fails if the object changed since it was checked). */
   copy(fromKey: string, toKey: string, etag: string, contentType: string): Promise<void>;
-  /** A signed GET link that serves the file with this content type, inline. */
-  createDownloadUrl(key: string, file: { contentType: string; fileName: string }, expiresInSeconds: number): Promise<string>;
+  /**
+   * A signed GET link that serves the file with this content type. PDFs
+   * download (attachment) unless `disposition` says inline; images open inline.
+   */
+  createDownloadUrl(
+    key: string,
+    file: { contentType: string; fileName: string; disposition?: "inline" | "attachment" },
+    expiresInSeconds: number,
+  ): Promise<string>;
 }
 
 let storage: StorageProvider | null = null;

@@ -183,7 +183,7 @@ export const jobs = pgTable(
  * developer's request) is the store cover photo on the directory card.
  * "part_photo" (Day 8) is a buyer's private photo for Muhrak AI photo search.
  */
-export const uploadPurpose = pgEnum("upload_purpose", ["seller_logo", "seller_cover", "seller_document", "product_photo", "part_photo", "chat_photo"]);
+export const uploadPurpose = pgEnum("upload_purpose", ["seller_logo", "seller_cover", "seller_document", "product_photo", "part_photo", "chat_photo", "store_document"]);
 export const uploadStatus = pgEnum("upload_status", ["pending", "ready", "rejected"]);
 
 /**
@@ -1361,3 +1361,61 @@ export const garagePostPhotos = pgTable(
   (table) => [primaryKey({ columns: [table.postId, table.position] }), check("garage_post_photos_position", sql`${table.position} BETWEEN 0 AND 3`)],
 );
 export type GaragePostPhotoRow = typeof garagePostPhotos.$inferSelect;
+
+// ---------------------------------------------------------------- store documents
+
+export const storeDocumentType = pgEnum("store_document_type", ["catalogue", "manual", "certificate", "warranty", "other"]);
+export const storeDocumentLanguage = pgEnum("store_document_language", ["en", "ar", "other"]);
+
+/**
+ * Store documents (8 Dec 2026): PUBLIC PDFs in the store's Data Room
+ * (catalogues, manuals, certificates, warranty terms). Deliberately a separate
+ * table from `seller_documents` (PRIVATE verification files): nothing here
+ * ever points at a verification upload (the upload must have purpose
+ * `store_document`, checked when it is attached and again when served).
+ * At most 50 per seller (checked by the document module under a lock).
+ * Deleting a row removes its links; the file stays in private storage,
+ * unreachable (the API has no delete permission on the bucket).
+ */
+export const storeDocuments = pgTable(
+  "store_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sellerUserId: uuid("seller_user_id")
+      .notNull()
+      .references(() => users.id),
+    uploadId: uuid("upload_id")
+      .notNull()
+      .unique()
+      .references(() => uploads.id),
+    title: text("title").notNull(),
+    type: storeDocumentType("type").notNull(),
+    language: storeDocumentLanguage("language").notNull(),
+    fileSizeBytes: integer("file_size_bytes").notNull(),
+    originalFilename: text("original_filename").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("store_documents_seller_created_idx").on(table.sellerUserId, table.createdAt),
+    check("store_documents_title", sql`char_length(${table.title}) BETWEEN 1 AND 120`),
+    check("store_documents_size", sql`${table.fileSizeBytes} BETWEEN 1 AND 10485760`),
+  ],
+);
+export type StoreDocumentRow = typeof storeDocuments.$inferSelect;
+
+/** Which of the seller's products a store document is linked to (many to many). */
+export const storeDocumentProducts = pgTable(
+  "store_document_products",
+  {
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => storeDocuments.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.documentId, table.productId] }), index("store_document_products_product_idx").on(table.productId)],
+);
+export type StoreDocumentProductRow = typeof storeDocumentProducts.$inferSelect;

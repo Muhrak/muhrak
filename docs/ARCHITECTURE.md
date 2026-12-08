@@ -41,6 +41,7 @@ muhrak/
 │   │           ├── health/
 │   │           ├── upload/        Day 3
 │   │           ├── seller/        Day 3-4
+│   │           ├── document/      store documents (public Data Room PDFs, 8 Dec)
 │   │           ├── admin/         Day 4, 17
 │   │           ├── audit/         Day 4
 │   │           ├── catalog/       Day 5, 9
@@ -103,6 +104,28 @@ modules/<name>/
 
 Modules that call an outside service add an interface file and a `providers/`
 folder: `ai`, `chat`, `upload`, `notification`.
+
+## Store documents vs verification documents
+
+Two kinds of seller files, kept apart in every layer (8 Dec 2026):
+
+| | Verification documents | Store documents (Data Room) |
+|---|---|---|
+| What | CR, VAT, owner ID, bank proof | catalogues, manuals, certificates, warranty terms |
+| Who sees them | the seller and admins only | anyone, while the store is live |
+| Module / table | `seller` / `seller_documents` | `document` / `store_documents`, `store_document_products` |
+| Upload purpose / folder | `seller_document` / `files/seller_document/` | `store_document` (PDF only, 10 MB) / `files/store_document/` |
+| Routes | `/v1/seller/documents…`, admin | `/v1/seller/store-documents…` (seller), `/v1/sellers/:id/store-documents…`, `/v1/sellers/:id/products/:productId/store-documents` (public) |
+
+Store document files stay in the private bucket: a public download goes
+through the API (`…/store-documents/:id/file`), which checks the store is
+live and redirects to a 5-minute signed link that opens the PDF inline on
+the storage site (never our origin). `upload.getStoreDocumentLink` refuses
+any upload that is not a ready `store_document` in its folder, so no public
+endpoint can serve a verification file. At most 50 documents per seller
+(checked under an advisory lock); a document links only to its seller's own
+products. Deleting a document removes its row and links; the file stays in
+private storage, unreachable (the API's AWS key has no delete permission).
 
 ## Core workflow
 

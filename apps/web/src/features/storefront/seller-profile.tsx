@@ -15,6 +15,8 @@ import { usePublicSeller, useSellerProducts } from "./api";
 import { Pagination } from "./parts";
 import { Chip, LogoTile, softCard, softFocus, SoftHero, VerifiedMark } from "./soft";
 import { StaticMap } from "./static-map";
+import { useStoreDocuments } from "@/features/documents/api";
+import { DataRoom } from "@/features/documents/public-documents";
 
 /**
  * /sellers/[id]: a verified seller's page in the Muhrak AI style (developer
@@ -30,9 +32,10 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { month: "long", year: "nume
 
 /**
  * Store page sections (developer request, 8 Dec 2026), the same for parts
- * sellers and manufacturers. Data Room, Model list and Distributor list are UI
- * only for now: each shows an empty state until its data exists. "overview"
- * is the Overview tab (named About until 8 Dec 2026).
+ * sellers and manufacturers. Model list and Distributor list are UI only for
+ * now: each shows an empty state until its data exists. The Data Room holds
+ * the store's documents (8 Dec 2026) and is hidden while there are none.
+ * "overview" is the Overview tab (named About until 8 Dec 2026).
  */
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -91,7 +94,12 @@ function Shell({ children }: { children: ReactNode }) {
 function Profile({ seller }: { seller: PublicSeller }) {
   const router = useRouter();
   const params = useSearchParams();
-  const tab = parseTab(params.get("tab"));
+  const documentsQuery = useStoreDocuments(seller.id, null);
+  const documents = documentsQuery.data?.items ?? [];
+  const requested = parseTab(params.get("tab"));
+  // No documents: no Data Room tab, and an old ?tab=data-room link opens the Overview.
+  const tab = requested === "data-room" && documentsQuery.isSuccess && documents.length === 0 ? "overview" : requested;
+  const tabs = TABS.filter((item) => item.id !== "data-room" || documents.length > 0);
   const category = params.get("category") ?? "";
   const page = Math.max(1, Math.min(1000, Number(params.get("page")) || 1));
 
@@ -161,7 +169,7 @@ function Profile({ seller }: { seller: PublicSeller }) {
 
       <section className="mx-auto w-full max-w-[1100px] px-4 pt-8 pb-24 font-ai sm:px-8 lg:pb-[120px]">
         <nav aria-label="Seller sections" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
-          {TABS.map((item) => (
+          {tabs.map((item) => (
             <Chip
               key={item.id}
               active={tab === item.id}
@@ -175,7 +183,15 @@ function Profile({ seller }: { seller: PublicSeller }) {
         <div className="mt-8">
           {tab === "overview" ? (
             <Overview seller={seller} onCategory={(id) => go({ tab: "products", category: id })} />
-          ) : tab === "data-room" || tab === "models" || tab === "distributors" ? (
+          ) : tab === "data-room" ? (
+            documentsQuery.isPending ? (
+              <Spinner className="py-16" />
+            ) : documentsQuery.isError ? (
+              <p className="py-12 text-center text-base text-ink-tertiary">Could not load the documents. Please try again.</p>
+            ) : (
+              <DataRoom sellerId={seller.id} documents={documents} />
+            )
+          ) : tab === "models" || tab === "distributors" ? (
             <EmptySection tab={tab} manufacturer={seller.isManufacturer} />
           ) : (
             <Products
@@ -331,11 +347,7 @@ function Overview({ seller, onCategory }: { seller: PublicSeller; onCategory: (i
   );
 }
 
-const EMPTY_TEXT: Record<"data-room" | "models" | "distributors", { title: string; body: (manufacturer: boolean) => string }> = {
-  "data-room": {
-    title: "Data Room",
-    body: (m) => `Catalogues, brochures, spec sheets and certificates from this ${m ? "manufacturer" : "seller"} will appear here.`,
-  },
+const EMPTY_TEXT: Record<"models" | "distributors", { title: string; body: (manufacturer: boolean) => string }> = {
   models: {
     title: "Model list",
     body: (m) => `The vehicle and equipment models this ${m ? "manufacturer makes parts for" : "seller covers"} will appear here.`,

@@ -2,6 +2,7 @@
 
 import { PageTitle } from "@/components/layout/page-title";
 import { useLeaveGuard } from "@/components/layout/leave-guard";
+import { ProductDocumentsCard } from "@/features/documents/product-documents-card";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -649,6 +650,7 @@ export function ProductForm({ product }: { product: Product | null }) {
             <FormError message={listError} />
           </section>
           </fieldset>
+          <ProductDocumentsCard product={product ? { id: product.id, name: product.name } : null} />
         </div>
       </form>
     </div>

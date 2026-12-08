@@ -70,6 +70,7 @@ export const SELLER_NAV: NavEntry[] = [
     label: "Company",
     items: [
       { label: "Company Profile", slug: "company-profile", icon: "building" },
+      { label: "Documents", slug: "documents", icon: "file" },
       { label: "Verification", slug: "verification", icon: "check-circle" },
     ],
   },
@@ -93,6 +94,7 @@ export const MANUFACTURER_NAV: NavEntry[] = [
     label: "Company",
     items: [
       { label: "Company Profile", slug: "company-profile", icon: "building" },
+      { label: "Documents", slug: "documents", icon: "file" },
       { label: "Verification", slug: "verification", icon: "check-circle" },
     ],
   },

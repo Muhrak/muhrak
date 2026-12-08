@@ -6,6 +6,7 @@ export {
   attachUpload,
   attachUploadsInTx,
   getDownloadLink,
+  getStoreDocumentLink,
   getOwnedPartPhotoLink,
   getOwnedPhotoForAi,
   getProductPhotoUrls,

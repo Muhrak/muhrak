@@ -25,7 +25,13 @@ import { z } from "zod";
  * the Sellers directory card, behind the logo. Required before verification.
  * Must have the card's shape (SELLER_COVER); public once re-encoded.
  */
-export const uploadPurposeSchema = z.enum(["seller_logo", "seller_cover", "seller_document", "product_photo", "part_photo", "chat_photo"]);
+/**
+ * store_document (8 Dec 2026): a PUBLIC PDF for the store's Data Room
+ * (catalogue, manual, certificate, warranty). PDF only. Kept apart from
+ * seller_document (PRIVATE verification files): own purpose, own folder
+ * (`files/store_document/`), own table.
+ */
+export const uploadPurposeSchema = z.enum(["seller_logo", "seller_cover", "seller_document", "product_photo", "part_photo", "chat_photo", "store_document"]);
 export type UploadPurpose = z.infer<typeof uploadPurposeSchema>;
 
 export const uploadContentTypeSchema = z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
@@ -44,6 +50,7 @@ export const UPLOAD_RULES: Record<UploadPurpose, { types: UploadContentType[]; m
   // Re-encoded too, but kept private (only the buyer who took it sees it).
   part_photo: { types: ["image/jpeg", "image/png", "image/webp"], maxBytes: 10 * MB },
   chat_photo: { types: ["image/jpeg", "image/png", "image/webp"], maxBytes: 10 * MB },
+  store_document: { types: ["application/pdf"], maxBytes: 10 * MB },
 };
 
 /**

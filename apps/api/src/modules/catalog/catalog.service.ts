@@ -567,3 +567,20 @@ export async function getProductSnapshots(ids: string[]): Promise<Map<string, { 
     }),
   );
 }
+
+/**
+ * For the document module (8 Dec 2026): which of these products belong to
+ * this seller, with their names (any status). Ids of other sellers' products
+ * or of no product are simply absent, so the caller can refuse them.
+ */
+export async function getOwnedProductNames(sellerUserId: string, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await repo.findProductsByIds([...new Set(ids)]);
+  return new Map(rows.filter((row) => row.sellerUserId === sellerUserId).map((row) => [row.id, row.name]));
+}
+
+/** For the document module: is this product published and this seller's (public product pages)? */
+export async function isPublishedProductOf(sellerUserId: string, productId: string): Promise<boolean> {
+  const row = await repo.findProduct(productId);
+  return row !== undefined && row.status === "published" && row.sellerUserId === sellerUserId;
+}

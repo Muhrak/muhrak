@@ -5,6 +5,8 @@ export { catalogRouter, sellerProductsRouter } from "./catalog.routes";
 export {
   countSellersPerCategory,
   getLiveProductForRfq,
+  getOwnedProductNames,
+  isPublishedProductOf,
   getPublishedProduct,
   getProductSnapshots,
   getSellerCatalogStats,

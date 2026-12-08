@@ -18,7 +18,7 @@ vi.mock("./upload.repository", () => ({
 
 const repo = await import("./upload.repository");
 const { setStorage } = await import("./storage");
-const { createUpload, completeUpload, attachUpload, getOwnedPartPhotoLink, getOwnedPhotoForAi, readPhotoForAi, pendingKey, UPLOAD_COMPLETE_WINDOW_MS } =
+const { createUpload, completeUpload, attachUpload, getStoreDocumentLink, getOwnedPartPhotoLink, getOwnedPhotoForAi, readPhotoForAi, pendingKey, UPLOAD_COMPLETE_WINDOW_MS } =
   await import("./upload.service");
 
 const SELLER = "11111111-1111-4111-8111-111111111111";
@@ -254,5 +254,56 @@ describe("photos for the AI", () => {
     vi.mocked(repo.findUpload).mockResolvedValue(photo());
     await expect(getOwnedPartPhotoLink(SELLER, UPLOAD, 600, now)).rejects.toMatchObject({ status: 404 });
     expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe("store documents (public Data Room PDFs)", () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+  const storeRow = (overrides: Partial<UploadRow> = {}) =>
+    row({ purpose: "store_document", storageKey: `files/store_document/${UPLOAD}.pdf`, ...overrides });
+
+  it("accepts a PDF only, up to 10 MB, from sellers only", async () => {
+    await expect(createUpload({ userId: SELLER, role: "seller" }, { purpose: "store_document", contentType: "image/png", sizeBytes: 1000 }, now)).rejects.toMatchObject({ status: 400 });
+    await expect(
+      createUpload({ userId: SELLER, role: "seller" }, { purpose: "store_document", contentType: "application/pdf", sizeBytes: 10 * 1024 * 1024 + 1 }, now),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(createUpload({ userId: OTHER, role: "buyer" }, { purpose: "store_document", contentType: "application/pdf", sizeBytes: 1000 }, now)).rejects.toMatchObject({ status: 403 });
+    await createUpload({ userId: SELLER, role: "seller" }, { purpose: "store_document", contentType: "application/pdf", sizeBytes: 1000 }, now);
+    // Its own folder, never the verification one.
+    expect(vi.mocked(repo.insertUpload).mock.calls.at(-1)![0].storageKey).toMatch(/^files\/store_document\/[0-9a-f-]{36}\.pdf$/);
+  });
+
+  it("refuses a file that only claims to be a PDF (checked from its bytes)", async () => {
+    vi.mocked(repo.findUpload).mockResolvedValue(storeRow({ sizeBytes: PNG.length }));
+    storage.stat.mockResolvedValue({ sizeBytes: PNG.length, etag: "e1" });
+    storage.readStart.mockResolvedValue(PNG);
+    await expect(completeUpload(SELLER, UPLOAD, now)).rejects.toMatchObject({ status: 400 });
+    expect(repo.markRejected).toHaveBeenCalled();
+    expect(storage.copy).not.toHaveBeenCalled();
+  });
+
+  it("copies a real PDF as checked into the store_document folder", async () => {
+    vi.mocked(repo.findUpload).mockResolvedValue(storeRow());
+    vi.mocked(repo.markReady).mockResolvedValue(storeRow({ status: "ready" }));
+    storage.stat.mockResolvedValue({ sizeBytes: PDF.length, etag: "e1" });
+    storage.readStart.mockResolvedValue(PDF);
+    await completeUpload(SELLER, UPLOAD, now);
+    expect(storage.copy).toHaveBeenCalledWith(pendingKey(UPLOAD), `files/store_document/${UPLOAD}.pdf`, "e1", "application/pdf");
+  });
+
+  it("never makes a public link for a verification file, or any non-store upload", async () => {
+    for (const other of [row({ status: "ready" }), storeRow({ status: "ready", storageKey: `files/seller_document/${UPLOAD}.pdf` }), storeRow({ status: "pending" })]) {
+      vi.mocked(repo.findUpload).mockResolvedValueOnce(other);
+      await expect(getStoreDocumentLink(UPLOAD, "x.pdf", 300, now)).rejects.toMatchObject({ status: 404 });
+    }
+    expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+
+  it("opens a store document inline under its own name", async () => {
+    vi.mocked(repo.findUpload).mockResolvedValue(storeRow({ status: "ready" }));
+    storage.createDownloadUrl.mockResolvedValue("https://bucket.example/files/store_document/x?sig");
+    const link = await getStoreDocumentLink(UPLOAD, "catalogue.pdf", 300, now);
+    expect(link.url).toContain("sig");
+    expect(storage.createDownloadUrl).toHaveBeenCalledWith(`files/store_document/${UPLOAD}.pdf`, { contentType: "application/pdf", fileName: "catalogue.pdf", disposition: "inline" }, 300);
   });
 });

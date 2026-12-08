@@ -66,6 +66,8 @@ const PURPOSE_ROLES: Record<UploadPurpose, Role[]> = {
   part_photo: ["buyer"],
   // Both sides of a chat send photos; each upload is then tied to one conversation by the chat module.
   chat_photo: ["buyer", "seller"],
+  // Public Data Room PDFs (8 Dec 2026): copied as checked to files/store_document/, served by the document module only.
+  store_document: ["seller"],
 };
 
 const EXTENSION: Record<UploadContentType, string> = {
@@ -255,7 +257,9 @@ export async function attachUpload(userId: string, uploadId: string, purpose: Up
  */
 export async function attachUploadsInTx(tx: repo.Tx, userId: string, uploadIds: string[], purpose: UploadPurpose, at = new Date()): Promise<void> {
   const attached = await repo.attachMany(tx, uploadIds, userId, purpose, at);
-  if (attached !== uploadIds.length) throw badRequest("A photo cannot be used. Please upload it again.");
+  if (attached !== uploadIds.length) {
+    throw badRequest(purpose === "store_document" ? "This file cannot be used. Please upload it again." : "A photo cannot be used. Please upload it again.");
+  }
 }
 
 /**
@@ -380,6 +384,24 @@ export async function readPhotoForAi(uploadId: string): Promise<{ bytes: Uint8Ar
 /** For other modules: facts about uploads they already reference. */
 export async function getUploads(uploadIds: string[]): Promise<Upload[]> {
   return (await repo.findUploads(uploadIds)).map(toUpload);
+}
+
+/** Where store documents (public Data Room PDFs) live: their own folder, never the verification one. */
+export const STORE_DOCUMENT_PREFIX = "files/store_document/";
+
+/**
+ * For the document module (public Data Room, 8 Dec 2026): a short-lived link
+ * that opens a STORE document inline. Refuses anything else, whatever the
+ * caller passes: a verification file (purpose `seller_document`) or any other
+ * upload is a 404 here, so no public endpoint can ever serve one.
+ */
+export async function getStoreDocumentLink(uploadId: string, fileName: string, expiresInSeconds: number, now = new Date()): Promise<FileLink> {
+  const row = await repo.findUpload(uploadId);
+  if (!row || row.status !== "ready" || row.purpose !== "store_document" || row.contentType !== "application/pdf" || !row.storageKey.startsWith(STORE_DOCUMENT_PREFIX)) {
+    throw notFound("File not found");
+  }
+  const url = await getStorage().createDownloadUrl(row.storageKey, { contentType: "application/pdf", fileName, disposition: "inline" }, expiresInSeconds);
+  return { url, expiresAt: new Date(now.getTime() + expiresInSeconds * 1000).toISOString() };
 }
 
 /**
