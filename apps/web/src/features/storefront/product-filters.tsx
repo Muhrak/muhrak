@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import {
   CONDITION_LABELS,
@@ -13,7 +13,7 @@ import {
   type ProductPartSource,
 } from "@/schemas";
 import { cn } from "@/lib/utils";
-import { softFocus } from "./soft";
+import { ChipRow, softFocus } from "./soft";
 
 /**
  * Buyer filters (8 Dec 2026) on a store's product list and on Muhrak AI
@@ -69,12 +69,19 @@ export function hasProductFilters(filters: ProductFilterValues): boolean {
   return Object.values(filters).some(Boolean);
 }
 
-const fieldClass = cn(
-  "h-9 shrink-0 rounded-full border-0 bg-black/[0.055] px-3.5 text-[14px] text-ink-secondary transition-colors hover:bg-black/[0.09]",
+const pillClass = cn(
+  "h-9 rounded-full border-0 text-[14px] leading-none font-medium transition-colors",
   softFocus,
 );
+const idleClass = "bg-black/[0.055] text-ink-secondary hover:bg-black/[0.09]";
 const setClass = "bg-ink text-white hover:bg-ink";
 
+/**
+ * The filter row (8 Dec 2026, tidied on developer request): small grey pills
+ * in the chips' style, each a dropdown with its own chevron or a short text
+ * box with a search mark; a set filter turns dark like a selected chip. One
+ * row that scrolls sideways without a scrollbar when it does not fit.
+ */
 export function ProductFilterBar({
   value,
   onChange,
@@ -86,53 +93,70 @@ export function ProductFilterBar({
 }) {
   const set = (patch: Partial<ProductFilterValues>) => onChange({ ...value, ...patch });
   return (
-    <div role="group" aria-label="Filters" className={cn("-mx-1 flex items-center gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap sm:overflow-visible", className)}>
-      <select
-        aria-label="Part type"
+    <ChipRow label="Filters" className={className}>
+      <SelectFilter
+        label="Part type"
         value={value.partSource ?? ""}
-        onChange={(event) => set({ partSource: productPartSourceSchema.safeParse(event.target.value).data })}
-        className={cn(fieldClass, value.partSource && setClass)}
-      >
-        <option value="">Any part type</option>
-        <option value="genuine">{PART_SOURCE_LABELS.genuine}</option>
-        <option value="aftermarket">{PART_SOURCE_LABELS.aftermarket}</option>
-        <option value="other">{PART_SOURCE_LABELS.other}</option>
-      </select>
-      <select
-        aria-label="Condition"
+        onChange={(next) => set({ partSource: productPartSourceSchema.safeParse(next).data })}
+        options={productPartSourceSchema.options.map((item) => [item, PART_SOURCE_LABELS[item]])}
+      />
+      <SelectFilter
+        label="Condition"
         value={value.condition ?? ""}
-        onChange={(event) => set({ condition: productConditionSchema.safeParse(event.target.value).data })}
-        className={cn(fieldClass, value.condition && setClass)}
-      >
-        <option value="">Any condition</option>
-        {productConditionSchema.options.map((item) => (
-          <option key={item} value={item}>
-            {CONDITION_LABELS[item]}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Availability"
+        onChange={(next) => set({ condition: productConditionSchema.safeParse(next).data })}
+        options={productConditionSchema.options.map((item) => [item, CONDITION_LABELS[item]])}
+      />
+      <SelectFilter
+        label="Availability"
         value={value.availability ?? ""}
-        onChange={(event) => set({ availability: productAvailabilitySchema.safeParse(event.target.value).data })}
-        className={cn(fieldClass, value.availability && setClass)}
-      >
-        <option value="">Any availability</option>
-        {productAvailabilitySchema.options.map((item) => (
-          <option key={item} value={item}>
-            {AVAILABILITY_FILTER_LABELS[item]}
-          </option>
-        ))}
-      </select>
+        onChange={(next) => set({ availability: productAvailabilitySchema.safeParse(next).data })}
+        options={productAvailabilitySchema.options.map((item) => [item, AVAILABILITY_FILTER_LABELS[item]])}
+      />
       <TextFilter key={`brand-${value.brand ?? ""}`} label="Brand" max={60} value={value.brand} onCommit={(brand) => set({ brand })} />
       <TextFilter key={`make-${value.make ?? ""}`} label="Machine make" max={40} value={value.make} onCommit={(make) => set({ make })} />
       {hasProductFilters(value) ? (
-        <button type="button" onClick={() => onChange({})} className={cn("inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[14px] text-ink-tertiary hover:text-ink", softFocus)}>
-          <X aria-hidden className="size-3.5" />
-          Clear
+        <button
+          type="button"
+          onClick={() => onChange({})}
+          className={cn("inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-[14px] font-medium text-ink-tertiary hover:text-ink", softFocus)}
+        >
+          <X aria-hidden className="size-3.5" strokeWidth={2} />
+          Clear all
         </button>
       ) : null}
-    </div>
+    </ChipRow>
+  );
+}
+
+/** A dropdown pill: shows its name until a value is chosen; the first option sets it back to any. */
+function SelectFilter({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: [string, string][];
+}) {
+  return (
+    <span className="relative inline-flex shrink-0">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={cn(pillClass, "cursor-pointer appearance-none pr-8 pl-3.5", value ? setClass : idleClass)}
+      >
+        <option value="">{value ? `Any ${label.toLowerCase()}` : label}</option>
+        {options.map(([item, name]) => (
+          <option key={item} value={item}>
+            {name}
+          </option>
+        ))}
+      </select>
+      <ChevronDown aria-hidden strokeWidth={2} className={cn("pointer-events-none absolute top-1/2 right-3 size-3.5 -translate-y-1/2", value ? "text-white/80" : "text-ink-tertiary")} />
+    </span>
   );
 }
 
@@ -150,16 +174,23 @@ function TextFilter({ label, max, value, onCommit }: { label: string; max: numbe
     }
   }
   return (
-    <input
-      type="search"
-      aria-label={label}
-      placeholder={label}
-      maxLength={max}
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
-      onKeyDown={onKeyDown}
-      className={cn(fieldClass, "w-[136px] placeholder:text-ink-tertiary", value && "ring-1 ring-ink/40")}
-    />
+    <span className="relative inline-flex shrink-0">
+      <Search aria-hidden strokeWidth={2} className={cn("pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2", value ? "text-white/80" : "text-ink-tertiary")} />
+      <input
+        type="search"
+        aria-label={label}
+        placeholder={label}
+        maxLength={max}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={onKeyDown}
+        className={cn(
+          pillClass,
+          "w-[148px] pr-3.5 pl-8 [&::-webkit-search-cancel-button]:hidden",
+          value ? cn(setClass, "placeholder:text-white/60") : cn(idleClass, "placeholder:text-ink-secondary"),
+        )}
+      />
+    </span>
   );
 }

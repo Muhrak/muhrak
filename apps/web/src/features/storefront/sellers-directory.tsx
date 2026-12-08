@@ -9,7 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSellerDirectory } from "./api";
 import { Pagination } from "./parts";
-import { Chip, SearchPill, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
+import { Chip, ChipRow, SearchPill, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
 
 /**
  * /sellers: the directory of verified sellers, in the Muhrak AI style
@@ -101,26 +101,26 @@ export function SellersDirectory({ kind = "seller" }: { kind?: "seller" | "manuf
 
       <section aria-label={copy.title} className="mx-auto flex w-full max-w-[1200px] flex-col px-4 pt-2 pb-24 font-ai sm:px-8 lg:pb-[120px]">
         <div className="flex items-center gap-3 border-b border-black/8 pb-4">
-          <nav aria-label="Categories" className="-mx-1 flex min-w-0 flex-1 gap-2 overflow-x-auto px-1 py-1">
-            <Chip active={!category} count={data?.allCount} onClick={() => go({ category: "" })}>
+          <ChipRow label="Categories" className="flex-1">
+            <Chip size="sm" active={!category} count={data?.allCount} onClick={() => go({ category: "" })}>
               All
             </Chip>
             {(data?.categories ?? []).map((item) => (
-              <Chip key={item.id} active={category === item.id} count={item.count} onClick={() => go({ category: item.id })}>
+              <Chip key={item.id} size="sm" active={category === item.id} count={item.count} onClick={() => go({ category: item.id })}>
                 {item.name}
               </Chip>
             ))}
-          </nav>
+          </ChipRow>
           <button
             type="button"
             onClick={() => go({ sort: sort === "name" ? "newest" : "name" })}
             aria-label={sort === "name" ? "Sorted A to Z. Show newest first" : "Newest first. Sort A to Z"}
             className={cn(
-              "inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-black/[0.055] px-4 text-base leading-none font-medium text-ink-secondary hover:bg-black/[0.09]",
+              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-black/[0.055] px-3.5 text-[14px] leading-none font-medium text-ink-secondary hover:bg-black/[0.09]",
               softFocus,
             )}
           >
-            <ArrowUpDown aria-hidden className="size-4" strokeWidth={1.8} />
+            <ArrowUpDown aria-hidden className="size-3.5" strokeWidth={2} />
             <span className="hidden sm:inline">{sort === "name" ? "A to Z" : "Newest"}</span>
           </button>
         </div>

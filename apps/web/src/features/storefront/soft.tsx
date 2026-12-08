@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowUp, BadgeCheck, Search } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { ArrowUp, BadgeCheck, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { initials } from "./parts";
 
@@ -45,11 +45,14 @@ export function SoftHero({ children, className }: { children: ReactNode; classNa
 export function Chip({
   active = false,
   count,
+  size = "md",
   onClick,
   children,
 }: {
   active?: boolean;
   count?: number;
+  /** sm: the smaller chip for category and filter rows under the section tabs. */
+  size?: "md" | "sm";
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -59,13 +62,96 @@ export function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-base leading-none font-medium whitespace-nowrap transition-colors",
+        "inline-flex shrink-0 items-center rounded-full leading-none font-medium whitespace-nowrap transition-colors",
+        size === "sm" ? "h-9 gap-1.5 px-3.5 text-[14px]" : "h-10 gap-2 px-4 text-base",
         active ? "bg-ink text-white" : "bg-black/[0.055] text-ink-secondary hover:bg-black/[0.09]",
         softFocus,
       )}
     >
       {children}
-      {count !== undefined ? <span className={cn("text-[13px] font-normal", active ? "text-white/70" : "text-ink-tertiary")}>{count.toLocaleString("en-US")}</span> : null}
+      {count !== undefined ? (
+        <span className={cn("font-normal", size === "sm" ? "text-[12px]" : "text-[13px]", active ? "text-white/70" : "text-ink-tertiary")}>{count.toLocaleString("en-US")}</span>
+      ) : null}
+    </button>
+  );
+}
+
+/**
+ * A row of chips that scrolls sideways (8 Dec 2026, developer request: tidy
+ * filter rows). No visible scrollbar; when there is more to one side, that
+ * edge fades out and a small round arrow scrolls the row (pointer screens;
+ * on touch the row is swiped). Keyboard users tab through the chips, which
+ * scrolls them into view. Give a label unless the row sits inside a
+ * labelled nav.
+ */
+export function ChipRow({ label, children, className }: { label?: string; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const start = el.scrollLeft > 2;
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    for (const child of Array.from(el.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [measure, children]);
+
+  function scroll(direction: 1 | -1) {
+    const el = ref.current;
+    if (el) el.scrollBy({ left: direction * Math.max(160, el.clientWidth * 0.7), behavior: "smooth" });
+  }
+
+  const mask =
+    edges.start && edges.end
+      ? "linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent)"
+      : edges.start
+        ? "linear-gradient(to right, transparent, #000 48px)"
+        : edges.end
+          ? "linear-gradient(to right, #000 calc(100% - 48px), transparent)"
+          : undefined;
+
+  return (
+    <div className={cn("relative min-w-0", className)}>
+      <div
+        ref={ref}
+        role={label ? "group" : undefined}
+        aria-label={label}
+        onScroll={measure}
+        style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+        className="-my-1 flex items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {children}
+      </div>
+      {edges.start ? <ScrollArrow side="start" onClick={() => scroll(-1)} /> : null}
+      {edges.end ? <ScrollArrow side="end" onClick={() => scroll(1)} /> : null}
+    </div>
+  );
+}
+
+function ScrollArrow({ side, onClick }: { side: "start" | "end"; onClick: () => void }) {
+  const Icon = side === "start" ? ChevronLeft : ChevronRight;
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden
+      onClick={onClick}
+      className={cn(
+        "absolute top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink-secondary shadow-[0_2px_10px_-2px_rgba(10,11,18,0.25),inset_0_0_0_1px_rgba(10,11,18,0.08)] transition-colors hover:text-ink pointer-fine:flex",
+        side === "start" ? "left-0" : "right-0",
+      )}
+    >
+      <Icon className="size-4" strokeWidth={2} />
     </button>
   );
 }

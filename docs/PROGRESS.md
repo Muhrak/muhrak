@@ -1943,6 +1943,16 @@ the Overview.
   without saving the whole profile, Save, store tabs, Model list search,
   desktop and phone.
 
+**Tidy filter rows (8 Dec 2026, developer request).** Chip rows that scroll
+sideways (store section tabs, store categories, Sellers/Manufacturers
+categories, Data Room types, the product filter row) use `ChipRow` in
+`features/storefront/soft.tsx`: no visible scrollbar, the overflowing edge
+fades out, and a small round arrow scrolls the row on pointer screens (swipe
+on touch). Category and filter chips use the smaller `Chip size="sm"`. The
+product filter bar (store and Muhrak AI) is now pill dropdowns with their own
+chevron ("Part type", "Condition", "Availability"; dark when set) and text
+pills with a search mark; "Clear all" when any filter is set.
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

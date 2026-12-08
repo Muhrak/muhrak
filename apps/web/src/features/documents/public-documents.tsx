@@ -4,7 +4,7 @@ import { ArrowUpRight, FileText } from "lucide-react";
 import { useState } from "react";
 import { STORE_DOCUMENT_LANGUAGE_LABELS, STORE_DOCUMENT_TYPE_LABELS, STORE_DOCUMENT_TYPES, type PublicStoreDocument, type StoreDocumentType } from "@/schemas";
 import { Spinner } from "@/components/ui/spinner";
-import { Chip, softCard, softFocus } from "@/features/storefront/soft";
+import { Chip, ChipRow, softCard, softFocus } from "@/features/storefront/soft";
 import { cn } from "@/lib/utils";
 import { fileSizeLabel, publicDocumentHref, useProductDocuments } from "./api";
 
@@ -23,15 +23,17 @@ export function DataRoom({ sellerId, documents }: { sellerId: string; documents:
   return (
     <div className="flex flex-col gap-5">
       {present.length > 1 ? (
-        <nav aria-label="Filter documents by type" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
-          <Chip active={type === null} count={documents.length} onClick={() => setType(null)}>
-            All
-          </Chip>
-          {present.map((item) => (
-            <Chip key={item} active={type === item} count={documents.filter((doc) => doc.type === item).length} onClick={() => setType(item)}>
-              {STORE_DOCUMENT_TYPE_LABELS[item]}
+        <nav aria-label="Filter documents by type">
+          <ChipRow>
+            <Chip size="sm" active={type === null} count={documents.length} onClick={() => setType(null)}>
+              All
             </Chip>
-          ))}
+            {present.map((item) => (
+              <Chip key={item} size="sm" active={type === item} count={documents.filter((doc) => doc.type === item).length} onClick={() => setType(item)}>
+                {STORE_DOCUMENT_TYPE_LABELS[item]}
+              </Chip>
+            ))}
+          </ChipRow>
         </nav>
       ) : null}
       <ul className={cn("flex flex-col px-5 py-2 sm:px-7", softCard)}>

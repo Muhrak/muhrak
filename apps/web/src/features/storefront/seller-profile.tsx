@@ -13,7 +13,7 @@ import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { usePublicSeller, useSellerProducts } from "./api";
 import { Pagination } from "./parts";
-import { Chip, LogoTile, softCard, softFocus, SoftHero, VerifiedMark } from "./soft";
+import { Chip, ChipRow, LogoTile, softCard, softFocus, SoftHero, VerifiedMark } from "./soft";
 import { StaticMap } from "./static-map";
 import { PartTypeBadge, priceWithUnit } from "./part-type";
 import { hasProductFilters, ProductFilterBar, readProductFilters, writeProductFilters, type ProductFilterValues } from "./product-filters";
@@ -179,17 +179,19 @@ function Profile({ seller }: { seller: PublicSeller }) {
       </SoftHero>
 
       <section className="mx-auto w-full max-w-[1100px] px-4 pt-8 pb-24 font-ai sm:px-8 lg:pb-[120px]">
-        <nav aria-label="Seller sections" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
-          {tabs.map((item) => (
-            <Chip
-              key={item.id}
-              active={tab === item.id}
-              count={item.id === "products" ? seller.productCount : undefined}
-              onClick={() => go({ tab: item.id })}
-            >
-              {item.label}
-            </Chip>
-          ))}
+        <nav aria-label="Seller sections">
+          <ChipRow>
+            {tabs.map((item) => (
+              <Chip
+                key={item.id}
+                active={tab === item.id}
+                count={item.id === "products" ? seller.productCount : undefined}
+                onClick={() => go({ tab: item.id })}
+              >
+                {item.label}
+              </Chip>
+            ))}
+          </ChipRow>
         </nav>
         <div className="mt-8">
           {tab === "overview" ? (
@@ -245,20 +247,24 @@ function Products({
   const products = useSellerProducts(seller.id, { category: category || undefined, page, filters });
   const data = products.data;
   return (
-    <div className="flex flex-col gap-8">
-      {seller.categories.length > 1 ? (
-        <div aria-label="Categories" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
-          <Chip active={!category} count={seller.productCount} onClick={() => onCategory("")}>
-            All
-          </Chip>
-          {seller.categories.map((item) => (
-            <Chip key={item.id} active={category === item.id} count={item.count} onClick={() => onCategory(item.id)}>
-              {item.name}
-            </Chip>
-          ))}
+    <div className="flex flex-col gap-6">
+      {seller.categories.length > 1 || seller.productCount > 1 ? (
+        <div className="flex flex-col gap-3">
+          {seller.categories.length > 1 ? (
+            <ChipRow label="Categories">
+              <Chip size="sm" active={!category} count={seller.productCount} onClick={() => onCategory("")}>
+                All
+              </Chip>
+              {seller.categories.map((item) => (
+                <Chip key={item.id} size="sm" active={category === item.id} count={item.count} onClick={() => onCategory(item.id)}>
+                  {item.name}
+                </Chip>
+              ))}
+            </ChipRow>
+          ) : null}
+          {seller.productCount > 1 ? <ProductFilterBar value={filters} onChange={onFilters} /> : null}
         </div>
       ) : null}
-      {seller.productCount > 1 ? <ProductFilterBar value={filters} onChange={onFilters} className={seller.categories.length > 1 ? "-mt-4" : undefined} /> : null}
       {products.isPending ? (
         <Spinner label="Loading products" className="py-20" />
       ) : products.isError ? (
