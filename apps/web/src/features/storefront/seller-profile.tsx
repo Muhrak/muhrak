@@ -26,6 +26,25 @@ import { Chip, LogoTile, softCard, softFocus, SoftHero, VerifiedMark } from "./s
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" });
 
+/**
+ * Store page sections (developer request, 8 Dec 2026), the same for parts
+ * sellers and manufacturers. Data Room, Model list and Distributor list are UI
+ * only for now: each shows an empty state until its data exists. "overview"
+ * stays the About tab's URL value so old links keep working.
+ */
+const TABS = [
+  { id: "products", label: "Product list" },
+  { id: "overview", label: "About" },
+  { id: "data-room", label: "Data Room" },
+  { id: "models", label: "Model list" },
+  { id: "distributors", label: "Distributor list" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
+function parseTab(value: string | null): TabId {
+  return TABS.find((item) => item.id === value)?.id ?? "products";
+}
+
 export function SellerProfile({ id }: { id: string }) {
   const seller = usePublicSeller(id);
 
@@ -69,7 +88,7 @@ function Shell({ children }: { children: ReactNode }) {
 function Profile({ seller }: { seller: PublicSeller }) {
   const router = useRouter();
   const params = useSearchParams();
-  const tab = params.get("tab") === "overview" ? "overview" : "products";
+  const tab = parseTab(params.get("tab"));
   const category = params.get("category") ?? "";
   const page = Math.max(1, Math.min(1000, Number(params.get("page")) || 1));
 
@@ -117,7 +136,6 @@ function Profile({ seller }: { seller: PublicSeller }) {
                   {place}
                   {seller.verifiedSince ? <span> · Verified by Muhrak</span> : null}
                 </p>
-                {seller.about ? <p className="mt-1 line-clamp-3 max-w-[680px] text-base leading-relaxed text-ink-secondary">{seller.about}</p> : null}
                 {/* A manufacturer (6 Dec 2026): a catalogue; buyers reach them in chat from a product. */}
                 {seller.isManufacturer ? (
                   <p className="mt-1 max-w-[680px] text-[14px] leading-relaxed text-ink-tertiary">
@@ -139,17 +157,23 @@ function Profile({ seller }: { seller: PublicSeller }) {
       </SoftHero>
 
       <section className="mx-auto w-full max-w-[1100px] px-4 pt-8 pb-24 font-ai sm:px-8 lg:pb-[120px]">
-        <nav aria-label="Seller sections" className="flex gap-2">
-          <Chip active={tab === "products"} count={seller.productCount} onClick={() => go({ tab: "products" })}>
-            Products
-          </Chip>
-          <Chip active={tab === "overview"} onClick={() => go({ tab: "overview" })}>
-            About
-          </Chip>
+        <nav aria-label="Seller sections" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
+          {TABS.map((item) => (
+            <Chip
+              key={item.id}
+              active={tab === item.id}
+              count={item.id === "products" ? seller.productCount : undefined}
+              onClick={() => go({ tab: item.id })}
+            >
+              {item.label}
+            </Chip>
+          ))}
         </nav>
         <div className="mt-8">
           {tab === "overview" ? (
             <Overview seller={seller} onCategory={(id) => go({ tab: "products", category: id })} />
+          ) : tab === "data-room" || tab === "models" || tab === "distributors" ? (
+            <EmptySection tab={tab} manufacturer={seller.isManufacturer} />
           ) : (
             <Products
               seller={seller}
@@ -293,6 +317,32 @@ function Overview({ seller, onCategory }: { seller: PublicSeller; onCategory: (i
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+const EMPTY_TEXT: Record<"data-room" | "models" | "distributors", { title: string; body: (manufacturer: boolean) => string }> = {
+  "data-room": {
+    title: "Data Room",
+    body: (m) => `Catalogues, brochures, spec sheets and certificates from this ${m ? "manufacturer" : "seller"} will appear here.`,
+  },
+  models: {
+    title: "Model list",
+    body: (m) => `The vehicle and equipment models this ${m ? "manufacturer makes parts for" : "seller covers"} will appear here.`,
+  },
+  distributors: {
+    title: "Distributor list",
+    body: (m) => `Where to buy from this ${m ? "manufacturer" : "seller"}: their distributors and dealers will appear here.`,
+  },
+};
+
+/** A section with nothing to show yet (UI only, 8 Dec 2026): a plain empty state, never sample data. */
+function EmptySection({ tab, manufacturer }: { tab: keyof typeof EMPTY_TEXT; manufacturer: boolean }) {
+  const text = EMPTY_TEXT[tab];
+  return (
+    <div className={cn("flex flex-col items-center gap-2 px-6 py-16 text-center", softCard)}>
+      <h2 className="font-ai-serif text-[24px] leading-tight text-ink">{text.title}</h2>
+      <p className="max-w-[460px] text-base leading-relaxed text-ink-tertiary">Nothing here yet. {text.body(manufacturer)}</p>
     </div>
   );
 }

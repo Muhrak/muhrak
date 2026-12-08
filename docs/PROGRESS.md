@@ -1716,6 +1716,18 @@ confirm password (plus Continue with Google). The old
 company form in `signup-form.tsx` is now seller-only. No API change (a
 buyer never had a company field there).
 
+### Store pages: five tabs, about text moved to About (Tue 8 Dec, developer request, UI only)
+The public store page (`/sellers/[id]`, `features/storefront/seller-profile.tsx`),
+the same for parts sellers and manufacturers: tabs **Product list** (was
+Products, with the count), **About**, **Data Room**, **Model list**,
+**Distributor list**. The company's introduction is no longer in the top
+card; it shows only on About. Data Room, Model list and Distributor list
+are UI only: each shows "Nothing here yet" with what will appear there (no
+sample data); no API or database yet, the developer will say what comes
+next. URLs: `?tab=overview` (About, kept for old links), `data-room`,
+`models`, `distributors`. On phones the tab row scrolls sideways. Checked
+at 1440 × 900 and 390 × 844 with a faked store response (no local sellers).
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.
