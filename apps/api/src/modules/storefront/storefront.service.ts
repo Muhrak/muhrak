@@ -1,5 +1,6 @@
 import {
   GCC_COUNTRY_NAMES,
+  MODEL_LIST_PAGE_SIZE,
   PART_SEARCH_PAGE_SIZE,
   STOREFRONT_PAGE_SIZE,
   type PartSearchQuery,
@@ -8,6 +9,8 @@ import {
   type PublicSeller,
   type SellerDirectoryQuery,
   type SellerDirectoryResponse,
+  type SellerModelsQuery,
+  type SellerModelsResponse,
   type SellerProductsQuery,
   type SellerProductsResponse,
 } from "../../schemas";
@@ -18,6 +21,7 @@ import {
   getPublishedProduct,
   getSellerCatalogStats,
   listPublishedProducts,
+  listSellerModels,
   searchLiveProducts,
   sellersMatchingProductText,
   sellersPublishingInCategory,
@@ -124,6 +128,7 @@ export async function getSeller(sellerId: string): Promise<PublicSeller> {
     city: profile.city,
     countryName: GCC_COUNTRY_NAMES[profile.country],
     brands: profile.brands,
+    distributors: profile.distributors,
     logoUrl: profile.logoUploadId ? (logos.get(profile.logoUploadId) ?? null) : null,
     verifiedSince: profile.verifiedAt?.toISOString() ?? null,
     memberSince: profile.createdAt.toISOString(),
@@ -144,6 +149,13 @@ export async function getSellerProducts(sellerId: string, query: SellerProductsQ
     pageSize: STOREFRONT_PAGE_SIZE,
   });
   return { ...result, page: query.page, pageSize: STOREFRONT_PAGE_SIZE };
+}
+
+/** The store's Model list (8 Dec 2026): a verified store's live products by code, grouped by category. */
+export async function getSellerModels(sellerId: string, query: SellerModelsQuery): Promise<SellerModelsResponse> {
+  if (!(await getVerifiedSellerProfile(sellerId))) throw notFound(NOT_FOUND);
+  const result = await listSellerModels({ sellerUserId: sellerId, q: query.q, page: query.page, pageSize: MODEL_LIST_PAGE_SIZE });
+  return { ...result, page: query.page, pageSize: MODEL_LIST_PAGE_SIZE };
 }
 
 /**

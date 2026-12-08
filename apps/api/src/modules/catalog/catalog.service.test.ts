@@ -25,6 +25,7 @@ vi.mock("./catalog.repository", () => ({
   countSellerProducts: vi.fn(),
   searchPublishedProducts: vi.fn(async () => ({ rows: [], total: 0 })),
   listPublishedForSeller: vi.fn(),
+  listModelsForSeller: vi.fn(),
   findProductsByIds: vi.fn(async () => []),
 }));
 vi.mock("../seller", () => ({ isSellerVerified: vi.fn() }));
@@ -33,7 +34,7 @@ vi.mock("../upload", () => ({ attachUpload: vi.fn(), getProductPhotoUrls: vi.fn(
 const repo = await import("./catalog.repository");
 const { isSellerVerified } = await import("../seller");
 const { attachUpload, getProductPhotoUrls } = await import("../upload");
-const { createProduct, updateProduct, changeProductStatus, getProduct, listProducts, getPublishedProduct, listPublishedProducts, searchLiveProducts, searchWords, minWordsFor, STATUS_TRANSITIONS } = await import("./catalog.service");
+const { createProduct, updateProduct, changeProductStatus, getProduct, listProducts, getPublishedProduct, listPublishedProducts, listSellerModels, searchLiveProducts, searchWords, minWordsFor, STATUS_TRANSITIONS } = await import("./catalog.service");
 
 const SELLER = "11111111-1111-4111-8111-111111111111";
 const OTHER_SELLER = "22222222-2222-4222-8222-222222222222";
@@ -461,5 +462,26 @@ describe("product fields (8 Dec 2026)", () => {
       brand: "bosch",
       make: "volvoce",
     });
+  });
+});
+
+describe("listSellerModels (Model list, 8 Dec 2026)", () => {
+  it("lists each product by its main part number, or its name when it has none", async () => {
+    vi.mocked(repo.listModelsForSeller).mockResolvedValue({
+      rows: [
+        { productId: PRODUCT, name: "Seal kit", code: "TA1L-50VA", categoryName: "Transformer" },
+        { productId: PHOTO, name: "Front bushing", code: null, categoryName: "Transformer" },
+      ],
+      total: 2,
+    });
+    const result = await listSellerModels({ sellerUserId: SELLER, q: undefined, page: 2, pageSize: 300 });
+    expect(result.items.map((item) => item.code)).toEqual(["TA1L-50VA", "Front bushing"]);
+    expect(repo.listModelsForSeller).toHaveBeenCalledWith({ sellerUserId: SELLER, search: null, offset: 300, limit: 300 });
+  });
+
+  it("searches the code with or without dashes and the name as typed", async () => {
+    vi.mocked(repo.listModelsForSeller).mockResolvedValue({ rows: [], total: 0 });
+    await listSellerModels({ sellerUserId: SELLER, q: "ta1l-50", page: 1, pageSize: 300 });
+    expect(repo.listModelsForSeller).toHaveBeenCalledWith(expect.objectContaining({ search: { normalized: "TA1L50", text: "ta1l-50" } }));
   });
 });

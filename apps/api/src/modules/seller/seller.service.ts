@@ -1,6 +1,8 @@
 import {
   DOCUMENT_LABELS,
   GCC_COUNTRY_NAMES,
+  distributorSchema,
+  type Distributor,
   type AdminSellerDetail,
   type AdminSellerList,
   type AdminSellerListQuery,
@@ -175,6 +177,15 @@ function pinOf(row: Pick<SellerProfileRow, "mapLat" | "mapLng">): MapPin | null 
   return row.mapLat !== null && row.mapLng !== null ? { lat: row.mapLat, lng: row.mapLng } : null;
 }
 
+/** The stored list, read back through its schema; an entry that no longer passes is left out. */
+function distributorsOf(row: Pick<SellerProfileRow, "distributors">): Distributor[] {
+  const list = Array.isArray(row.distributors) ? row.distributors : [];
+  return list.flatMap((item) => {
+    const parsed = distributorSchema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
 async function toProfile(row: SellerProfileRow): Promise<SellerProfile> {
   const [logo, cover] = await Promise.all([imageLink(row.logoUploadId), imageLink(row.coverUploadId)]);
   return {
@@ -188,6 +199,7 @@ async function toProfile(row: SellerProfileRow): Promise<SellerProfile> {
     mapUrl: row.mapUrl,
     mapPin: pinOf(row),
     brands: row.brands,
+    distributors: distributorsOf(row),
     vatRegistered: row.vatRegistered,
     logo,
     cover,
@@ -254,6 +266,7 @@ export async function saveProfile(userId: string, input: SellerProfileData, now 
     about: input.about,
     address: input.address,
     brands: [...new Set(input.brands)],
+    distributors: input.distributors,
     vatRegistered: input.vatRegistered,
     ...(input.logoUploadId !== undefined ? { logoUploadId: input.logoUploadId } : {}),
     ...mapFields(before, input.mapUrl),
@@ -863,6 +876,7 @@ export interface PublicSellerProfile {
   city: string;
   country: GccCountry;
   brands: string[];
+  distributors: Distributor[];
   logoUploadId: string | null;
   coverUploadId: string | null;
   verifiedAt: Date | null;
@@ -880,6 +894,7 @@ function toPublicProfile(row: SellerProfileRow): PublicSellerProfile {
     city: row.city,
     country: row.country as GccCountry,
     brands: row.brands,
+    distributors: distributorsOf(row),
     logoUploadId: row.logoUploadId,
     coverUploadId: row.coverUploadId,
     verifiedAt: row.reviewedAt,

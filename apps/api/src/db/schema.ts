@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { type AnyPgColumn, bigint, boolean, check, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { Distributor } from "../schemas/seller";
 
 /**
  * Database tables. Every module's tables are declared in this one file so
@@ -249,6 +250,8 @@ export const sellerProfiles = pgTable(
     mapLat: doublePrecision("map_lat"),
     mapLng: doublePrecision("map_lng"),
     brands: text("brands").array().notNull().default([]),
+    /** The store's Distributor list (8 Dec 2026): validated by `distributorListSchema` before every write. */
+    distributors: jsonb("distributors").$type<Distributor[]>().notNull().default([]),
     vatRegistered: boolean("vat_registered").notNull(),
     logoUploadId: uuid("logo_upload_id").references(() => uploads.id),
     /** Store cover photo on the directory card (6 Dec 2026). Required to submit for verification. */

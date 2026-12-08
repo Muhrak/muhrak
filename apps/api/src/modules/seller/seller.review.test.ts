@@ -61,6 +61,7 @@ function profile(overrides: Partial<SellerProfileRow> = {}): SellerProfileRow {
     mapLat: null,
     mapLng: null,
     brands: [],
+    distributors: [],
     vatRegistered: false,
     logoUploadId: null,
     coverUploadId: null,

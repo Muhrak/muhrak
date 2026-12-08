@@ -3,7 +3,7 @@
 import { countryOptions } from "@/lib/market";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { GCC_COUNTRY_NAMES, gccCountrySchema, isGoogleMapsUrl, type SellerAccount, type SellerProfileInput, type UploadPurpose } from "@/schemas";
+import { GCC_COUNTRY_NAMES, gccCountrySchema, isGoogleMapsUrl, type Distributor, type SellerAccount, type SellerProfileInput, type UploadPurpose } from "@/schemas";
 import { ChevronDown, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
@@ -21,6 +21,7 @@ import { describedBy, FieldBlock, focusRing, inputClass } from "./parts";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { StoreCoverEditor } from "./cover-photo";
+import { DistributorsEditor } from "./distributors-editor";
 import { VerifiedMark } from "@/features/storefront/soft";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { PageTitle } from "@/components/layout/page-title";
@@ -101,6 +102,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
   const setCover = useSetCover();
   const toast = useToast();
   const [brands, setBrands] = useState<string[]>(account.profile?.brands ?? []);
+  const [distributors, setDistributors] = useState<Distributor[]>(account.profile?.distributors ?? []);
   const [logo, setLogo] = useState<PickedImage | null>(null);
   /** A cover framed before the first save: saved right after the profile (a cover needs the profile row). */
   const [pendingCover, setPendingCover] = useState<{ file: File; previewUrl: string } | null>(null);
@@ -186,6 +188,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
       address: null,
       mapUrl: values.mapUrl,
       brands,
+      distributors,
       vatRegistered: values.vatRegistered === "yes",
       ...(logo ? { logoUploadId: logo.uploadId } : {}),
     };
@@ -217,10 +220,11 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
   // Save only when something changed: a field, the brands or the logo.
   const savedBrands = account.profile?.brands ?? [];
   const brandsChanged = brands.length !== savedBrands.length || brands.some((brand, index) => brand !== savedBrands[index]);
-  const changed = !account.profile || isDirty || brandsChanged || logo !== null || pendingCover !== null;
+  const distributorsChanged = JSON.stringify(distributors) !== JSON.stringify(account.profile?.distributors ?? []);
+  const changed = !account.profile || isDirty || brandsChanged || distributorsChanged || logo !== null || pendingCover !== null;
   // Leaving with unsaved changes asks first (Save / Discard / Keep editing; 8 Dec 2026).
   useLeaveGuard(
-    isDirty || brandsChanged || logo !== null || pendingCover !== null,
+    isDirty || brandsChanged || distributorsChanged || logo !== null || pendingCover !== null,
     () =>
       new Promise<boolean>((resolve) => {
         leaveSave.current = resolve;
@@ -458,6 +462,8 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           </FieldBlock>
 
           <BrandChips brands={brands} onChange={setBrands} />
+
+          <DistributorsEditor distributors={distributors} onChange={setDistributors} defaultCountry={countryValue || "OM"} />
         </form>
       </div>
     </>

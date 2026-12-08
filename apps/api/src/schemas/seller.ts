@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isoCountrySchema } from "./countries";
 import { fileLinkSchema } from "./upload";
 
 /**
@@ -68,6 +69,36 @@ const addressSchema = z
   .regex(/^[^\p{Cc}]*$/u, "Use plain text only")
   .transform((value) => (value === "" ? null : value));
 
+/** Blank text counts as not given (null). */
+const blankToNull = (value: unknown) => (typeof value === "string" && value.trim() === "" ? null : value);
+
+/**
+ * The store's Distributor list (8 Dec 2026): companies that sell this
+ * seller's or manufacturer's parts, entered on the company profile like the
+ * brands. Public on the store page. Contacts are optional.
+ */
+export const DISTRIBUTOR_LIMITS = { max: 30 } as const;
+
+export const distributorSchema = z.object({
+  name: line(2, 120),
+  /** Any country (a distributor may be outside the GCC). */
+  country: isoCountrySchema,
+  city: z.preprocess(blankToNull, line(2, 80).nullable()).default(null),
+  phone: z.preprocess(blankToNull, phoneSchema.nullable()).default(null),
+  email: z.preprocess(blankToNull, z.string().trim().toLowerCase().max(254).email("Enter a valid email").nullable()).default(null),
+  website: z.preprocess(blankToNull, websiteSchema.nullable()).default(null),
+});
+export type DistributorInput = z.input<typeof distributorSchema>;
+export type Distributor = z.output<typeof distributorSchema>;
+
+export const distributorListSchema = z
+  .array(distributorSchema)
+  .max(DISTRIBUTOR_LIMITS.max, `Up to ${DISTRIBUTOR_LIMITS.max} distributors`)
+  .refine(
+    (list) => new Set(list.map((item) => `${item.name.toLowerCase()}|${item.country}`)).size === list.length,
+    "The same distributor is listed twice",
+  );
+
 /** Background job queue that reads the pin from a short Google Maps link (8 Dec 2026). */
 export const SELLER_MAP_QUEUE = "seller-map";
 
@@ -117,6 +148,7 @@ export const sellerProfileInputSchema = z.object({
   address: addressSchema.nullable().optional().transform((value) => value ?? null),
   mapUrl: mapUrlSchema.nullable().optional().transform((value) => value ?? null),
   brands: z.array(line(1, 40)).max(20, "Up to 20 brands").default([]),
+  distributors: distributorListSchema.default([]),
   /** Decides whether a VAT certificate is required. */
   vatRegistered: z.boolean(),
   /** An upload with purpose seller_logo. Omit to keep the current logo; null removes it. */
@@ -174,6 +206,7 @@ export const sellerProfileSchema = z.object({
   /** The pin read from the map link; null while a short link is being read, or if it had none. */
   mapPin: mapPinSchema.nullable(),
   brands: z.array(z.string()),
+  distributors: z.array(distributorSchema).default([]),
   vatRegistered: z.boolean(),
   logo: fileLinkSchema.nullable(),
   /** Store cover photo on the directory card (6 Dec 2026). */

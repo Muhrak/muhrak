@@ -75,6 +75,7 @@ function profile(overrides: Partial<SellerProfileRow> = {}): SellerProfileRow {
     mapLat: null,
     mapLng: null,
     brands: [],
+    distributors: [],
     vatRegistered: false,
     logoUploadId: null,
     coverUploadId: COVER,
@@ -101,6 +102,7 @@ function input(overrides: Partial<SellerProfileData> = {}): SellerProfileData {
     address: null,
     mapUrl: null,
     brands: [],
+    distributors: [],
     vatRegistered: false,
     ...overrides,
   };
@@ -302,6 +304,15 @@ describe("saveProfile", () => {
     given(profile({ verificationStatus: "pending" }));
     await service.saveProfile(SELLER, input({ city: "Sohar" }), now);
     expect(repo.updateProfile).toHaveBeenCalled();
+    expect(statusChanges()).toEqual([]);
+  });
+
+  it("a verified seller's distributor list changes at once, with no review and status unchanged (8 Dec 2026)", async () => {
+    given(profile({ verificationStatus: "approved" }));
+    const distributors = [{ name: "Muscat Hydraulics", country: "OM" as const, city: null, phone: null, email: null, website: "https://mh.om" }];
+    await service.saveProfile(SELLER, input({ distributors }), now);
+    expect(repo.updateProfile).toHaveBeenCalledWith(expect.anything(), SELLER, expect.objectContaining({ distributors }));
+    expect(repo.insertProfileUpdate).not.toHaveBeenCalled();
     expect(statusChanges()).toEqual([]);
   });
 

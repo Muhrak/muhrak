@@ -18,6 +18,7 @@ vi.mock("../catalog", () => ({
   getPublishedProduct: vi.fn(),
   getSellerCatalogStats: vi.fn(),
   listPublishedProducts: vi.fn(),
+  listSellerModels: vi.fn(),
   searchLiveProducts: vi.fn(),
   sellersMatchingProductText: vi.fn(),
   sellersPublishingInCategory: vi.fn(),
@@ -29,7 +30,7 @@ const seller = await import("../seller");
 const catalog = await import("../catalog");
 const { getPublicCoverUrls, getPublicLogoUrls } = await import("../upload");
 const auth = await import("../auth");
-const { cardSummary, getDirectory, getSeller, getSellerProduct, getSellerProducts, searchParts } = await import("./storefront.service");
+const { cardSummary, getDirectory, getSeller, getSellerModels, getSellerProduct, getSellerProducts, searchParts } = await import("./storefront.service");
 
 const now = new Date("2026-11-14T12:00:00Z");
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -46,6 +47,7 @@ const profile = (userId: string, verifiedDaysAgo: number) => ({
   city: "Muscat",
   country: "OM" as const,
   brands: ["Soosan"],
+  distributors: [],
   logoUploadId: `${userId.slice(0, 8)}-logo`,
   coverUploadId: userId === A ? `${userId.slice(0, 8)}-cover` : null,
   verifiedAt: new Date(now.getTime() - verifiedDaysAgo * 86_400_000),
@@ -144,7 +146,7 @@ describe("getSeller / getSellerProducts", () => {
     const result = await getSeller(A);
     expect(result).toMatchObject({ id: A, companyName: "Gulf Breaker Parts", countryName: "Oman", productCount: 3 });
     expect(Object.keys(result).sort()).toEqual(
-      ["about", "address", "brands", "categories", "city", "companyName", "countryName", "id", "isManufacturer", "logoUrl", "mapPin", "mapUrl", "memberSince", "productCount", "verifiedSince"].sort(),
+      ["about", "address", "brands", "categories", "distributors", "city", "companyName", "countryName", "id", "isManufacturer", "logoUrl", "mapPin", "mapUrl", "memberSince", "productCount", "verifiedSince"].sort(),
     );
   });
 
@@ -153,6 +155,27 @@ describe("getSeller / getSellerProducts", () => {
     vi.mocked(catalog.listPublishedProducts).mockResolvedValue({ items: [], total: 0 });
     await getSellerProducts(A, { page: 3, category: CATEGORY });
     expect(catalog.listPublishedProducts).toHaveBeenCalledWith({ sellerUserId: A, categoryId: CATEGORY, filters: { partSource: undefined, condition: undefined, brand: undefined, make: undefined, availability: undefined }, page: 3, pageSize: 8 });
+  });
+});
+
+describe("store Distributor list and Model list (8 Dec 2026)", () => {
+  it("shows the distributors the seller published", async () => {
+    const distributors = [{ name: "Muscat Hydraulics", country: "OM" as const, city: "Sohar", phone: null, email: "sales@mh.om", website: "https://mh.om" }];
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue({ ...profile(A, 3), distributors });
+    expect((await getSeller(A)).distributors).toEqual(distributors);
+  });
+
+  it("a store that is not public has no Model list (404, nothing read)", async () => {
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue(undefined);
+    await expect(getSellerModels(A, { page: 1 })).rejects.toMatchObject({ status: 404 });
+    expect(catalog.listSellerModels).not.toHaveBeenCalled();
+  });
+
+  it("pages a verified store's Model list with the search", async () => {
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue(profile(A, 3));
+    vi.mocked(catalog.listSellerModels).mockResolvedValue({ items: [], total: 0 });
+    expect(await getSellerModels(A, { page: 2, q: "ta1l" })).toEqual({ items: [], total: 0, page: 2, pageSize: 300 });
+    expect(catalog.listSellerModels).toHaveBeenCalledWith({ sellerUserId: A, q: "ta1l", page: 2, pageSize: 300 });
   });
 });
 

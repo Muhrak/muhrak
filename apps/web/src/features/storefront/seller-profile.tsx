@@ -19,6 +19,7 @@ import { PartTypeBadge, priceWithUnit } from "./part-type";
 import { hasProductFilters, ProductFilterBar, readProductFilters, writeProductFilters, type ProductFilterValues } from "./product-filters";
 import { useStoreDocuments } from "@/features/documents/api";
 import { DataRoom } from "@/features/documents/public-documents";
+import { DistributorList, ModelList } from "./store-lists";
 
 /**
  * /sellers/[id]: a verified seller's page in the Muhrak AI style (developer
@@ -99,9 +100,14 @@ function Profile({ seller }: { seller: PublicSeller }) {
   const documentsQuery = useStoreDocuments(seller.id, null);
   const documents = documentsQuery.data?.items ?? [];
   const requested = parseTab(params.get("tab"));
-  // No documents: no Data Room tab, and an old ?tab=data-room link opens the Overview.
-  const tab = requested === "data-room" && documentsQuery.isSuccess && documents.length === 0 ? "overview" : requested;
-  const tabs = TABS.filter((item) => item.id !== "data-room" || documents.length > 0);
+  // A tab with nothing to show is hidden (no documents, no distributors, no live products), and an
+  // old link to it opens the Overview.
+  const empty = (id: TabId) =>
+    (id === "data-room" && documentsQuery.isSuccess && documents.length === 0) ||
+    (id === "distributors" && seller.distributors.length === 0) ||
+    (id === "models" && seller.productCount === 0);
+  const tab = empty(requested) ? "overview" : requested;
+  const tabs = TABS.filter((item) => (item.id === "data-room" ? documents.length > 0 : !empty(item.id)));
   const category = params.get("category") ?? "";
   const page = Math.max(1, Math.min(1000, Number(params.get("page")) || 1));
   const filters = readProductFilters(params);
@@ -196,8 +202,10 @@ function Profile({ seller }: { seller: PublicSeller }) {
             ) : (
               <DataRoom sellerId={seller.id} documents={documents} />
             )
-          ) : tab === "models" || tab === "distributors" ? (
-            <EmptySection tab={tab} manufacturer={seller.isManufacturer} />
+          ) : tab === "distributors" ? (
+            <DistributorList distributors={seller.distributors} />
+          ) : tab === "models" ? (
+            <ModelList sellerId={seller.id} />
           ) : (
             <Products
               seller={seller}
@@ -357,28 +365,6 @@ function Overview({ seller, onCategory }: { seller: PublicSeller; onCategory: (i
           </div>
         ))}
       </dl>
-    </div>
-  );
-}
-
-const EMPTY_TEXT: Record<"models" | "distributors", { title: string; body: (manufacturer: boolean) => string }> = {
-  models: {
-    title: "Model list",
-    body: (m) => `The vehicle and equipment models this ${m ? "manufacturer makes parts for" : "seller covers"} will appear here.`,
-  },
-  distributors: {
-    title: "Distributor list",
-    body: (m) => `Where to buy from this ${m ? "manufacturer" : "seller"}: their distributors and dealers will appear here.`,
-  },
-};
-
-/** A section with nothing to show yet (UI only, 8 Dec 2026): a plain empty state, never sample data. */
-function EmptySection({ tab, manufacturer }: { tab: keyof typeof EMPTY_TEXT; manufacturer: boolean }) {
-  const text = EMPTY_TEXT[tab];
-  return (
-    <div className={cn("flex flex-col items-center gap-2 px-6 py-16 text-center", softCard)}>
-      <h2 className="font-ai-serif text-[24px] leading-tight text-ink">{text.title}</h2>
-      <p className="max-w-[460px] text-base leading-relaxed text-ink-tertiary">Nothing here yet. {text.body(manufacturer)}</p>
     </div>
   );
 }

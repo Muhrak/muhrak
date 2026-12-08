@@ -7,6 +7,8 @@ import {
   sellerProductsQuerySchema,
   type PublicSellerResponse,
   type SellerDirectoryQuery,
+  sellerModelsQuerySchema,
+  type SellerModelsQuery,
   type SellerProductsQuery,
 } from "../../schemas";
 import { validateParams, validateQuery } from "../../shared/http";
@@ -40,6 +42,11 @@ storefrontRouter.get("/:id", limit, validateParams(idParams), async (req, res) =
 storefrontRouter.get("/:id/products", limit, validateParams(idParams), validateQuery(sellerProductsQuerySchema), async (req, res) => {
   res.setHeader("Cache-Control", cache);
   res.json(await storefront.getSellerProducts((req.params as { id: string }).id, res.locals.query as SellerProductsQuery));
+});
+
+storefrontRouter.get("/:id/models", limit, validateParams(idParams), validateQuery(sellerModelsQuerySchema), async (req, res) => {
+  res.setHeader("Cache-Control", cache);
+  res.json(await storefront.getSellerModels((req.params as { id: string }).id, res.locals.query as SellerModelsQuery));
 });
 
 const productParams = z.object({ id: z.string().uuid(), productId: z.string().uuid() });

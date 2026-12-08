@@ -1909,6 +1909,40 @@ accounts only; old rows get simple defaults, no review flags.
   15.FB.02, each filter, MOQ 400, Edit form loads and saves every field,
   product page, store and AI results on desktop and phone.
 
+### Store Distributor list and Model list (Tue 8 Dec, developer request)
+
+The two store tabs that were empty states now show real data. A tab with
+nothing to show is hidden (like the Data Room), and an old link to it opens
+the Overview.
+
+- **Distributor list**: the seller adds distributors on Company Profile,
+  under "Brands you carry" (saved with the profile, like the brands):
+  company name and country (any country) required; city, phone, email and
+  website optional. Up to 30, no duplicates (name + country). Stored as
+  `seller_profiles.distributors` (jsonb, migration 0038, additive),
+  validated by `distributorListSchema` on every write and read back
+  through it. Changes go live at once (no admin review; the seller stays
+  verified). Store page: cards by country, with tel / mailto links and the
+  website opened with `rel="noopener noreferrer nofollow ugc"` (https only).
+- **Model list**: `GET /v1/sellers/:id/models?q=&page=` (verified stores
+  only, 300 a page): each live product by its code (main part number, or
+  its name when it has none), grouped by category, each code opening its
+  product. Search finds a code with or without dashes, or a word of the
+  name. Drafts and archived products are left out.
+- **Fix found while testing**: the new search line had lost its LIKE
+  escaping, so "%" listed everything. All four LIKE escapes in the catalog
+  repository now use one helper, `shared/like.ts` `escapeLike`, with a test.
+- **Tests** (780 API): distributor input (blank contacts to null, phone,
+  email and website cleaned, non-GCC country allowed, bad email / phone /
+  country / `javascript:` website / too long / control characters / 31
+  entries / duplicates refused), a verified seller's list saved with no
+  review, public store shows it, Model list 404 for a store that is not
+  public, code falls back to the name, search normalised, `escapeLike`.
+- Checked end to end with a temporary local manufacturer (deleted after):
+  API refusals, add with a bad email (error under the field), add by Enter
+  without saving the whole profile, Save, store tabs, Model list search,
+  desktop and phone.
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

@@ -1,0 +1,1 @@
+ALTER TABLE "seller_profiles" ADD COLUMN "distributors" jsonb DEFAULT '[]'::jsonb NOT NULL;

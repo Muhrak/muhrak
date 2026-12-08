@@ -5,6 +5,7 @@ import {
   publicProductResponseSchema,
   publicSellerResponseSchema,
   sellerDirectoryResponseSchema,
+  sellerModelsResponseSchema,
   sellerProductsResponseSchema,
   type SellerDirectoryQuery,
 } from "@/schemas";
@@ -64,5 +65,20 @@ export function usePublicSellerProduct(sellerId: string, productId: string) {
     },
     staleTime: 60_000,
     retry: (count, error) => !(error instanceof Error && "status" in error && (error as { status: number }).status === 404) && count < 1,
+  });
+}
+
+/** A store's Model list (8 Dec 2026): live products by code, grouped by category, with a search. */
+export function useSellerModels(id: string, query: { q: string; page: number }, enabled = true) {
+  return useQuery({
+    queryKey: ["storefront", "seller-models", id, query],
+    queryFn: () => {
+      const params = new URLSearchParams({ page: String(query.page) });
+      if (query.q.trim()) params.set("q", query.q.trim());
+      return apiRequest(`/v1/sellers/${encodeURIComponent(id)}/models?${params}`, sellerModelsResponseSchema);
+    },
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   });
 }

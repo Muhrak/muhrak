@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/client";
+import { escapeLike } from "../../shared/like";
 import {
   categories,
   productFitments,
@@ -70,7 +71,7 @@ function filterSql(
   if (filters.condition) parts.push(sql`${col.condition} = ${filters.condition}`);
   if (filters.availability) parts.push(sql`${col.availability} = ${filters.availability}`);
   // "fleet" finds Fleetguard: the brand starts with it (LIKE wildcards in the text escaped).
-  if (filters.brand) parts.push(sql`lower(${col.brand}) like ${`${filters.brand.replace(/[\\%_]/g, "\\$&")}%`}`);
+  if (filters.brand) parts.push(sql`lower(${col.brand}) like ${`${escapeLike(filters.brand)}%`}`);
   // "Volvo" matches every Volvo machine ("volvoec210"): the stored make + model, normalised, starts with it.
   if (filters.make) {
     parts.push(sql`exists (select 1 from ${productFitments} f where f.product_id = ${col.id} and f.normalized like ${`${filters.make}%`})`);
@@ -222,9 +223,9 @@ export async function listSellerProducts(input: {
   const { q, cursor } = input;
   const search = q
     ? or(
-        ilike(products.name, `%${q.text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`),
+        ilike(products.name, `%${escapeLike(q.text)}%`),
         // The seller's own stock code (seller side only).
-        ilike(products.sku, `${q.text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`),
+        ilike(products.sku, `${escapeLike(q.text)}%`),
         q.partNumber
           ? sql`exists (select 1 from ${productPartNumbers} where ${productPartNumbers.productId} = ${products.id} and ${productPartNumbers.normalized} like ${`${q.partNumber}%`})`
           : undefined,
@@ -345,6 +346,44 @@ export async function listPublishedForSeller(input: {
   return { rows, total: counted[0]?.count ?? 0 };
 }
 
+/**
+ * A seller's Model list (8 Dec 2026): live products with their main part
+ * number and category, by category name then code. `search` matches the
+ * normalised part number (contains) or the name (contains, wildcards
+ * escaped). Bound parameters only.
+ */
+export async function listModelsForSeller(input: {
+  sellerUserId: string;
+  search: { normalized: string; text: string } | null;
+  offset: number;
+  limit: number;
+}): Promise<{ rows: { productId: string; name: string; code: string | null; categoryName: string }[]; total: number }> {
+  const pattern = input.search ? `%${escapeLike(input.search.text)}%` : null;
+  const where = and(
+    published,
+    eq(products.sellerUserId, input.sellerUserId),
+    input.search && pattern
+      ? or(
+          input.search.normalized ? sql`${productPartNumbers.normalized} like ${`%${input.search.normalized}%`}` : undefined,
+          ilike(products.name, pattern),
+        )
+      : undefined,
+  );
+  const mainNumber = and(eq(productPartNumbers.productId, products.id), eq(productPartNumbers.position, 0));
+  const [rows, counted] = await Promise.all([
+    db
+      .select({ productId: products.id, name: products.name, code: productPartNumbers.value, categoryName: categories.name })
+      .from(products)
+      .innerJoin(categories, eq(categories.id, products.categoryId))
+      .leftJoin(productPartNumbers, mainNumber)
+      .where(where)
+      .orderBy(asc(categories.name), sql`lower(coalesce(${productPartNumbers.value}, ${products.name}))`, asc(products.id))
+      .offset(input.offset)
+      .limit(input.limit),
+    db.select({ count: sql<number>`count(*)::int` }).from(products).leftJoin(productPartNumbers, mainNumber).where(where),
+  ]);
+  return { rows, total: counted[0]?.count ?? 0 };
+}
 
 // ---------------------------------------------------------------- public part search
 

@@ -11,7 +11,7 @@ import {
   warrantyLabel,
 } from "./catalog";
 import { moneySchema } from "./money-schema";
-import { mapPinSchema } from "./seller";
+import { distributorSchema, mapPinSchema } from "./seller";
 
 /**
  * Public storefront (buyer side, no sign-in needed): the Sellers directory
@@ -86,6 +86,8 @@ export const publicSellerSchema = z.object({
   city: z.string(),
   countryName: z.string(),
   brands: z.array(z.string()),
+  /** Where else to buy (8 Dec 2026): entered by the seller on the company profile. */
+  distributors: z.array(distributorSchema).default([]),
   logoUrl: z.string().url().nullable(),
   verifiedSince: z.string().nullable(),
   memberSince: z.string(),
@@ -264,3 +266,33 @@ export const sellerProductsResponseSchema = z.object({
   pageSize: z.number().int(),
 });
 export type SellerProductsResponse = z.infer<typeof sellerProductsResponseSchema>;
+
+/**
+ * The store's Model list (8 Dec 2026): each live product by its code (main
+ * part number, or its name when it has none), grouped by category, so a
+ * buyer finds the exact item by its code. GET /v1/sellers/:id/models
+ */
+export const MODEL_LIST_PAGE_SIZE = 300;
+
+export const sellerModelsQuerySchema = z.object({
+  q: z.string().trim().max(60).transform((value) => (value ? value : undefined)).optional(),
+  page: z.coerce.number().int().min(1).max(100).default(1),
+});
+export type SellerModelsQuery = z.infer<typeof sellerModelsQuerySchema>;
+
+export const sellerModelSchema = z.object({
+  productId: z.string().uuid(),
+  /** The main part number, or the product name when it has none. */
+  code: z.string(),
+  name: z.string(),
+  categoryName: z.string(),
+});
+export type SellerModel = z.infer<typeof sellerModelSchema>;
+
+export const sellerModelsResponseSchema = z.object({
+  items: z.array(sellerModelSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+});
+export type SellerModelsResponse = z.infer<typeof sellerModelsResponseSchema>;

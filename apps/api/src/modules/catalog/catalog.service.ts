@@ -7,6 +7,7 @@ import {
   type Product,
   type ProductData,
   type ProductFilters,
+  type SellerModel,
   fitmentLabel,
   PACK_UNITS,
   type ProductListQuery,
@@ -629,6 +630,27 @@ export async function getOwnedProductNames(sellerUserId: string, ids: string[]):
 export async function isPublishedProductOf(sellerUserId: string, productId: string): Promise<boolean> {
   const row = await repo.findProduct(productId);
   return row !== undefined && row.status === "published" && row.sellerUserId === sellerUserId;
+}
+
+// ---------------------------------------------------------------- model list (8 Dec 2026)
+
+/**
+ * One page of a seller's Model list: each live product by its code (main
+ * part number, or its name when it has none), grouped by category name.
+ * The caller checks that the store is public.
+ */
+export async function listSellerModels(input: { sellerUserId: string; q: string | undefined; page: number; pageSize: number }): Promise<{ items: SellerModel[]; total: number }> {
+  const search = input.q ? { normalized: normalizePartNumber(input.q), text: input.q } : null;
+  const { rows, total } = await repo.listModelsForSeller({
+    sellerUserId: input.sellerUserId,
+    search,
+    offset: (input.page - 1) * input.pageSize,
+    limit: input.pageSize,
+  });
+  return {
+    total,
+    items: rows.map((row) => ({ productId: row.productId, code: row.code ?? row.name, name: row.name, categoryName: row.categoryName })),
+  };
 }
 
 // ---------------------------------------------------------------- filters and brands

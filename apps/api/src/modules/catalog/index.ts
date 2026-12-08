@@ -14,6 +14,7 @@ export {
   type LiveProductMatch,
   listCategories,
   listPublishedProducts,
+  listSellerModels,
   sellersMatchingProductText,
   sellersPublishingInCategory,
   type SellerCatalogStats,

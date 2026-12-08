@@ -148,6 +148,20 @@ private storage, unreachable (the API's AWS key has no delete permission).
   make prefix) are bound parameters in `catalog.repository` `filterSql`;
   LIKE wildcards in the brand are escaped. `products_brand_lower_idx`
   serves the brand prefix.
+- Any text a user typed that goes into LIKE / ILIKE passes through
+  `shared/like.ts` `escapeLike` first.
+
+## Store tabs (8 Dec 2026)
+
+- **Distributor list**: `seller_profiles.distributors` (jsonb), entered on
+  the company profile and saved with it; `distributorListSchema` checks it
+  on write and read. Public in `publicSellerSchema.distributors`. Seller
+  websites are https only and open with `noopener noreferrer nofollow ugc`.
+- **Model list**: `GET /v1/sellers/:id/models` (storefront checks the store
+  is public, catalog `listSellerModels` reads live products with their main
+  part number by category).
+- Overview, Product list, Data Room, Distributor list, Model list; a tab
+  with nothing to show is hidden.
 
 ## Core workflow
 
