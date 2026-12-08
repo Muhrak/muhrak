@@ -35,7 +35,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const orders = useOrderStats();
 
   return (
-    <nav aria-label="Admin menu" className="flex h-full flex-col gap-0.5 overflow-y-auto bg-sidebar-bg px-[18px] pt-6 pb-5">
+    <nav aria-label="Admin menu" className="flex h-full flex-col gap-0.5 overflow-y-auto scrollbar-on-dark bg-sidebar-bg px-[18px] pt-6 pb-5">
       <div className="flex flex-col gap-2 px-2.5 pb-[18px]">
         <Link href="/admin/sellers" onClick={onNavigate} className={cn("w-fit rounded-sm", focusRing)} aria-label="Muhrak admin home">
           <Image src="/portal/muhrak-logo-white.svg" alt="Muhrak" width={156} height={30} priority />
@@ -125,7 +125,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         ref={sheet}
         className={cn(
           "relative flex min-w-0 flex-1 flex-col bg-surface lg:min-h-0",
-          "lg:origin-bottom lg:overflow-y-auto lg:rounded-[30px] lg:[scrollbar-color:rgba(10,11,18,0.18)_transparent] lg:[scrollbar-width:thin]",
+          "lg:origin-bottom lg:overflow-y-auto lg:rounded-[30px]",
           // The sheet: lifted off the dark frame, with a faint light rim on its edge.
           "lg:shadow-[0_24px_60px_-18px_rgba(0,0,0,0.55),-14px_0_40px_-22px_rgba(0,0,0,0.6),inset_0_0_0_1px_rgba(255,255,255,0.7)]",
         )}

@@ -1598,6 +1598,16 @@ The 10 seller wordmarks under the hero (each in its own font, Figma
 positions) are restored as they were before 1e76a69: all 10 on desktop,
 9 on tablets, 4 on phones.
 
+### Styled scrollbars everywhere (Tue 8 Dec, developer request)
+`globals.css` (base layer): thin, rounded soft-grey thumb on a clear track,
+no arrow buttons, darker under the pointer. Chrome, Edge and Safari use the
+`::-webkit-scrollbar` rules; Firefox gets `scrollbar-width: thin` and
+`scrollbar-color` (inside `@supports (-moz-appearance: none)`, because the
+standard properties make Chrome on Windows draw arrow buttons again). The
+dark sidebars use `.scrollbar-on-dark` (light thumb). The old per-element
+`[scrollbar-color]` / `[scrollbar-width]` classes on the sheets and the
+product form were removed. Checked on screen in Chrome at 1440 × 900.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,

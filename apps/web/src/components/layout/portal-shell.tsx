@@ -66,7 +66,7 @@ export function PortalShell({ side, children }: { side: PortalSide; children: Re
             ref={sheet}
             className={cn(
               "relative flex min-w-0 flex-1 flex-col bg-surface lg:min-h-0",
-              "lg:overflow-y-auto lg:rounded-[30px] lg:[scrollbar-color:rgba(10,11,18,0.18)_transparent] lg:[scrollbar-width:thin]",
+              "lg:overflow-y-auto lg:rounded-[30px]",
               // The sheet: lifted off the dark frame, with a faint light rim on its edge (same as the admin console).
               "lg:shadow-[0_24px_60px_-18px_rgba(0,0,0,0.55),-14px_0_40px_-22px_rgba(0,0,0,0.6),inset_0_0_0_1px_rgba(255,255,255,0.7)]",
             )}

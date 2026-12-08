@@ -617,7 +617,7 @@ export function ProductForm({ product }: { product: Product | null }) {
  * on the right for it, and room at the bottom so the cards' shadows are not cut).
  */
 const columnClass =
-  "flex min-w-0 flex-col gap-5 xl:min-h-0 xl:overflow-y-auto xl:pr-1.5 xl:pb-1 xl:[scrollbar-color:rgba(10,11,18,0.18)_transparent] xl:[scrollbar-width:thin]";
+  "flex min-w-0 flex-col gap-5 xl:min-h-0 xl:overflow-y-auto xl:pr-1.5 xl:pb-1";
 
 type AiTextField = "name" | "brand" | "description" | "partNumber" | "categoryId";
 type AiField = AiTextField | "otherPartNumbers" | "fitments";

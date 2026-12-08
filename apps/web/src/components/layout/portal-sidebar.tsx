@@ -51,7 +51,7 @@ export function PortalSidebar({ side, onNavigate }: { side: PortalSide; onNaviga
   const isActive = (slug: string) => pathname === `/${side}/${slug}` || pathname.startsWith(`/${side}/${slug}/`);
 
   return (
-    <div className={cn("flex h-full flex-col gap-1 overflow-y-auto border-r border-sidebar-edge bg-sidebar-bg px-[18px] font-portal", style.padding)}>
+    <div className={cn("flex h-full flex-col gap-1 overflow-y-auto scrollbar-on-dark border-r border-sidebar-edge bg-sidebar-bg px-[18px] font-portal", style.padding)}>
       <div className="flex flex-col gap-2 px-2.5 pb-[30px]">
         <Link
           href={LANDING_PATH[side]}
