@@ -1932,7 +1932,7 @@ the Overview.
 - **Fix found while testing**: the new search line had lost its LIKE
   escaping, so "%" listed everything. All four LIKE escapes in the catalog
   repository now use one helper, `shared/like.ts` `escapeLike`, with a test.
-- **Tests** (780 API): distributor input (blank contacts to null, phone,
+- **Tests** (786 API): distributor input (blank contacts to null, phone,
   email and website cleaned, non-GCC country allowed, bad email / phone /
   country / `javascript:` website / too long / control characters / 31
   entries / duplicates refused), a verified seller's list saved with no
