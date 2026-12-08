@@ -1644,6 +1644,22 @@ purpose: it should not look like the main action.
   for a new order (tab in front) and the pop-up for a buyer cancelling
   (tab in the background).
 
+### Emails in the Muhrak look, per side (Tue 8 Dec, developer request)
+All emails still come from our code (`worker/email/templates.ts`); Resend
+dashboard templates are not used (the developer's "Email Verification"
+template there was only the design reference and can be deleted). The
+shared `layout()` now draws the developer's design: a 4 px colour line
+across the top of the card, the MUHRAK wordmark with a short underline,
+the Centre's name on the right, and the main button in the side's colour.
+Buyer emails: buyer blue (#2c6db3); seller emails: orange (#ff5a1f);
+admin/operations emails and account emails with no side: neutral (blue
+into orange line, near-black button). The side comes from the template
+(quote-new, garage-* → buyer; rfq-new, seller-* → seller), `order-update`'s
+`side`, or a new optional `side` on the six account emails (verification
+code, password reset/changed, account exists/suspended/reinstated), passed
+from the user's role. Gradients have a plain colour first for Outlook.
+Tests in `templates.test.ts`.
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,

@@ -1,4 +1,4 @@
-import { EMAIL_QUEUE, emailJobSchema, type EmailJob } from "../../schemas";
+import { EMAIL_QUEUE, emailJobSchema, type EmailJob, type EmailSide } from "../../schemas";
 
 type OrderEmailData = Extract<EmailJob, { template: "order-update" }>["data"];
 
@@ -33,31 +33,32 @@ export async function sendPasswordResetEmail(input: {
   expiresInMinutes: number;
   /** Unique per reset request, e.g. the reset token's database id. */
   dedupeKey: string;
+  side?: EmailSide;
 }): Promise<void> {
   await enqueueEmail(
     {
       template: "password-reset",
       to: input.to,
-      data: { fullName: input.fullName, resetUrl: input.resetUrl, expiresInMinutes: input.expiresInMinutes },
+      data: { side: input.side, fullName: input.fullName, resetUrl: input.resetUrl, expiresInMinutes: input.expiresInMinutes },
     },
     `password-reset-${input.dedupeKey}`,
   );
 }
 
 /** "Your account was suspended", with the admin's reason. `dedupeKey`: unique per suspension. */
-export async function sendAccountSuspendedEmail(input: { to: string; fullName: string; reason: string; dedupeKey: string }, tx?: JobExecutor): Promise<void> {
-  await enqueueEmail({ template: "account-suspended", to: input.to, data: { fullName: input.fullName, reason: input.reason } }, `account-suspended-${input.dedupeKey}`, tx);
+export async function sendAccountSuspendedEmail(input: { to: string; fullName: string; reason: string; dedupeKey: string; side?: EmailSide }, tx?: JobExecutor): Promise<void> {
+  await enqueueEmail({ template: "account-suspended", to: input.to, data: { side: input.side, fullName: input.fullName, reason: input.reason } }, `account-suspended-${input.dedupeKey}`, tx);
 }
 
 /** "Your account is active again". `dedupeKey`: unique per reinstatement. */
-export async function sendAccountReinstatedEmail(input: { to: string; fullName: string; loginUrl: string; dedupeKey: string }, tx?: JobExecutor): Promise<void> {
-  await enqueueEmail({ template: "account-reinstated", to: input.to, data: { fullName: input.fullName, loginUrl: input.loginUrl } }, `account-reinstated-${input.dedupeKey}`, tx);
+export async function sendAccountReinstatedEmail(input: { to: string; fullName: string; loginUrl: string; dedupeKey: string; side?: EmailSide }, tx?: JobExecutor): Promise<void> {
+  await enqueueEmail({ template: "account-reinstated", to: input.to, data: { side: input.side, fullName: input.fullName, loginUrl: input.loginUrl } }, `account-reinstated-${input.dedupeKey}`, tx);
 }
 
 /** "Your password was changed" (account settings). `dedupeKey`: unique per change. */
-export async function sendPasswordChangedEmail(input: { to: string; fullName: string; resetUrl: string; dedupeKey: string }): Promise<void> {
+export async function sendPasswordChangedEmail(input: { to: string; fullName: string; resetUrl: string; dedupeKey: string; side?: EmailSide }): Promise<void> {
   await enqueueEmail(
-    { template: "password-changed", to: input.to, data: { fullName: input.fullName, resetUrl: input.resetUrl } },
+    { template: "password-changed", to: input.to, data: { side: input.side, fullName: input.fullName, resetUrl: input.resetUrl } },
     `password-changed-${input.dedupeKey}`,
   );
 }
@@ -69,12 +70,13 @@ export async function sendVerifyEmail(input: {
   code: string;
   expiresInMinutes: number;
   dedupeKey: string;
+  side?: EmailSide;
 }): Promise<void> {
   await enqueueEmail(
     {
       template: "verify-email",
       to: input.to,
-      data: { fullName: input.fullName, code: input.code, expiresInMinutes: input.expiresInMinutes },
+      data: { side: input.side, fullName: input.fullName, code: input.code, expiresInMinutes: input.expiresInMinutes },
     },
     `verify-email-${input.dedupeKey}`,
   );
@@ -91,12 +93,13 @@ export async function sendAccountExistsEmail(input: {
   loginUrl: string;
   resetUrl: string;
   dedupeKey: string;
+  side?: EmailSide;
 }): Promise<void> {
   await enqueueEmail(
     {
       template: "account-exists",
       to: input.to,
-      data: { fullName: input.fullName, loginUrl: input.loginUrl, resetUrl: input.resetUrl },
+      data: { side: input.side, fullName: input.fullName, loginUrl: input.loginUrl, resetUrl: input.resetUrl },
     },
     `account-exists-${input.dedupeKey}`,
   );

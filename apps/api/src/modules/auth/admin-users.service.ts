@@ -114,7 +114,7 @@ export async function suspendUser(actor: AdminActor, userId: string, input: Susp
       { actorUserId: actor.userId, action: "user.suspended", entityType: "user", entityId: userId, details: { reason: input.reason, role: user.role }, ip: actor.ip },
       tx,
     );
-    await sendAccountSuspendedEmail({ to: user.email, fullName: user.fullName, reason: input.reason, dedupeKey: `${userId}-${now.getTime()}` }, tx);
+    await sendAccountSuspendedEmail({ side: user.role, to: user.email, fullName: user.fullName, reason: input.reason, dedupeKey: `${userId}-${now.getTime()}` }, tx);
     // Blocked in chat too (Day 17), even with a chat token issued before.
     await enqueueJob(CHAT_QUEUE, CHAT_USER_ACCESS_JOB, { userId, active: false }, { dedupeKey: `chat-access-${userId}-${now.getTime()}`, maxAttempts: 8, tx });
   });
@@ -136,7 +136,7 @@ export async function reinstateUser(actor: AdminActor, userId: string, input: Re
       tx,
     );
     await sendAccountReinstatedEmail(
-      { to: user.email, fullName: user.fullName, loginUrl: `${env.WEB_APP_URL}${LOGIN_PATH[user.role as "buyer" | "seller"]}`, dedupeKey: `${userId}-${now.getTime()}` },
+      { side: user.role, to: user.email, fullName: user.fullName, loginUrl: `${env.WEB_APP_URL}${LOGIN_PATH[user.role as "buyer" | "seller"]}`, dedupeKey: `${userId}-${now.getTime()}` },
       tx,
     );
     await enqueueJob(CHAT_QUEUE, CHAT_USER_ACCESS_JOB, { userId, active: true }, { dedupeKey: `chat-access-${userId}-${now.getTime()}`, maxAttempts: 8, tx });

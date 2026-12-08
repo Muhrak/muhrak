@@ -125,6 +125,7 @@ export async function register(input: RegisterInput, now = new Date()): Promise<
     // Admins are never contacted through the public sign-up form.
     if (existing.role === "admin") return;
     await sendAccountExistsEmail({
+      side: existing.role,
       to: existing.email,
       fullName: existing.fullName,
       loginUrl: `${env.WEB_APP_URL}${LOGIN_PAGE_BY_ROLE[existing.role]}`,
@@ -171,6 +172,7 @@ async function sendVerificationCode(user: UserRow, now: Date): Promise<void> {
   });
   try {
     await sendVerifyEmail({
+      side: user.role,
       to: user.email,
       fullName: user.fullName,
       code,
@@ -532,6 +534,7 @@ export async function changePassword(userId: string, role: Role, input: ChangePa
   logger.info({ userId }, "Password changed from account settings; all sessions signed out");
   try {
     await sendPasswordChangedEmail({
+      side: user.role,
       to: user.email,
       fullName: user.fullName,
       resetUrl: `${env.WEB_APP_URL}/${role}/login`,
@@ -608,6 +611,7 @@ export async function requestPasswordReset(email: string, now = new Date()): Pro
   const resetUrl = `${env.WEB_APP_URL}${RESET_PAGE_BY_ROLE[user.role]}?token=${encodeURIComponent(token)}`;
   try {
     await sendPasswordResetEmail({
+      side: user.role,
       to: user.email,
       fullName: user.fullName,
       resetUrl,

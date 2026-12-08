@@ -16,16 +16,78 @@ function escapeHtml(value: string): string {
 }
 
 /** Simple, email-client-safe layout in the Muhrak light style: white card, near-black button. */
-function layout(title: string, bodyHtml: string): string {
+/**
+ * The Muhrak email look (developer request, 8 Dec 2026), from the design the
+ * developer drew in Resend: a colour line across the top of the white card,
+ * the MUHRAK wordmark with a short underline, and the main button in the
+ * side's colour. Buyer emails use the buyer blue, seller emails the seller
+ * orange, admin and account emails with no side the neutral Muhrak look
+ * (blue into orange, near-black button). Gradients have a plain colour
+ * first for mail apps that do not draw them (Outlook).
+ */
+type EmailTheme = "buyer" | "seller" | "muhrak";
+
+const THEMES: Record<EmailTheme, { line: string; lineFallback: string; accent: string; label: string }> = {
+  buyer: { line: "linear-gradient(90deg,#84c9e8,#519ed2,#577fba)", lineFallback: "#519ed2", accent: "#2c6db3", label: "Buyer Centre" },
+  seller: { line: "linear-gradient(90deg,#ff8a3d,#ff5a1f)", lineFallback: "#ff5a1f", accent: "#ff5a1f", label: "Seller Centre" },
+  muhrak: { line: "linear-gradient(90deg,#519ed2,#577fba 45%,#ff8a3d 70%,#ff5a1f)", lineFallback: "#577fba", accent: "#0a0b12", label: "" },
+};
+
+/** Which look an email gets: by its template, or by the side it was sent to (account emails, order updates). */
+function emailTheme(job: EmailJob): EmailTheme {
+  switch (job.template) {
+    case "password-reset":
+    case "verify-email":
+    case "account-suspended":
+    case "account-reinstated":
+    case "password-changed":
+    case "account-exists":
+      return job.data.side === "buyer" || job.data.side === "seller" ? job.data.side : "muhrak";
+    case "order-update":
+      return job.data.side === "admin" ? "muhrak" : job.data.side;
+    case "garage-reply":
+    case "garage-removed":
+    case "quote-new":
+      return "buyer";
+    case "seller-verified":
+    case "seller-changes-needed":
+    case "rfq-new":
+    case "seller-update-reviewed":
+      return "seller";
+    default:
+      return "muhrak"; // admin and operations emails
+  }
+}
+
+/** The main button of an email, in the theme's colour. */
+function buttonStyle(theme: EmailTheme): string {
+  return `display:inline-block;background:${THEMES[theme].accent};color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;`;
+}
+
+function layout(theme: EmailTheme, title: string, bodyHtml: string): string {
+  const look = THEMES[theme];
+  const label = look.label ? `<span style="font-size:12px;font-weight:bold;letter-spacing:0.5px;color:${look.accent};">${look.label}</span>` : "";
   return `<!doctype html>
 <html lang="en">
   <body style="margin:0;padding:0;background:#f5f5f7;font-family:Arial,Helvetica,sans-serif;color:#0a0a0a;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f7;padding:32px 16px;">
       <tr><td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:24px;padding:32px;">
-          <tr><td style="font-size:20px;font-weight:bold;letter-spacing:2px;padding-bottom:24px;">MUHRAK</td></tr>
-          <tr><td style="font-size:24px;line-height:1.3;padding-bottom:12px;">${escapeHtml(title)}</td></tr>
-          ${bodyHtml}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:24px;overflow:hidden;">
+          <tr><td style="height:4px;line-height:4px;font-size:0;background:${look.lineFallback};background-image:${look.line};">&nbsp;</td></tr>
+          <tr><td style="padding:28px 32px 32px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+              <tr><td style="padding-bottom:24px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+                  <td style="font-size:15px;font-weight:bold;letter-spacing:2.5px;color:#0a0b12;">MUHRAK
+                    <div style="width:22px;height:2px;margin-top:6px;background:${look.lineFallback};background-image:${look.line};font-size:0;line-height:0;">&nbsp;</div>
+                  </td>
+                  <td align="right" style="vertical-align:top;">${label}</td>
+                </tr></table>
+              </td></tr>
+              <tr><td style="font-size:24px;line-height:1.3;padding-bottom:12px;color:#0a0b12;">${escapeHtml(title)}</td></tr>
+              ${bodyHtml}
+            </table>
+          </td></tr>
         </table>
         <p style="font-size:12px;color:#8e8e96;margin-top:16px;">Muhrak · Spare parts across Oman</p>
       </td></tr>
@@ -35,6 +97,7 @@ function layout(title: string, bodyHtml: string): string {
 }
 
 export function renderEmail(job: EmailJob): RenderedEmail {
+  const theme = emailTheme(job);
   switch (job.template) {
     case "password-reset": {
       const { fullName, resetUrl, expiresInMinutes } = job.data;
@@ -51,13 +114,14 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           "If you did not ask for this, you can ignore this email. Your password stays the same.",
         ].join("\n"),
         html: layout(
+          theme,
           "Reset your password",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:24px;">
             Hi ${escapeHtml(fullName)}, we received a request to reset the password for your Muhrak account.
             The link works once and expires in ${expiresInMinutes} minutes.
           </td></tr>
           <tr><td style="padding-bottom:24px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Choose a new password</a>
+            <a href="${url}" style="${buttonStyle(theme)}">Choose a new password</a>
           </td></tr>
           <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;">
             If the button does not work, copy this link into your browser:<br>
@@ -83,6 +147,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           "If you think this is a mistake, reply to this email.",
         ].join("\n"),
         html: layout(
+          theme,
           "Your account is suspended",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
             Hi ${escapeHtml(fullName)}, your Muhrak account has been suspended. You cannot sign in while it is suspended.
@@ -102,12 +167,13 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         subject: "Your Muhrak account is active again",
         text: [`Hi ${fullName},`, "", "Your Muhrak account is active again. You can sign in now:", loginUrl].join("\n"),
         html: layout(
+          theme,
           "Your account is active again",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:24px;">
             Hi ${escapeHtml(fullName)}, your Muhrak account is active again. You can sign in now.
           </td></tr>
           <tr><td style="padding-bottom:8px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Log in</a>
+            <a href="${url}" style="${buttonStyle(theme)}">Log in</a>
           </td></tr>`,
         ),
       };
@@ -127,6 +193,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           `If it was not you, reset your password now: ${resetUrl}`,
         ].join("\n"),
         html: layout(
+          theme,
           "Your password was changed",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:24px;">
             Hi ${escapeHtml(fullName)}, the password for your Muhrak account was just changed, and every other device was signed out.
@@ -134,7 +201,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           </td></tr>
           <tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:24px;">If it was <strong>not</strong> you, reset your password now:</td></tr>
           <tr><td style="padding-bottom:24px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Reset my password</a>
+            <a href="${url}" style="${buttonStyle(theme)}">Reset my password</a>
           </td></tr>`,
         ),
       };
@@ -156,6 +223,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           "If you did not create a Muhrak account, ignore this email. Nothing will be activated.",
         ].join("\n"),
         html: layout(
+          theme,
           "Verify your email",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:20px;">
             Hi ${escapeHtml(fullName)}, welcome to Muhrak. Enter this code to verify your email and activate your account.
@@ -185,12 +253,13 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           "If this was not you, you can ignore this email. Your account has not changed.",
         ].join("\n"),
         html: layout(
+          theme,
           "You already have an account",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:24px;">
             Hi ${escapeHtml(fullName)}, someone tried to sign up for Muhrak with this email, but you already have an account.
           </td></tr>
           <tr><td style="padding-bottom:16px;">
-            <a href="${escapeHtml(loginUrl)}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Log in</a>
+            <a href="${escapeHtml(loginUrl)}" style="${buttonStyle(theme)}">Log in</a>
           </td></tr>
           <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;">
             Forgot your password? <a href="${escapeHtml(resetUrl)}" style="color:#0a0a0a;">Reset it here</a>.<br><br>
@@ -214,13 +283,14 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           `Open your Seller Centre: ${dashboardUrl}`,
         ].join("\n"),
         html: layout(
+          theme,
           "Your company is verified",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:24px;">
             Hi ${escapeHtml(fullName)}, good news: <strong>${escapeHtml(companyName)}</strong> is now a verified seller on Muhrak.
             Buyers see a verified badge on your store and every product.
           </td></tr>
           <tr><td style="padding-bottom:8px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Open Seller Centre</a>
+            <a href="${url}" style="${buttonStyle(theme)}">Open Seller Centre</a>
           </td></tr>`,
         ),
       };
@@ -245,6 +315,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           `Fix these and submit again: ${verificationUrl}`,
         ].join("\n"),
         html: layout(
+          theme,
           "Changes needed",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
             Hi ${escapeHtml(fullName)}, we reviewed <strong>${escapeHtml(companyName)}</strong> and need a few changes before we can verify it.
@@ -256,7 +327,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
               : ""
           }
           <tr><td style="padding-bottom:8px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Fix and submit again</a>
+            <a href="${url}" style="${buttonStyle(theme)}">Fix and submit again</a>
           </td></tr>`,
         ),
       };
@@ -277,12 +348,13 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           "Never pay before delivery: on Muhrak you pay the seller in cash when the part arrives.",
         ].join("\n"),
         html: layout(
+          theme,
           "A seller has your part",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
             Hi ${escapeHtml(fullName)}, <strong>${escapeHtml(sellerName)}</strong> (${escapeHtml(sellerPlace)}) says they have the part you posted in the Garage (${escapeHtml(postReference)}): <strong>${escapeHtml(partName)}</strong>.
           </td></tr>
           <tr><td style="padding-bottom:16px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Open the chat</a>
+            <a href="${url}" style="${buttonStyle(theme)}">Open the chat</a>
           </td></tr>
           <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;">Never pay before delivery: on Muhrak you pay the seller in cash when the part arrives.</td></tr>`,
         ),
@@ -303,13 +375,14 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           `If you still need the part, you can post it again following the Garage rules: ${garageUrl}`,
         ].join("\n"),
         html: layout(
+          theme,
           "Your Garage post was removed",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
             Hi ${escapeHtml(fullName)}, Muhrak removed your Garage post ${escapeHtml(postReference)} (<strong>${escapeHtml(partName)}</strong>). Sellers can no longer see it.
           </td></tr>
           <tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;"><strong>Reason:</strong> ${escapeHtml(reason)}</td></tr>
           <tr><td style="padding-bottom:16px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">See your posts</a>
+            <a href="${url}" style="${buttonStyle(theme)}">See your posts</a>
           </td></tr>`,
         ),
       };
@@ -348,13 +421,14 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           ...(inquiry ? [] : ["", "Requests close by themselves after 7 days without a reply."]),
         ].join("\n"),
         html: layout(
+          theme,
           `New ${what}`,
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
             Hi ${escapeHtml(fullName)}, ${inquiry ? "a buyer sent you an inquiry about your product" : "a buyer asked you for a quote"} on Muhrak (${escapeHtml(reference)}).
           </td></tr>
           <tr><td style="padding-bottom:20px;"><table role="presentation" cellpadding="0" cellspacing="0">${rowHtml}</table></td></tr>
           <tr><td style="padding-bottom:16px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">${open}</a>
+            <a href="${url}" style="${buttonStyle(theme)}">${open}</a>
           </td></tr>${
             inquiry
               ? ""
@@ -384,13 +458,14 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         subject: copy.subject,
         text: [`Hi ${d.fullName},`, "", copy.intro, "", ...rows.map(([label, value]) => `${label}: ${value}`), "", `Open the order: ${d.orderUrl}`].join("\n"),
         html: layout(
+          theme,
           copy.title,
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
             Hi ${escapeHtml(d.fullName)}, ${escapeHtml(copy.intro)}
           </td></tr>
           <tr><td style="padding-bottom:20px;"><table role="presentation" cellpadding="0" cellspacing="0">${rowHtml}</table></td></tr>
           <tr><td style="padding-bottom:8px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Open the order</a>
+            <a href="${url}" style="${buttonStyle(theme)}">Open the order</a>
           </td></tr>`,
         ),
       };
@@ -429,13 +504,14 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           "Confirm the order on Muhrak, so it is on record and you can report a problem.",
         ].join("\n"),
         html: layout(
+          theme,
           revised ? "Revised quotation" : "New quotation",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:16px;">
             Hi ${escapeHtml(fullName)}, ${escapeHtml(intro)}
           </td></tr>
           <tr><td style="padding-bottom:20px;"><table role="presentation" cellpadding="0" cellspacing="0">${rowHtml}</table></td></tr>
           <tr><td style="padding-bottom:16px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">See the quotation</a>
+            <a href="${url}" style="${buttonStyle(theme)}">See the quotation</a>
           </td></tr>
           <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;">Confirm the order on Muhrak, so it is on record and you can report a problem.</td></tr>`,
         ),
@@ -472,6 +548,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           "Details are in the API logs on Railway (railway logs --service muhrak). You get at most one of these emails every 15 minutes.",
         ].join("\n"),
         html: layout(
+          theme,
           "Muhrak alert",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:8px;">
             Hi ${escapeHtml(fullName)}, Muhrak had ${escapeHtml(parts.join(" and "))} between ${escapeHtml(period)} (Oman time).
@@ -491,12 +568,13 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         subject: `${resubmitted ? "Sent again for verification" : "New verification request"}: ${companyName}`,
         text: [`Hi ${fullName},`, "", intro, "", `Review the profile and documents: ${reviewUrl}`].join("\n"),
         html: layout(
+          theme,
           resubmitted ? "Sent again for verification" : "New verification request",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:20px;">
             Hi ${escapeHtml(fullName)}, ${escapeHtml(intro)}
           </td></tr>
           <tr><td style="padding-bottom:16px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Review the company</a>
+            <a href="${url}" style="${buttonStyle(theme)}">Review the company</a>
           </td></tr>
           <tr><td style="font-size:13px;line-height:1.5;color:#6b6b73;">The documents are in the admin console only.</td></tr>`,
         ),
@@ -529,6 +607,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           `Verification page: ${verificationUrl}`,
         ].join("\n"),
         html: layout(
+          theme,
           someRejected ? "Some updates were not accepted" : "Your updates are approved",
           `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding-bottom:12px;">
             Hi ${escapeHtml(fullName)}, the Muhrak team reviewed the updates you sent for ${escapeHtml(companyName)}. Your company stays verified.
@@ -536,7 +615,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           ${approvedHtml}
           ${someRejected ? `<tr><td style="font-size:15px;line-height:1.5;color:#3a3a40;padding:4px 0 8px;">Not accepted (your current approved details and documents stay in use):</td></tr>${rejectedHtml}` : ""}
           <tr><td style="padding:16px 0 8px;">
-            <a href="${url}" style="display:inline-block;background:#0a0b12;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:999px;">Open verification</a>
+            <a href="${url}" style="${buttonStyle(theme)}">Open verification</a>
           </td></tr>`,
         ),
       };

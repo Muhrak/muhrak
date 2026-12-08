@@ -117,3 +117,46 @@ describe("seller-review-requested email", () => {
     expect(renderEmail(review(true)).subject).toBe("Sent again for verification: <b>Najd</b>");
   });
 });
+
+describe("email look per side (8 Dec 2026)", () => {
+  const verify = (side?: "buyer" | "seller" | "admin") =>
+    renderEmail(emailJobSchema.parse({ template: "verify-email", to: "x@example.test", data: { side, fullName: "Sami", code: "123456", expiresInMinutes: 15 } })).html;
+
+  it("buyer emails: buyer blue line, label and button", () => {
+    const html = renderEmail(job({ side: "buyer", kind: "confirmed" })).html;
+    expect(html).toContain("Buyer Centre");
+    expect(html).toContain("background:#2c6db3;color:#ffffff");
+    expect(html).not.toContain("#ff5a1f");
+  });
+
+  it("seller emails: seller orange line, label and button", () => {
+    const html = renderEmail(job({ side: "seller" })).html;
+    expect(html).toContain("Seller Centre");
+    expect(html).toContain("background:#ff5a1f;color:#ffffff");
+    expect(html).not.toContain("#2c6db3");
+  });
+
+  it("account emails follow the side they were sent to", () => {
+    expect(verify("buyer")).toContain("Buyer Centre");
+    expect(verify("seller")).toContain("Seller Centre");
+  });
+
+  it("admin, and account emails with no side (queued before this change), get the neutral Muhrak look", () => {
+    for (const html of [verify("admin"), verify(undefined), renderEmail(job({ side: "admin" })).html]) {
+      expect(html).not.toContain("Buyer Centre");
+      expect(html).not.toContain("Seller Centre");
+      expect(html).toContain("MUHRAK");
+    }
+  });
+
+  it("emails for one side only use that side's look", () => {
+    const quote = renderEmail(
+      emailJobSchema.parse({
+        template: "quote-new",
+        to: "b@example.test",
+        data: { fullName: "Misfar", quoteReference: "QT-1", rfqReference: "RQ-1", sellerName: "DQC", partName: "Pump", itemCount: 1, total: "8.400 OMR", deliveryDays: 7, validUntil: "1 Jan", revised: false, requestUrl: "https://muhrak.test/buyer/requests" },
+      }),
+    ).html;
+    expect(quote).toContain("Buyer Centre");
+  });
+});

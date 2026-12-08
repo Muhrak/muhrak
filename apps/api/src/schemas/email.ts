@@ -7,11 +7,22 @@ import { z } from "zod";
  */
 export const EMAIL_QUEUE = "email";
 
+/**
+ * Whose email it is, for its look (developer request, 8 Dec 2026): buyer
+ * emails in the buyer blue, seller emails in the seller orange, admin and
+ * unknown in the neutral Muhrak look. Set on the account emails that both
+ * sides receive; the others are for one side only (see the web-free
+ * `emailTheme` in worker/email/templates.ts).
+ */
+export const emailSideSchema = z.enum(["buyer", "seller", "admin"]);
+export type EmailSide = z.infer<typeof emailSideSchema>;
+
 export const emailJobSchema = z.discriminatedUnion("template", [
   z.object({
     template: z.literal("password-reset"),
     to: z.string().email(),
     data: z.object({
+      side: emailSideSchema.optional(),
       fullName: z.string(),
       resetUrl: z.string().url(),
       expiresInMinutes: z.number().int().positive(),
@@ -21,6 +32,7 @@ export const emailJobSchema = z.discriminatedUnion("template", [
     template: z.literal("verify-email"),
     to: z.string().email(),
     data: z.object({
+      side: emailSideSchema.optional(),
       fullName: z.string(),
       code: z.string().regex(/^\d{6}$/),
       expiresInMinutes: z.number().int().positive(),
@@ -30,19 +42,22 @@ export const emailJobSchema = z.discriminatedUnion("template", [
     /** An admin suspended the account; the reason is shown. */
     template: z.literal("account-suspended"),
     to: z.string().email(),
-    data: z.object({ fullName: z.string(), reason: z.string() }),
+    data: z.object({
+      side: emailSideSchema.optional(), fullName: z.string(), reason: z.string() }),
   }),
   z.object({
     /** An admin reinstated a suspended account. */
     template: z.literal("account-reinstated"),
     to: z.string().email(),
-    data: z.object({ fullName: z.string(), loginUrl: z.string().url() }),
+    data: z.object({
+      side: emailSideSchema.optional(), fullName: z.string(), loginUrl: z.string().url() }),
   }),
   z.object({
     /** The password was changed from account settings; a warning in case it was not the owner. */
     template: z.literal("password-changed"),
     to: z.string().email(),
     data: z.object({
+      side: emailSideSchema.optional(),
       fullName: z.string(),
       resetUrl: z.string().url(),
     }),
@@ -52,6 +67,7 @@ export const emailJobSchema = z.discriminatedUnion("template", [
     template: z.literal("account-exists"),
     to: z.string().email(),
     data: z.object({
+      side: emailSideSchema.optional(),
       fullName: z.string(),
       loginUrl: z.string().url(),
       resetUrl: z.string().url(),
