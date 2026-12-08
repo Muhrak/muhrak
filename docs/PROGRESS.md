@@ -1783,6 +1783,17 @@ address + Google Maps link).
   site); OpenStreetMap's tile policy suits light use, so a busy launch may
   need a tile provider later.
 
+### Page titles that stand out (Tue 8 Dec, developer request)
+New `components/layout/page-title.tsx` (`PageTitle`): the page's sidebar
+icon on a tile in the side colour (seller orange, buyer blue), the menu
+section as a small coloured label ("COMPANY", "WORKSPACE", "FINANCE",
+"ACCOUNT"), a bolder title and the short description. Used on every Centre
+page except Dashboard, RFQ Inbox, Orders and Messages (as asked): Company
+profile, Verification, Products, Add/Edit product (status chip beside the
+title), Settings (both sides), and the "Coming soon" pages (Payouts,
+buyer Payments; icon and group from the menu via `sectionInfo`). Checked
+at 1440 × 900 and 390 × 844 with a local seller (deleted afterwards).
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

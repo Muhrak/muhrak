@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/layout/page-title";
 import { InlineAlert } from "@/components/ui/alert";
 import { FileCheckIcon, FileUpIcon } from "@/components/icons/status-icons";
 import {
@@ -98,12 +99,13 @@ function VerificationView({ account }: { account: SellerAccount }) {
   return (
     <>
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-2 leading-[normal]">
-          <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">Verification</h1>
-          <p className="text-base text-text-muted">
-            Documents that prove {profile?.companyName ?? "your company"} is a real business.
-          </p>
-        </div>
+        <PageTitle
+          icon="check-circle"
+          section="Company"
+          title="Verification"
+          description={<>Documents that prove {profile?.companyName ?? "your company"} is a real business.</>}
+          className="flex-1"
+        />
         {showSubmit ? (
           <button
             type="button"

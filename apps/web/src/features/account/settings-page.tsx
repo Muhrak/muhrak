@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/layout/page-title";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -41,12 +42,7 @@ export function SettingsPage({ side }: { side: MarketSide }) {
   // Fits the screen without scrolling (2 Dec 2026): the title sits on the page like Products, not in its own card.
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex flex-col gap-1.5 leading-[normal]">
-        <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[34px]">Settings</h1>
-        <p className="text-[15px] text-text-muted">
-          {side === "buyer" ? "Buyer" : "Seller"} account · member since {memberSince}
-        </p>
-      </div>
+      <PageTitle icon="cog" section="Account" title="Settings" description={<>{side === "buyer" ? "Buyer" : "Seller"} account · member since {memberSince}</>} />
       <div className="grid gap-4 lg:grid-cols-2">
         <ProfileSection side={side} user={user} />
         <PasswordSection side={side} />

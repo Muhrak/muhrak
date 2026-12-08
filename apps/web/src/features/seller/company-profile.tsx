@@ -23,6 +23,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { StoreCoverEditor } from "./cover-photo";
 import { VerifiedMark } from "@/features/storefront/soft";
 import { PageLoader } from "@/components/ui/logo-loader";
+import { PageTitle } from "@/components/layout/page-title";
 
 /**
  * Figma "Seller – Company Profile" (179:797), dark frame converted to the
@@ -209,10 +210,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
   return (
     <>
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
-          <p className="text-[15px] text-text-muted">What buyers see on your store page.</p>
-          <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">Company profile</h1>
-        </div>
+        <PageTitle icon="building" section="Company" title="Company profile" description="What buyers see on your store page." className="flex-1" />
         <div className="flex flex-wrap items-center gap-3">
           <Link
             // The public store page (only shown to buyers once the company is verified).

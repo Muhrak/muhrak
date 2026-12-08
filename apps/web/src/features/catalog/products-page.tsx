@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/layout/page-title";
 import { productListFilterSchema, type ProductListFilter, type ProductStatusAction, type ProductSummary } from "@/schemas";
 import { MoreHorizontal, Plus, Search } from "lucide-react";
 import Link from "next/link";
@@ -66,10 +67,7 @@ export function ProductsPage() {
   return (
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-2 leading-[normal]">
-          <h1 className="text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">Products</h1>
-          <p className="text-base text-text-muted">Everything listed in your Muhrak store.</p>
-        </div>
+        <PageTitle icon="box" section="Workspace" title="Products" description="Everything listed in your Muhrak store." className="flex-1" />
         <Link
           href="/seller/products/new"
           className={cn(

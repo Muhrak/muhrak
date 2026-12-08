@@ -121,6 +121,20 @@ export function sectionLabel(side: PortalSide, slug: string): string | undefined
   return EXTRA_SECTIONS[side][slug];
 }
 
+/** The sidebar icon and group of a section slug (any seller menu on the seller side), for its page title. */
+export function sectionInfo(side: PortalSide, slug: string): { icon?: IconName; group?: string } {
+  const menus = side === "seller" ? [SELLER_NAV, MANUFACTURER_NAV] : [BUYER_NAV];
+  for (const menu of menus) {
+    for (const entry of menu) {
+      const links = isGroup(entry) ? entry.items : [entry];
+      const match = links.find((link) => link.slug === slug);
+      // Buyer groups ("Messages") are expandable items, not section labels.
+      if (match) return { icon: match.icon ?? entry.icon, group: isGroup(entry) && !entry.collapsible ? entry.label : undefined };
+    }
+  }
+  return {};
+}
+
 export function allSectionSlugs(side: PortalSide): string[] {
   const slugs = PORTAL_NAV[side].flatMap((entry) => (isGroup(entry) ? entry.items : [entry]).map((link) => link.slug));
   return [...slugs, ...Object.keys(EXTRA_SECTIONS[side])];

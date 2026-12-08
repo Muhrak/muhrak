@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/layout/page-title";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -344,12 +345,11 @@ export function ProductForm({ product }: { product: Product | null }) {
             </span>
             <span className="font-medium text-text-strong">{product ? "Edit product" : "Add product"}</span>
           </nav>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="min-w-0 truncate text-[28px] font-medium tracking-[-0.02em] text-text-strong sm:text-[40px]">
-              {product ? product.name : "Add product"}
-            </h1>
-            {product ? <ProductStatusChip status={product.status} stock={product.stockQuantity} /> : null}
-          </div>
+          <PageTitle
+            icon="box"
+            title={product ? product.name : "Add product"}
+            aside={product ? <ProductStatusChip status={product.status} stock={product.stockQuantity} /> : null}
+          />
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Link href="/seller/products" className={outlineButton}>
