@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, type ReactNode } from "react";
-import type { Event } from "stream-chat";
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import type { Event, StreamChat } from "stream-chat";
 import type { PortalSide } from "@/features/auth/paths";
 import { BellRing } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -72,6 +72,39 @@ export function ChatProvider({ side, children }: { side: PortalSide; children: R
       <MissedRingPrompt />
     </ChatContext.Provider>
   );
+}
+
+/**
+ * Unread chat messages for the sidebar badge (developer request, 8 Dec 2026).
+ * Live, no polling: Stream sends the person's total unread count over the
+ * chat connection with every new message and every "read" (opening a chat
+ * marks it read), so the badge changes the moment a message comes in.
+ */
+export function useUnreadMessages(): number {
+  const chat = useChat();
+  const client = chat.status === "ready" ? chat.client : null;
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      if (!client) return () => {};
+      const sub = client.on((event) => {
+        if (typeof event.total_unread_count !== "number") return;
+        unreadByClient.set(client, event.total_unread_count);
+        notify();
+      });
+      return () => sub.unsubscribe();
+    },
+    [client],
+  );
+  return useSyncExternalStore(subscribe, () => (client ? (unreadByClient.get(client) ?? connectCount(client)) : 0), () => 0);
+}
+
+/** The latest count per chat connection (each side has its own). */
+const unreadByClient = new WeakMap<StreamChat, number>();
+
+/** The count Stream gave when the connection opened. */
+function connectCount(client: StreamChat): number {
+  const own = client.user as { total_unread_count?: number } | undefined;
+  return Number(own?.total_unread_count ?? 0);
 }
 
 /** This side's chat connection (from the Centre's ChatProvider). */

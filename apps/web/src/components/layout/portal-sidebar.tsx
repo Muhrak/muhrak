@@ -7,6 +7,8 @@ import { useState } from "react";
 import { useCurrentUser, useSignOut } from "@/features/auth/hooks";
 import { LANDING_PATH, type PortalSide } from "@/features/auth/paths";
 import { useSellerUnseenRfqs } from "@/features/rfq/api";
+import { useUnreadMessages } from "@/features/chat/chat-provider";
+import { useOrdersWaiting } from "@/features/order/order-alerts";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "./account-menu";
 import { Icon } from "./icon";
@@ -147,6 +149,8 @@ function NavItem({
       {link.icon ? <Icon name={link.icon} className="size-[18px]" /> : null}
       <span className="min-w-0 flex-1 truncate">{link.label}</span>
       {side === "seller" && link.slug === "rfq-inbox" ? <UnseenRfqBadge /> : null}
+      {link.slug === "messages" ? <UnreadMessagesBadge /> : null}
+      {link.slug === "orders" ? <OrdersWaitingBadge side={side} /> : null}
       {active ? <span aria-hidden className={cn("size-[7px] shrink-0 rounded-full", dotClass)} /> : null}
     </Link>
   );
@@ -182,6 +186,8 @@ function CollapsibleGroup({
       >
         {group.icon ? <Icon name={group.icon} className="size-[18px]" /> : null}
         <span className="flex-1">{group.label}</span>
+        {/* Closed: the count of the pages inside shows on the group. */}
+        {!open && group.items.some((link) => link.slug === "messages") ? <UnreadMessagesBadge /> : null}
         <Icon name="chevron-down" className={cn("size-4 transition-transform", open ? "" : "-rotate-90")} />
       </button>
       <div id={listId} hidden={!open} className="flex flex-col gap-1">
@@ -202,15 +208,32 @@ function CollapsibleGroup({
   );
 }
 
-/** Figma "Seller Sidebar": orange count on RFQ Inbox, here the requests not opened yet. Seller session only. */
-function UnseenRfqBadge() {
-  const count = useSellerUnseenRfqs();
+/**
+ * A count in a circle on a menu item (developer request, 8 Dec 2026): the
+ * side's colour (seller orange, buyer blue), "99+" past 99, nothing at 0.
+ */
+function CountBadge({ count, label }: { count: number; label: string }) {
   if (count === 0) return null;
   return (
-    <span className="shrink-0 rounded-full bg-seller-orange px-[7px] py-px text-[11px] leading-[16px] font-semibold text-white">
+    <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-side-accent px-1.5 text-[11px] leading-none font-semibold text-white tabular-nums">
       <span className="sr-only">, </span>
       {count > 99 ? "99+" : count}
-      <span className="sr-only"> unread</span>
+      <span className="sr-only"> {label}</span>
     </span>
   );
+}
+
+/** Figma "Seller Sidebar": count on RFQ Inbox, here the requests not opened yet. Seller session only. */
+function UnseenRfqBadge() {
+  return <CountBadge count={useSellerUnseenRfqs()} label="unread" />;
+}
+
+/** Unread chat messages, live from the chat connection. */
+function UnreadMessagesBadge() {
+  return <CountBadge count={useUnreadMessages()} label="unread messages" />;
+}
+
+/** Orders waiting for this person (seller: to confirm; buyer: to confirm receipt). */
+function OrdersWaitingBadge({ side }: { side: PortalSide }) {
+  return <CountBadge count={useOrdersWaiting(side)} label="waiting for you" />;
 }

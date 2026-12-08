@@ -96,6 +96,31 @@ function fingerprint(order: Order): string {
   return [order.status, order.problemReportedAt ?? "", order.problemResolvedAt ?? ""].join("|");
 }
 
+/** The newest 20 orders, read every 20 s (one request per tab: the alerts and the sidebar badge share it). */
+function useOrderWatch(side: PortalSide) {
+  const session = useSession(side);
+  const userId = session?.user.id;
+  return useQuery({
+    queryKey: [...ordersKey(side, userId), "watch"],
+    queryFn: () => authedRequest(side, `/v1/${side}/orders?limit=20`, orderListResponseSchema),
+    enabled: Boolean(userId),
+    refetchInterval: WATCH_MS,
+    refetchIntervalInBackground: true,
+  });
+}
+
+/**
+ * Orders waiting for this person, for the sidebar badge (developer request,
+ * 8 Dec 2026): seller, new orders to confirm; buyer, delivered orders to
+ * confirm receipt (or report a problem). The badge goes when they act.
+ */
+export function useOrdersWaiting(side: PortalSide): number {
+  const items = useOrderWatch(side).data?.items ?? [];
+  return items.filter((order) =>
+    side === "seller" ? order.status === "placed" || order.status === "paid" : order.status === "delivered" && !order.problemReportedAt,
+  ).length;
+}
+
 export function OrderAlerts({ side }: { side: PortalSide }) {
   const session = useSession(side);
   const userId = session?.user.id;
@@ -103,14 +128,7 @@ export function OrderAlerts({ side }: { side: PortalSide }) {
   const router = useRouter();
   const toast = useToast();
   const known = useRef<Map<string, Order> | null>(null);
-
-  const watch = useQuery({
-    queryKey: [...ordersKey(side, userId), "watch"],
-    queryFn: () => authedRequest(side, `/v1/${side}/orders?limit=20`, orderListResponseSchema),
-    enabled: Boolean(userId),
-    refetchInterval: WATCH_MS,
-    refetchIntervalInBackground: true,
-  });
+  const watch = useOrderWatch(side);
 
   // A different account on this side: start again from its own orders.
   useEffect(() => {

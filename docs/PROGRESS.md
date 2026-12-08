@@ -1660,6 +1660,23 @@ code, password reset/changed, account exists/suspended/reinstated), passed
 from the user's role. Gradients have a plain colour first for Outlook.
 Tests in `templates.test.ts`.
 
+### Sidebar count badges: messages and orders (Tue 8 Dec, developer request)
+Both Centres. A count in a circle in the side's colour (seller orange,
+buyer blue; "99+" past 99; nothing at 0), shared `CountBadge` in
+portal-sidebar.tsx (RFQ Inbox's badge uses it too).
+- **Messages / Messenger:** unread chat messages, live (no polling): Stream
+  sends `total_unread_count` over the chat connection with each new message
+  and each read (opening a chat marks it read). `useUnreadMessages` in
+  chat-provider.tsx. On the buyer's "Messages" group the count shows when
+  the group is closed.
+- **Orders:** orders waiting for this person: seller, new orders to confirm
+  (placed or paid); buyer, delivered orders to confirm receipt (no problem
+  reported). From the same 20 s order read as the alerts (`useOrderWatch`,
+  one request per tab), so the badge and the alerts agree.
+- Checked in headless Chrome with a fake order list: Orders shows 1 for a
+  new order. The messages badge was not checked on screen (needs two
+  accounts chatting).
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,
