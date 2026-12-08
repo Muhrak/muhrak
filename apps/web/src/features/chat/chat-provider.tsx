@@ -4,8 +4,11 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 import type { Event } from "stream-chat";
 import type { PortalSide } from "@/features/auth/paths";
 import { BellRing } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useChatClient, type ChatState } from "./api";
-import { ringBell, turnOnSoundAndRing, unlockBell, useMissedRing } from "./bell";
+import { missedRingWhat, ringBell, turnOnSoundAndRing, unlockBell, useMissedRing } from "./bell";
+import { showPopup } from "./popup";
+import { OrderAlerts } from "@/features/order/order-alerts";
 
 /**
  * One chat connection per side for the whole Buyer or Seller Centre
@@ -20,6 +23,7 @@ export function ChatProvider({ side, children }: { side: PortalSide; children: R
   const chat = useChatClient(side);
   const client = chat.status === "ready" ? chat.client : null;
   const userId = chat.status === "ready" ? chat.userId : null;
+  const router = useRouter();
 
   // Sound is allowed only after a click, tap or key press in this tab (phones count "touchend" and "click").
   useEffect(() => {
@@ -46,15 +50,25 @@ export function ChatProvider({ side, children }: { side: PortalSide; children: R
       const channelId = event.channel_id ?? event.channel?.id;
       const open = new URLSearchParams(window.location.search).get("rfq");
       const reading = document.visibilityState === "visible" && document.hasFocus() && window.location.pathname.endsWith("/messages") && open === channelId;
-      if (!reading) ringBell();
+      if (reading) return;
+      ringBell();
+      // A system pop-up too when the tab is in the background (popup.ts). The other side's name is from Stream.
+      const text = message.text?.trim();
+      showPopup({
+        title: `New message from ${message.user?.name ?? (side === "buyer" ? "a seller" : "a buyer")}`,
+        body: text ? (text.length > 140 ? `${text.slice(0, 140)}…` : text) : message.attachments?.length ? "Sent a photo" : "New message",
+        tag: `chat-${channelId ?? "muhrak"}`,
+        open: () => router.push(channelId ? `/${side}/messages?rfq=${encodeURIComponent(channelId)}` : `/${side}/messages`),
+      });
     };
     const subs = [client.on("message.new", onMessage), client.on("notification.message_new", onMessage)];
     return () => subs.forEach((sub) => sub.unsubscribe());
-  }, [client, userId]);
+  }, [client, userId, side, router]);
 
   return (
     <ChatContext.Provider value={chat}>
       {children}
+      <OrderAlerts side={side} />
       <MissedRingPrompt />
     </ChatContext.Provider>
   );
@@ -86,7 +100,7 @@ function MissedRingPrompt() {
         <BellRing aria-hidden className="size-[18px]" strokeWidth={1.75} />
         <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2 animate-pulse rounded-full bg-seller-orange" />
       </span>
-      New message · Turn on sound
+      {missedRingWhat() === "order" ? "Order update" : "New message"} · Turn on sound
     </button>
   );
 }

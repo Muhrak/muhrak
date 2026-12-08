@@ -1617,6 +1617,33 @@ gives white text 5.3:1. "Open chat with <seller>" on a request is now a
 solid blue button. "Send anyway" (contact-details warning) stays dark on
 purpose: it should not look like the main action.
 
+### Order alerts and browser pop-ups (Tue 8 Dec, developer request)
+- **Order alerts** (`features/order/order-alerts.tsx`, mounted in the
+  ChatProvider of both Centres): the newest 20 orders are read every 20 s,
+  also with the tab in the background. A change made by the OTHER side
+  rings the bell, refreshes the order queries, and shows a toast (tab in
+  front) or a system pop-up (tab in the background). Seller: new order,
+  paid, cancelled (buyer / Muhrak / not confirmed in time), received,
+  completed, problem reported or closed. Buyer: confirmed, packed, shipped,
+  delivered, refused, declined or cancelled, completed automatically or by
+  Muhrak, problem closed. Own actions never alert; the first read after the
+  tab opens only notes the state. Orders past the newest 20 are not watched.
+- **Pop-ups** (`features/chat/popup.ts`): the Notification API, no service
+  worker or push service. Shown only when the Muhrak tab is not in front,
+  and only while the account menu's switch (now "Notifications": bell and
+  pop-ups) is on. Turning the switch on asks "Allow notifications?"; the
+  hint under it says "Click to allow pop-ups" (not asked yet) or that they
+  are blocked in the browser's site settings. New chat messages get a
+  pop-up too (sender's name and the first 140 characters). Clicking a
+  pop-up opens the chat or the order. With every Muhrak tab closed there
+  are no alerts; Chrome on Android shows no pop-ups (needs a service
+  worker), the bell still rings there.
+- The corner prompt when sound is still blocked says "Order update" or
+  "New message" to match.
+- Checked in headless Chrome with fake order lists (CDP Fetch): the toast
+  for a new order (tab in front) and the pop-up for a buyer cancelling
+  (tab in the background).
+
 ### Rubber stamps only for orders and Inquiries & RFQs (Mon 7 Dec, developer rule)
 The stamp status (components/ui/stamp.tsx) stays on order detail pages
 (buyer, seller and admin), Inquiries & RFQs, the seller RFQ inbox,

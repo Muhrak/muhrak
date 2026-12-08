@@ -18,6 +18,8 @@ let lastRing = 0;
 let enabled = readEnabled();
 /** A message came in while the browser still blocked sound in this tab: the Centre shows a prompt. */
 let missed = false;
+/** What came in while sound was blocked, for the prompt's wording. */
+let missedWhat: "message" | "order" = "message";
 const listeners = new Set<() => void>();
 
 function readEnabled(): boolean {
@@ -68,6 +70,11 @@ export function setMessageSound(on: boolean): void {
   notify();
 }
 
+/** The notifications switch is on (bell and pop-ups). */
+export function isBellOn(): boolean {
+  return enabled;
+}
+
 export type BellState = "on" | "blocked" | "off";
 
 function snapshot(): BellState {
@@ -85,6 +92,11 @@ export function useBellState(): BellState {
     snapshot,
     () => "on",
   );
+}
+
+/** What the prompt should name: the last thing that came in while the bell was blocked. */
+export function missedRingWhat(): "message" | "order" {
+  return missedWhat;
 }
 
 /** True while a message has come in that the browser would not let ring (sound on, but no click in this tab yet). */
@@ -133,11 +145,12 @@ function chime(ctx: AudioContext) {
   note(ctx, 1318.5, t + 0.13, 0.1); // E6
 }
 
-/** Ring once; several messages within 1.5 s ring only once. */
-export function ringBell(): void {
+/** Ring once; several messages or order updates within 1.5 s ring only once. */
+export function ringBell(what: "message" | "order" = "message"): void {
   if (!enabled) return;
   if (!context || context.state !== "running") {
     missed = true;
+    missedWhat = what;
     notify();
   }
   if (!context) return;

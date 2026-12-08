@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { PublicUser } from "@/schemas";
 import { setMessageSound, useBellState } from "@/features/chat/bell";
+import { askForPopups, usePopupPermission } from "@/features/chat/popup";
 import { initials } from "@/features/auth/user-display";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -153,24 +154,48 @@ export function AccountMenu({
 const rowClass =
   "flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-sm leading-[1.2] outline-none transition-colors hover:bg-white/6 focus-visible:ring-3 focus-visible:ring-white/30";
 
-/** Message notification sound on/off as a switch. "blocked": the browser needs one click in this tab first. */
+/**
+ * Notifications on/off as a switch: the bell for new messages and order
+ * updates, and system pop-ups while the tab is in the background (popup.ts).
+ * Turning it on asks the browser "Allow notifications?" once. The hint under
+ * the label says what still needs a click: sound in this tab ("blocked"), or
+ * the pop-up permission (not asked yet, or blocked in the browser settings).
+ */
 function SoundSwitch() {
   const state = useBellState();
+  const popups = usePopupPermission();
   // The switch shows the choice; "blocked" means on but waiting for a click in this tab (the hint says so).
   const on = state !== "off";
+  const hint =
+    state === "blocked"
+      ? "Click to allow sound in this tab"
+      : on && popups === "default"
+        ? "Click to allow pop-ups"
+        : on && popups === "denied"
+          ? "Pop-ups are blocked in your browser’s site settings"
+          : null;
   return (
     <button
       type="button"
       role="menuitemcheckbox"
       aria-checked={on}
-      onClick={() => setMessageSound(state !== "on")}
+      onClick={() => {
+        // On but pop-ups not asked yet: this click asks (and keeps the switch on).
+        if (on && popups === "default") {
+          setMessageSound(true);
+          askForPopups();
+          return;
+        }
+        setMessageSound(state !== "on");
+        if (state === "off") askForPopups();
+      }}
       title={state === "blocked" ? "Your browser needs one click in this tab before it can play sounds" : undefined}
       className={cn(rowClass, "text-sidebar-text hover:text-white")}
     >
       <Icon name="bell" className="size-[18px]" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span>Message notifications</span>
-        {state === "blocked" ? <span className="text-[12px] text-seller-orange">Click to allow sound in this tab</span> : null}
+        <span>Notifications</span>
+        {hint ? <span className="text-[12px] text-seller-orange">{hint}</span> : null}
       </span>
       <span aria-hidden className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", on ? "bg-success" : "bg-white/18")}>
         <span className={cn("absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform", on && "translate-x-4")} />
