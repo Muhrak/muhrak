@@ -1729,6 +1729,30 @@ request; its card heading still reads "About <company>"). URLs: `?tab=overview` 
 `models`, `distributors`. On phones the tab row scrolls sideways. Checked
 at 1440 × 900 and 390 × 844 with a faked store response (no local sellers).
 
+### Company location; store Overview first (Tue 8 Dec, developer request)
+- **Company location (optional):** new `seller_profiles.address` (migration
+  0034, one nullable column, no data touched). Plain single-line text, up
+  to 300 characters, empty means none; not reviewed by Muhrak (like About).
+  It is public on the store page (`PublicSeller.address`); still never
+  email, phone, website, CR or VAT. Tests: schema rules, a verified
+  seller's new address saves at once with no review request, the public
+  field list (API 721).
+- **Company profile page:** the store card on the left no longer shows the
+  about text; it has the **Location** field there instead (About stays in
+  the details form on the right).
+- **Store page tabs in the new order:** Overview, Product list, Data Room,
+  Distributor list, Model list. A store opens on **Overview** (no `?tab`);
+  Product list is `?tab=products`. Overview: a "Company overview" card
+  (about, brands, what they sell), the **Location** card under it (address
+  with city and country, Copy address, Open in Google Maps; without an
+  address, the city and "No street address added yet"), the facts on the
+  right. **No embedded map on purpose:** a Google map frame would load
+  Google (and its cookies) on every visit and needs a looser CSP; the
+  Google Maps link only leaves the site when the buyer clicks.
+- Checked: a local seller typed an address and saved (DB and public API
+  return it; the test account was deleted afterwards); the store Overview
+  at 1440 and 390 wide.
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

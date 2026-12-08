@@ -35,6 +35,14 @@ describe("sellerProfileInputSchema", () => {
     expect(sellerProfileInputSchema.safeParse({ ...base, about: "bell\u0007" }).success).toBe(false);
   });
 
+  it("keeps the company address optional: trimmed, empty is none, plain text, 300 characters at most", () => {
+    expect(sellerProfileInputSchema.parse(base).address).toBeNull();
+    expect(sellerProfileInputSchema.parse({ ...base, address: "   " }).address).toBeNull();
+    expect(sellerProfileInputSchema.parse({ ...base, address: " Way 3021, Al Khuwair, Muscat " }).address).toBe("Way 3021, Al Khuwair, Muscat");
+    expect(sellerProfileInputSchema.safeParse({ ...base, address: "Way 3021\nMuscat" }).success).toBe(false);
+    expect(sellerProfileInputSchema.safeParse({ ...base, address: "x".repeat(301) }).success).toBe(false);
+  });
+
   it("limits brands", () => {
     const brands = Array.from({ length: 21 }, (_, i) => `Brand ${i}`);
     expect(sellerProfileInputSchema.safeParse({ ...base, brands }).success).toBe(false);

@@ -171,6 +171,7 @@ async function toProfile(row: SellerProfileRow): Promise<SellerProfile> {
     phone: row.phone,
     website: row.website,
     about: row.about,
+    address: row.address,
     brands: row.brands,
     vatRegistered: row.vatRegistered,
     logo,
@@ -236,6 +237,7 @@ export async function saveProfile(userId: string, input: SellerProfileData, now 
     phone: input.phone,
     website: input.website,
     about: input.about,
+    address: input.address,
     brands: [...new Set(input.brands)],
     vatRegistered: input.vatRegistered,
     ...(input.logoUploadId !== undefined ? { logoUploadId: input.logoUploadId } : {}),
@@ -790,6 +792,8 @@ export interface PublicSellerProfile {
   userId: string;
   companyName: string;
   about: string;
+  /** Street address the seller chose to publish (optional). */
+  address: string | null;
   city: string;
   country: GccCountry;
   brands: string[];
@@ -804,6 +808,7 @@ function toPublicProfile(row: SellerProfileRow): PublicSellerProfile {
     userId: row.userId,
     companyName: row.companyName,
     about: row.about,
+    address: row.address,
     city: row.city,
     country: row.country as GccCountry,
     brands: row.brands,

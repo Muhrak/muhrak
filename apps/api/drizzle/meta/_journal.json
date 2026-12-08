@@ -239,6 +239,13 @@
       "when": 1796647393014,
       "tag": "0033_medical_romulus",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796728308900,
+      "tag": "0034_gray_beast",
+      "breakpoints": true
     }
   ]
 }

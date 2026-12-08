@@ -67,6 +67,7 @@ function profile(overrides: Partial<SellerProfileRow> = {}): SellerProfileRow {
     phone: "+96891234567",
     website: null,
     about: "",
+    address: null,
     brands: [],
     vatRegistered: false,
     logoUploadId: null,
@@ -91,6 +92,7 @@ function input(overrides: Partial<SellerProfileData> = {}): SellerProfileData {
     phone: "+96891234567",
     website: null,
     about: "",
+    address: null,
     brands: [],
     vatRegistered: false,
     ...overrides,
@@ -331,6 +333,14 @@ describe("saveProfile", () => {
   it("keeps an approved seller verified for other edits", async () => {
     given(profile({ verificationStatus: "approved" }));
     await service.saveProfile(SELLER, input({ about: "New text" }), now);
+    expect(statusChanges()).toEqual([]);
+  });
+
+  it("saves a verified seller's new address at once, with no review request", async () => {
+    given(profile({ verificationStatus: "approved" }));
+    await service.saveProfile(SELLER, input({ address: "Way 3021, Al Khuwair, Muscat" }), now);
+    expect(repo.updateProfile).toHaveBeenCalledWith(expect.anything(), SELLER, expect.objectContaining({ address: "Way 3021, Al Khuwair, Muscat" }));
+    expect(repo.insertProfileUpdate).not.toHaveBeenCalled();
     expect(statusChanges()).toEqual([]);
   });
 

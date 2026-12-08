@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { Check, Copy, ExternalLink, MapPin } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { formatMoney, UNIT_LABELS, type PublicProductCard, type PublicSeller } from "@/schemas";
 import { Footer, SiteNav } from "@/components/landing/sections";
 import { PageLoader } from "@/components/ui/logo-loader";
@@ -33,16 +34,17 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { month: "long", year: "nume
  * is the Overview tab (named About until 8 Dec 2026).
  */
 const TABS = [
-  { id: "products", label: "Product list" },
   { id: "overview", label: "Overview" },
+  { id: "products", label: "Product list" },
   { id: "data-room", label: "Data Room" },
-  { id: "models", label: "Model list" },
   { id: "distributors", label: "Distributor list" },
+  { id: "models", label: "Model list" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
 function parseTab(value: string | null): TabId {
-  return TABS.find((item) => item.id === value)?.id ?? "products";
+  // Overview is the first tab and where a store page opens (developer request, 8 Dec 2026).
+  return TABS.find((item) => item.id === value)?.id ?? "overview";
 }
 
 export function SellerProfile({ id }: { id: string }) {
@@ -92,16 +94,16 @@ function Profile({ seller }: { seller: PublicSeller }) {
   const category = params.get("category") ?? "";
   const page = Math.max(1, Math.min(1000, Number(params.get("page")) || 1));
 
-  function href(next: { tab?: string; category?: string; page?: number }) {
+  function href(next: { tab?: TabId; category?: string; page?: number }) {
     const merged = { tab, category, page: 1, ...next };
     const search = new URLSearchParams();
-    if (merged.tab !== "products") search.set("tab", merged.tab);
+    if (merged.tab !== "overview") search.set("tab", merged.tab);
     if (merged.category) search.set("category", merged.category);
     if (merged.page > 1) search.set("page", String(merged.page));
     return search.size ? `/sellers/${seller.id}?${search}` : `/sellers/${seller.id}`;
   }
 
-  function go(next: { tab?: string; category?: string; page?: number }) {
+  function go(next: { tab?: TabId; category?: string; page?: number }) {
     router.push(href(next), { scroll: false });
   }
 
@@ -179,8 +181,8 @@ function Profile({ seller }: { seller: PublicSeller }) {
               seller={seller}
               category={category}
               page={page}
-              onCategory={(id) => go({ category: id })}
-              onPage={(next) => go({ category, page: next })}
+              onCategory={(id) => go({ tab: "products", category: id })}
+              onPage={(next) => go({ tab: "products", category, page: next })}
             />
           )}
         </div>
@@ -270,38 +272,45 @@ export function ProductCardView({ sellerId, product }: { sellerId: string; produ
   );
 }
 
+/**
+ * Overview (developer request, 8 Dec 2026): the company overview card, the
+ * Location card under it, and the key facts on the right.
+ */
 function Overview({ seller, onCategory }: { seller: PublicSeller; onCategory: (id: string) => void }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
-      <div className={cn("flex flex-col gap-8 p-6 sm:p-8", softCard)}>
-        <div className="flex flex-col gap-3">
-          <h2 className="font-ai-serif text-[24px] leading-tight text-ink">About {seller.companyName}</h2>
-          <p className="max-w-[680px] text-base leading-relaxed whitespace-pre-line text-ink-secondary">{seller.about || "This seller has not written an introduction yet."}</p>
-        </div>
-        {seller.brands.length > 0 ? (
+      <div className="flex min-w-0 flex-col gap-5">
+        <div className={cn("flex flex-col gap-8 p-6 sm:p-8", softCard)}>
           <div className="flex flex-col gap-3">
-            <h3 className="text-sm font-medium text-ink">Brands they carry</h3>
-            <ul className="flex flex-wrap gap-2">
-              {seller.brands.map((brand) => (
-                <li key={brand} className="rounded-full bg-black/[0.055] px-3.5 py-2 text-[14px] text-ink-secondary">
-                  {brand}
-                </li>
-              ))}
-            </ul>
+            <h2 className="font-ai-serif text-[24px] leading-tight text-ink">Company overview</h2>
+            <p className="max-w-[680px] text-base leading-relaxed whitespace-pre-line text-ink-secondary">{seller.about || "This seller has not written an introduction yet."}</p>
           </div>
-        ) : null}
-        {seller.categories.length > 0 ? (
-          <div className="flex flex-col gap-3">
-            <h3 className="text-sm font-medium text-ink">What they sell</h3>
-            <div className="flex flex-wrap gap-2">
-              {seller.categories.map((item) => (
-                <Chip key={item.id} count={item.count} onClick={() => onCategory(item.id)}>
-                  {item.name}
-                </Chip>
-              ))}
+          {seller.brands.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              <h3 className="text-sm font-medium text-ink">Brands they carry</h3>
+              <ul className="flex flex-wrap gap-2">
+                {seller.brands.map((brand) => (
+                  <li key={brand} className="rounded-full bg-black/[0.055] px-3.5 py-2 text-[14px] text-ink-secondary">
+                    {brand}
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
-        ) : null}
+          ) : null}
+          {seller.categories.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              <h3 className="text-sm font-medium text-ink">What they sell</h3>
+              <div className="flex flex-wrap gap-2">
+                {seller.categories.map((item) => (
+                  <Chip key={item.id} count={item.count} onClick={() => onCategory(item.id)}>
+                    {item.name}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+        <LocationCard seller={seller} />
       </div>
       <dl className={cn("flex h-fit flex-col divide-y divide-black/8 px-6", softCard)}>
         {[
@@ -344,5 +353,71 @@ function EmptySection({ tab, manufacturer }: { tab: keyof typeof EMPTY_TEXT; man
       <h2 className="font-ai-serif text-[24px] leading-tight text-ink">{text.title}</h2>
       <p className="max-w-[460px] text-base leading-relaxed text-ink-tertiary">Nothing here yet. {text.body(manufacturer)}</p>
     </div>
+  );
+}
+
+/**
+ * The company's location (8 Dec 2026, optional). No embedded map: a map frame
+ * would load Google on every visit (cookies, a looser CSP). "Open in Google
+ * Maps" leaves for Google only when the buyer asks.
+ */
+function LocationCard({ seller }: { seller: PublicSeller }) {
+  const [copied, setCopied] = useState(false);
+  const place = [seller.city, seller.countryName].filter(Boolean).join(", ");
+  const address = seller.address;
+  const full = address ? (address.toLowerCase().includes(seller.city.toLowerCase()) ? address : `${address}, ${place}`) : null;
+
+  async function copy() {
+    if (!full) return;
+    try {
+      await navigator.clipboard.writeText(full);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked (permissions): the address stays on screen to copy by hand.
+    }
+  }
+
+  return (
+    <section aria-labelledby="store-location" className={cn("flex flex-col gap-4 p-6 sm:p-8", softCard)}>
+      <h2 id="store-location" className="font-ai-serif text-[24px] leading-tight text-ink">
+        Location
+      </h2>
+      {full ? (
+        <>
+          <p className="flex items-start gap-2.5 text-base leading-relaxed text-ink-secondary">
+            <MapPin aria-hidden className="mt-1 size-[18px] shrink-0 text-ink-tertiary" />
+            <span className="min-w-0 break-words">{full}</span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={copy}
+              className={cn("inline-flex h-10 items-center gap-2 rounded-full bg-black/[0.055] px-4 text-[14px] font-medium text-ink-secondary hover:bg-black/[0.09]", softFocus)}
+            >
+              {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+              {copied ? "Copied" : "Copy address"}
+            </button>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(full)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn("inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-white hover:opacity-90", softFocus)}
+            >
+              <ExternalLink aria-hidden className="size-4" />
+              Open in Google Maps
+            </a>
+          </div>
+        </>
+      ) : (
+        <p className="flex items-start gap-2.5 text-base leading-relaxed text-ink-tertiary">
+          <MapPin aria-hidden className="mt-1 size-[18px] shrink-0" />
+          <span>
+            {place}
+            <span className="block text-[14px]">No street address added yet.</span>
+          </span>
+        </p>
+      )}
+    </section>
   );
 }

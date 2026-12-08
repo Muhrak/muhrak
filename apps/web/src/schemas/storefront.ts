@@ -67,6 +67,8 @@ export const publicSellerSchema = z.object({
   id: z.string().uuid(),
   companyName: z.string(),
   about: z.string(),
+  /** The company's street address, if the seller added one (8 Dec 2026). */
+  address: z.string().nullable().default(null),
   city: z.string(),
   countryName: z.string(),
   brands: z.array(z.string()),

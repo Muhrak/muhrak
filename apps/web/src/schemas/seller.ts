@@ -57,6 +57,17 @@ const websiteSchema = z
       .nullable(),
   );
 
+/**
+ * Optional company location (8 Dec 2026): a street address in plain text,
+ * shown on the public store page. Empty means none.
+ */
+const addressSchema = z
+  .string()
+  .trim()
+  .max(300, "Keep the address under 300 characters")
+  .regex(/^[^\p{Cc}]*$/u, "Use plain text only")
+  .transform((value) => (value === "" ? null : value));
+
 export const sellerProfileInputSchema = z.object({
   companyName: line(2, 120),
   country: gccCountrySchema,
@@ -64,6 +75,7 @@ export const sellerProfileInputSchema = z.object({
   phone: phoneSchema,
   website: websiteSchema.nullable().optional().transform((value) => value ?? null),
   about: paragraph(1000).default(""),
+  address: addressSchema.nullable().optional().transform((value) => value ?? null),
   brands: z.array(line(1, 40)).max(20, "Up to 20 brands").default([]),
   /** Decides whether a VAT certificate is required. */
   vatRegistered: z.boolean(),
@@ -117,6 +129,7 @@ export const sellerProfileSchema = z.object({
   phone: z.string(),
   website: z.string().nullable(),
   about: z.string(),
+  address: z.string().nullable(),
   brands: z.array(z.string()),
   vatRegistered: z.boolean(),
   logo: fileLinkSchema.nullable(),

@@ -56,6 +56,7 @@ function profile(overrides: Partial<SellerProfileRow> = {}): SellerProfileRow {
     phone: "+96891234567",
     website: null,
     about: "",
+    address: null,
     brands: [],
     vatRegistered: false,
     logoUploadId: null,

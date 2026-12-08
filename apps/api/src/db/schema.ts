@@ -238,6 +238,8 @@ export const sellerProfiles = pgTable(
     phone: text("phone").notNull(),
     website: text("website"),
     about: text("about").notNull().default(""),
+    /** Company location, a street address shown on the store's Overview (optional, 8 Dec 2026). */
+    address: text("address"),
     brands: text("brands").array().notNull().default([]),
     vatRegistered: boolean("vat_registered").notNull(),
     logoUploadId: uuid("logo_upload_id").references(() => uploads.id),

@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { GCC_COUNTRY_NAMES, gccCountrySchema, type SellerAccount, type SellerProfileInput, type UploadPurpose } from "@/schemas";
 import { ChevronDown, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { useCurrentUser } from "@/features/auth/hooks";
@@ -48,10 +48,11 @@ const formSchema = z.object({
     .refine((value) => /^\+[1-9]\d{6,14}$/.test(value.replace(/[\s-]/g, "")), "Use the international format, e.g. +968 9123 4567"),
   website: z.string().trim().max(200),
   about: z.string().trim().max(1000, "Keep it under 1000 characters"),
+  address: z.string().trim().max(300, "Keep the address under 300 characters"),
   vatRegistered: z.enum(["yes", "no"]),
 });
 type FormValues = z.infer<typeof formSchema>;
-const FIELDS = ["companyName", "country", "city", "phone", "website", "about", "vatRegistered"] as const;
+const FIELDS = ["companyName", "country", "city", "phone", "website", "about", "address", "vatRegistered"] as const;
 
 function valuesFrom(account: SellerAccount | undefined, fallbackName: string): FormValues {
   const profile = account?.profile;
@@ -65,6 +66,7 @@ function valuesFrom(account: SellerAccount | undefined, fallbackName: string): F
     phone: profile?.phone ?? "",
     website: profile?.website?.replace(/^https:\/\//, "") ?? "",
     about: profile?.about ?? "",
+    address: profile?.address ?? "",
     vatRegistered: (requested ? requested.vatRegistered : profile?.vatRegistered) ? "yes" : "no",
   };
 }
@@ -160,6 +162,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
       phone: values.phone,
       website: values.website,
       about: values.about,
+      address: values.address,
       brands,
       vatRegistered: values.vatRegistered === "yes",
       ...(logo ? { logoUploadId: logo.uploadId } : {}),
@@ -176,9 +179,9 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
     send(input);
   });
 
-  const [watchedName, city, countryValue, about, vat] = useWatch({
+  const [watchedName, city, countryValue, vat] = useWatch({
     control,
-    name: ["companyName", "city", "country", "about", "vatRegistered"],
+    name: ["companyName", "city", "country", "vatRegistered"],
   });
   const name = watchedName || fallbackName;
   // Save only when something changed: a field, the brands or the logo.
@@ -228,7 +231,23 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
         <StorePreview
           name={name}
           location={[city, country ? GCC_COUNTRY_NAMES[country] : ""].filter(Boolean).join(", ")}
-          about={about}
+          locationField={
+            // Outside the <form> element, so tied to it by id (Enter saves, like the other fields).
+            <FieldBlock id="address" label="Location" optional error={errors.address?.message}>
+              {/* One line: the API takes the address as plain single-line text. */}
+              <input
+                id="address"
+                form={FORM_ID}
+                maxLength={300}
+                autoComplete="street-address"
+                placeholder="Building, street and area, e.g. Way 3021, Al Khuwair"
+                aria-invalid={errors.address ? true : undefined}
+                aria-describedby={describedBy("address", errors.address?.message)}
+                className={inputClass}
+                {...register("address")}
+              />
+            </FieldBlock>
+          }
           brandCount={brands.length}
           productCount={liveProducts}
           logoUrl={logo?.previewUrl ?? account.profile?.logo?.url ?? null}
@@ -415,7 +434,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
 function StorePreview({
   name,
   location,
-  about,
+  locationField,
   brandCount,
   productCount,
   logoUrl,
@@ -436,7 +455,8 @@ function StorePreview({
   verified: boolean;
   name: string;
   location: string;
-  about: string;
+  /** The company location field (8 Dec 2026): in the store card, where the about text used to be. */
+  locationField: ReactNode;
   brandCount: number;
   /** Live (published) products: what buyers can see. Null while loading. */
   productCount: number | null;
@@ -481,9 +501,7 @@ function StorePreview({
             {error}
           </p>
         ) : null}
-        <p className={cn("text-[15px] leading-normal break-words whitespace-pre-line", about ? "text-text-body" : "text-text-subtle")}>
-          {about || "Tell buyers what you sell and where you deliver."}
-        </p>
+        {locationField}
         <div className="h-px bg-line" />
         <dl className="flex gap-8 leading-[normal]">
           {[

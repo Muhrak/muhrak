@@ -118,6 +118,7 @@ export async function getSeller(sellerId: string): Promise<PublicSeller> {
     id: profile.userId,
     companyName: profile.companyName,
     about: profile.about,
+    address: profile.address,
     city: profile.city,
     countryName: GCC_COUNTRY_NAMES[profile.country],
     brands: profile.brands,
