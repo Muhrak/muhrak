@@ -1,6 +1,7 @@
 "use client";
 
 import { PageTitle } from "@/components/layout/page-title";
+import { useLeaveGuard } from "@/components/layout/leave-guard";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -172,7 +173,7 @@ export function ProductForm({ product }: { product: Product | null }) {
     control,
     getValues,
     setValue,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: valuesFrom(product) });
   const [priceOnRequest, availability] = useWatch({ control, name: ["priceOnRequest", "availability"] });
 
@@ -271,6 +272,47 @@ export function ProductForm({ product }: { product: Product | null }) {
     applyApiError(error, setError, FIELDS, { partNumbers: "partNumber", stockQuantity: "stock" });
   }
 
+  /** The lists and photos as last saved, to tell whether the seller changed them. */
+  const [savedLists, setSavedLists] = useState(() => listSnapshot(product?.partNumbers.slice(1) ?? [], product?.fitments ?? [], photosFrom(product)));
+  const listsChanged = listSnapshot(extraPartNumbers, fitments, photos) !== savedLists;
+
+  /**
+   * Leaving with unsaved changes asks first (8 Dec 2026). Save from that
+   * dialog: a new product is saved as a draft, an edit is saved; then the
+   * seller goes where they clicked.
+   */
+  useLeaveGuard(isDirty || listsChanged || uploading, () =>
+    new Promise<boolean>((resolve) => {
+      void handleSubmit(
+        (values) => {
+          if (uploading || !checkLists()) return resolve(false);
+          const input = toInput(values, extraPartNumbers, fitments, photos);
+          const failed = (error: unknown) => {
+            onApiError(error);
+            resolve(false);
+          };
+          if (!product) {
+            create.mutate(input, { onError: failed, onSuccess: () => resolve(true) });
+            return;
+          }
+          update.mutate(
+            { version: product.version, product: input },
+            {
+              onError: failed,
+              onSuccess: (next) => {
+                reset(valuesFrom(next));
+                setPhotos(photosFrom(next));
+                setSavedLists(listSnapshot(next.partNumbers.slice(1), next.fitments, photosFrom(next)));
+                resolve(true);
+              },
+            },
+          );
+        },
+        () => resolve(false),
+      )();
+    }),
+  );
+
   /** Create (then optionally publish), or save the edit. */
   const submit = (publish: boolean) =>
     handleSubmit((values) => {
@@ -303,6 +345,7 @@ export function ProductForm({ product }: { product: Product | null }) {
           onSuccess: (next) => {
             reset(valuesFrom(next));
             setPhotos(photosFrom(next));
+            setSavedLists(listSnapshot(next.partNumbers.slice(1), next.fitments, photosFrom(next)));
             toast.success("Changes saved.");
           },
         },
@@ -621,6 +664,11 @@ const columnClass =
 
 type AiTextField = "name" | "brand" | "description" | "partNumber" | "categoryId";
 type AiField = AiTextField | "otherPartNumbers" | "fitments";
+
+/** The other part numbers, machines and photos as one comparable value. */
+function listSnapshot(extraPartNumbers: string[], fitments: Fitment[], photos: PhotoItem[]): string {
+  return JSON.stringify([extraPartNumbers, fitments.map((fit) => [fit.make, fit.model]), photos.map((photo) => photo.uploadId)]);
+}
 
 function sameFitments(a: Fitment[], b: Fitment[]): boolean {
   return a.length === b.length && a.every((fit, index) => fit.make === b[index]?.make && fit.model === b[index]?.model);

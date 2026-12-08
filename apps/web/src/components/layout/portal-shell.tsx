@@ -10,6 +10,7 @@ import { PortalSidebar } from "./portal-sidebar";
 import { SHEET_FRAME, SheetPile, useMenuSlugs, usePageStack } from "./page-stack";
 import { LogoLoader } from "@/components/ui/logo-loader";
 import { ChatProvider } from "@/features/chat/chat-provider";
+import { LeaveGuardHost } from "./leave-guard";
 
 /**
  * Buyer / Seller Centre frame: 256 px sidebar on the left; on laptops and
@@ -35,6 +36,8 @@ export function PortalShell({ side, children }: { side: PortalSide; children: Re
   return (
     <ChatProvider side={side}>
       <div data-side={side} className="flex min-h-dvh flex-1 bg-surface font-portal text-text-strong lg:h-dvh lg:flex-none lg:overflow-hidden lg:bg-sidebar-bg">
+        {/* Unsaved changes: leaving a page asks first (8 Dec 2026). */}
+        <LeaveGuardHost onBlocked={() => setDrawerOpen(false)} />
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 lg:block">
           <PortalSidebar side={side} />
         </aside>

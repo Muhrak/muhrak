@@ -1,6 +1,7 @@
 "use client";
 
 import { PageTitle } from "@/components/layout/page-title";
+import { useLeaveGuard } from "@/components/layout/leave-guard";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -91,6 +92,26 @@ function ProfileSection({ side, user }: { side: MarketSide; user: PublicUser }) 
     }),
   );
 
+  // Leaving with an unsaved name asks first (8 Dec 2026); Save there saves the name.
+  useLeaveGuard(isDirty, () =>
+    new Promise<boolean>((resolve) => {
+      void form.handleSubmit(
+        (values) =>
+          save.mutate(values, {
+            onSuccess: (saved) => {
+              form.reset({ fullName: saved.fullName });
+              resolve(true);
+            },
+            onError: (error) => {
+              applyApiError(error, form.setError, ["fullName"]);
+              resolve(false);
+            },
+          }),
+        () => resolve(false),
+      )();
+    }),
+  );
+
   return (
     <Section title="Profile" description={side === "buyer" ? "Sellers see this name on your requests and orders." : "Buyers see this name in chats and on your quotations."}>
       <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-3.5">
@@ -136,7 +157,9 @@ function PasswordSection({ side }: { side: MarketSide }) {
   const toast = useToast();
   const change = useChangePassword(side);
   const form = useForm<PasswordValues>({ resolver: zodResolver(passwordForm), defaultValues: EMPTY_PASSWORDS });
-  const { errors } = form.formState;
+  const { errors, isDirty } = form.formState;
+  // A half-typed password change: leaving asks first, with Discard only (a password is not changed from that dialog).
+  useLeaveGuard(isDirty);
 
   const submit = form.handleSubmit(({ currentPassword, newPassword }) =>
     change.mutate(

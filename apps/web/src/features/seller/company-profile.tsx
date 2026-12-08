@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { GCC_COUNTRY_NAMES, gccCountrySchema, isGoogleMapsUrl, type SellerAccount, type SellerProfileInput, type UploadPurpose } from "@/schemas";
 import { ChevronDown, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { useCurrentUser } from "@/features/auth/hooks";
@@ -24,6 +24,7 @@ import { StoreCoverEditor } from "./cover-photo";
 import { VerifiedMark } from "@/features/storefront/soft";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { PageTitle } from "@/components/layout/page-title";
+import { useLeaveGuard } from "@/components/layout/leave-guard";
 
 /**
  * Figma "Seller – Company Profile" (179:797), dark frame converted to the
@@ -49,7 +50,6 @@ const formSchema = z.object({
     .refine((value) => /^\+[1-9]\d{6,14}$/.test(value.replace(/[\s-]/g, "")), "Use the international format, e.g. +968 9123 4567"),
   website: z.string().trim().max(200),
   about: z.string().trim().max(1000, "Keep it under 1000 characters"),
-  address: z.string().trim().max(300, "Keep the address under 300 characters"),
   mapUrl: z
     .string()
     .trim()
@@ -58,7 +58,7 @@ const formSchema = z.object({
   vatRegistered: z.enum(["yes", "no"]),
 });
 type FormValues = z.infer<typeof formSchema>;
-const FIELDS = ["companyName", "country", "city", "phone", "website", "about", "address", "mapUrl", "vatRegistered"] as const;
+const FIELDS = ["companyName", "country", "city", "phone", "website", "about", "mapUrl", "vatRegistered"] as const;
 
 function valuesFrom(account: SellerAccount | undefined, fallbackName: string): FormValues {
   const profile = account?.profile;
@@ -72,7 +72,6 @@ function valuesFrom(account: SellerAccount | undefined, fallbackName: string): F
     phone: profile?.phone ?? "",
     website: profile?.website?.replace(/^https:\/\//, "") ?? "",
     about: profile?.about ?? "",
-    address: profile?.address ?? "",
     mapUrl: profile?.mapUrl ?? "",
     vatRegistered: (requested ? requested.vatRegistered : profile?.vatRegistered) ? "yes" : "no",
   };
@@ -145,6 +144,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
     const before = account.profileUpdate;
     save.mutate(input, {
       onSuccess: (next) => {
+        settleLeaveSave(true);
         reset(valuesFrom(next, fallbackName));
         const requested = next.profileUpdate?.status === "pending" && next.profileUpdate.id !== (before?.status === "pending" ? before.id : null);
         if (requested) {
@@ -155,13 +155,26 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
         setLogo(null);
         if (pendingCover) void saveWaitingCover(pendingCover);
       },
-      onError: (error) => applyApiError(error, setError, FIELDS),
+      onError: (error) => {
+        applyApiError(error, setError, FIELDS);
+        settleLeaveSave(false);
+      },
     });
   }
 
-  const onSubmit = handleSubmit((values) => {
+  /** Set while the leave dialog's Save runs: told whether the save worked (useLeaveGuard). */
+  const leaveSave = useRef<((saved: boolean) => void) | null>(null);
+  function settleLeaveSave(saved: boolean) {
+    leaveSave.current?.(saved);
+    leaveSave.current = null;
+  }
+
+  const submitValues = (values: FormValues) => {
     // Enter in a field submits too: nothing changed, nothing to save.
-    if (!changed) return;
+    if (!changed) {
+      settleLeaveSave(true);
+      return;
+    }
     const input: SellerProfileInput = {
       companyName: values.companyName,
       country: gccCountrySchema.parse(values.country),
@@ -169,7 +182,8 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
       phone: values.phone,
       website: values.website,
       about: values.about,
-      address: values.address,
+      // The written address field was removed (developer request, 8 Dec 2026): the map link is the location now.
+      address: null,
       mapUrl: values.mapUrl,
       brands,
       vatRegistered: values.vatRegistered === "yes",
@@ -185,7 +199,8 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
       return;
     }
     send(input);
-  });
+  };
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => void handleSubmit(submitValues)(event);
 
   const [watchedName, city, countryValue, vat, mapUrlValue] = useWatch({
     control,
@@ -203,6 +218,15 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
   const savedBrands = account.profile?.brands ?? [];
   const brandsChanged = brands.length !== savedBrands.length || brands.some((brand, index) => brand !== savedBrands[index]);
   const changed = !account.profile || isDirty || brandsChanged || logo !== null || pendingCover !== null;
+  // Leaving with unsaved changes asks first (Save / Discard / Keep editing; 8 Dec 2026).
+  useLeaveGuard(
+    isDirty || brandsChanged || logo !== null || pendingCover !== null,
+    () =>
+      new Promise<boolean>((resolve) => {
+        leaveSave.current = resolve;
+        void handleSubmit(submitValues, () => settleLeaveSave(false))();
+      }),
+  );
   const liveProducts = useProductsPreview(1).data?.counts.published ?? null;
   const parsedCountry = gccCountrySchema.safeParse(countryValue);
   const country = parsedCountry.success ? parsedCountry.data : null;
@@ -243,24 +267,8 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
         <StorePreview
           name={name}
           location={[city, country ? GCC_COUNTRY_NAMES[country] : ""].filter(Boolean).join(", ")}
-          locationField={
-            // Outside the <form> element, so tied to it by id (Enter saves, like the other fields).
-            <FieldBlock id="address" label="Location" optional error={errors.address?.message}>
-              {/* One line: the API takes the address as plain single-line text. */}
-              <input
-                id="address"
-                form={FORM_ID}
-                maxLength={300}
-                autoComplete="street-address"
-                placeholder="Building, street and area, e.g. Way 3021, Al Khuwair"
-                aria-invalid={errors.address ? true : undefined}
-                aria-describedby={describedBy("address", errors.address?.message)}
-                className={inputClass}
-                {...register("address")}
-              />
-            </FieldBlock>
-          }
           mapField={
+            // Outside the <form> element, so tied to it by id (Enter saves, like the other fields).
             <FieldBlock id="mapUrl" label="Google Maps link" optional error={errors.mapUrl?.message} hint={errors.mapUrl ? undefined : mapHint}>
               <input
                 id="mapUrl"
@@ -292,7 +300,10 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           <ConfirmDialog
             title="Send new company details for review?"
             confirmLabel="Send for review"
-            onCancel={() => setConfirming(null)}
+            onCancel={() => {
+              setConfirming(null);
+              settleLeaveSave(false);
+            }}
             onConfirm={() => {
               const input = confirming;
               setConfirming(null);
@@ -462,7 +473,6 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
 function StorePreview({
   name,
   location,
-  locationField,
   mapField,
   brandCount,
   productCount,
@@ -484,9 +494,7 @@ function StorePreview({
   verified: boolean;
   name: string;
   location: string;
-  /** The company location field (8 Dec 2026): in the store card, where the about text used to be. */
-  locationField: ReactNode;
-  /** The Google Maps link field (8 Dec 2026), under the location. */
+  /** The Google Maps link field (8 Dec 2026): in the store card, where the about text used to be. */
   mapField: ReactNode;
   brandCount: number;
   /** Live (published) products: what buyers can see. Null while loading. */
@@ -532,10 +540,7 @@ function StorePreview({
             {error}
           </p>
         ) : null}
-        <div className="flex flex-col gap-4">
-          {locationField}
-          {mapField}
-        </div>
+        {mapField}
         <div className="h-px bg-line" />
         <dl className="flex gap-8 leading-[normal]">
           {[

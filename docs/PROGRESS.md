@@ -1794,6 +1794,30 @@ title), Settings (both sides), and the "Coming soon" pages (Payouts,
 buyer Payments; icon and group from the menu via `sectionInfo`). Checked
 at 1440 × 900 and 390 × 844 with a local seller (deleted afterwards).
 
+### Unsaved changes ask before leaving; written address field removed (Tue 8 Dec, developer request)
+- **Leave guard** (`components/layout/leave-guard.tsx`, both Centres): a
+  form with unsaved changes registers with `useLeaveGuard(dirty, save)`;
+  one `LeaveGuardHost` in the Centre frame catches link clicks (sidebar,
+  breadcrumbs, Cancel, account menu, any in-page link; window capture, so
+  before Next.js follows them) and shows **"Save your changes?"** with Keep
+  editing, Discard, Save. Save runs the page's own save (with its checks
+  and error messages; if it fails the seller stays) and then goes where
+  they clicked. Closing or reloading the tab gets the browser's own "Leave
+  site?" question. New tab clicks (Ctrl/Cmd) are not stopped. **Not
+  caught:** the browser Back button (Next.js cannot hold it).
+- Used on: Company profile (fields, brands, logo, cover; a verified
+  seller's company-details change still asks for its review confirmation),
+  Add/Edit product (fields, part numbers, machines, photos, an upload in
+  progress; Save on a new product saves a draft), Settings on both sides
+  (name: Save; a half-typed password change: Discard or Keep editing only).
+- **Company profile:** the written "Location" address box is gone (the
+  Google Maps link is the location); saves now send no address. The
+  `address` column and API field stay (no data removed).
+- Checked in the browser with a local seller: untouched page leaves
+  freely; Discard leaves without saving; Save saved (database) and went to
+  the clicked page; Keep editing stays with the typed value; the product
+  form asks too. Test account deleted.
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.
