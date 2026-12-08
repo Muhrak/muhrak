@@ -41,6 +41,8 @@ const profile = (userId: string, verifiedDaysAgo: number) => ({
   companyName: userId === A ? "Gulf Breaker Parts" : "Najd Equipment",
   about: "Breaker parts",
   address: null,
+  mapUrl: null,
+  mapPin: null,
   city: "Muscat",
   country: "OM" as const,
   brands: ["Soosan"],
@@ -142,7 +144,7 @@ describe("getSeller / getSellerProducts", () => {
     const result = await getSeller(A);
     expect(result).toMatchObject({ id: A, companyName: "Gulf Breaker Parts", countryName: "Oman", productCount: 3 });
     expect(Object.keys(result).sort()).toEqual(
-      ["about", "address", "brands", "categories", "city", "companyName", "countryName", "id", "isManufacturer", "logoUrl", "memberSince", "productCount", "verifiedSince"].sort(),
+      ["about", "address", "brands", "categories", "city", "companyName", "countryName", "id", "isManufacturer", "logoUrl", "mapPin", "mapUrl", "memberSince", "productCount", "verifiedSince"].sort(),
     );
   });
 

@@ -246,6 +246,13 @@
       "when": 1796728308900,
       "tag": "0034_gray_beast",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796729046219,
+      "tag": "0035_outstanding_tana_nile",
+      "breakpoints": true
     }
   ]
 }

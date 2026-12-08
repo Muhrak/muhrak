@@ -16,14 +16,22 @@ import {
   type SellerProfileUpdate,
   type Verification,
   type VerificationStatus,
+  isGoogleMapsUrl,
+  type MapPin,
+  SELLER_MAP_QUEUE,
 } from "../../schemas";
-import type { SellerDocumentRow, SellerProfileRow, SellerProfileUpdateRow } from "../../db/schema";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import type { JobRow, SellerDocumentRow, SellerProfileRow, SellerProfileUpdateRow } from "../../db/schema";
+import { enqueueJob, wakeWorker } from "../../shared/jobs";
 import { AppError, badRequest, conflict, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { recordAudit } from "../audit";
 import { getAdminContacts, getSuspendedUserIds, getUsersByIds, isUserSuspended } from "../auth";
 import { sendSellerChangesNeededEmail, sendSellerReviewRequestedEmail, sendSellerUpdateReviewedEmail, sendSellerVerifiedEmail } from "../notification";
 import { attachUpload, getDownloadLink, getUploads } from "../upload";
+import { isShortMapLink, pinFromMapUrl } from "./map-link";
+import { createMapLinkResolver, type MapLinkResolver } from "./providers/map-link-resolver";
 import * as repo from "./seller.repository";
 
 /**
@@ -162,6 +170,11 @@ async function imageLink(uploadId: string | null) {
   return uploadId ? getDownloadLink(uploadId, IMAGE_LINK_SECONDS) : null;
 }
 
+/** The stored map pin, when both halves are there. */
+function pinOf(row: Pick<SellerProfileRow, "mapLat" | "mapLng">): MapPin | null {
+  return row.mapLat !== null && row.mapLng !== null ? { lat: row.mapLat, lng: row.mapLng } : null;
+}
+
 async function toProfile(row: SellerProfileRow): Promise<SellerProfile> {
   const [logo, cover] = await Promise.all([imageLink(row.logoUploadId), imageLink(row.coverUploadId)]);
   return {
@@ -172,6 +185,8 @@ async function toProfile(row: SellerProfileRow): Promise<SellerProfile> {
     website: row.website,
     about: row.about,
     address: row.address,
+    mapUrl: row.mapUrl,
+    mapPin: pinOf(row),
     brands: row.brands,
     vatRegistered: row.vatRegistered,
     logo,
@@ -241,9 +256,13 @@ export async function saveProfile(userId: string, input: SellerProfileData, now 
     brands: [...new Set(input.brands)],
     vatRegistered: input.vatRegistered,
     ...(input.logoUploadId !== undefined ? { logoUploadId: input.logoUploadId } : {}),
+    ...mapFields(before, input.mapUrl),
   };
+  // A new short share link: its pin is read in the background (a network call never runs in a request).
+  const readMapLater = input.mapUrl !== null && input.mapUrl !== (before?.mapUrl ?? null) && fields.mapLat === null && isShortMapLink(input.mapUrl);
 
   await repo.inTransaction(async (tx) => {
+    if (readMapLater && input.mapUrl) await enqueueMapRead(tx, userId, input.mapUrl);
     const current = await repo.lockProfile(tx, userId);
     if (!current) {
       const created = await repo.insertProfile(tx, { userId, ...fields });
@@ -281,7 +300,51 @@ export async function saveProfile(userId: string, input: SellerProfileData, now 
     }
     await refreshUpdateQueue(tx, userId);
   });
+  if (readMapLater) wakeWorker();
   return getAccount(userId);
+}
+
+// ---------------------------------------------------------------- map link (8 Dec 2026)
+
+/**
+ * The map columns to write for a save: nothing when the link is unchanged
+ * (the pin stays), otherwise the new link with the pin read from it at once
+ * (a full link), or no pin yet (a short link, read by the job; or none).
+ */
+function mapFields(before: Pick<SellerProfileRow, "mapUrl"> | undefined, mapUrl: string | null) {
+  if (mapUrl === (before?.mapUrl ?? null)) return {};
+  const pin = mapUrl ? pinFromMapUrl(mapUrl) : null;
+  return { mapUrl, mapLat: pin?.lat ?? null, mapLng: pin?.lng ?? null };
+}
+
+async function enqueueMapRead(tx: repo.Tx, userId: string, mapUrl: string): Promise<void> {
+  const linkHash = createHash("sha256").update(mapUrl).digest("hex").slice(0, 16);
+  await enqueueJob(SELLER_MAP_QUEUE, "read-map-pin", { userId, mapUrl }, { dedupeKey: `seller-map-${userId}-${linkHash}`, maxAttempts: 4, tx });
+}
+
+const mapJobPayloadSchema = z.object({ userId: z.string().uuid(), mapUrl: z.string().max(500) });
+
+/** A map job that can never succeed (bad payload): not retried. */
+export class PermanentMapJobError extends Error {}
+
+const defaultMapResolver = createMapLinkResolver();
+
+/**
+ * Background job: follow a short Google Maps link and store its pin, only if
+ * the seller still has that same link (a newer save wins). A link without a
+ * pin leaves the map off; network failures are retried by the queue.
+ */
+export async function runMapJob(job: Pick<JobRow, "payload">, resolver: MapLinkResolver = defaultMapResolver): Promise<void> {
+  const parsed = mapJobPayloadSchema.safeParse(job.payload);
+  if (!parsed.success || !isGoogleMapsUrl(parsed.data.mapUrl)) throw new PermanentMapJobError("Invalid map link job");
+  const { userId, mapUrl } = parsed.data;
+  const full = await resolver.resolve(mapUrl);
+  const pin = full ? pinFromMapUrl(full) : null;
+  if (!pin) {
+    logger.info("A seller's map link had no pin; the store shows no map");
+    return;
+  }
+  await repo.setMapPin(userId, mapUrl, pin);
 }
 
 /** Upload (or replace) one verification document. The old file is kept, marked as replaced. */
@@ -794,6 +857,9 @@ export interface PublicSellerProfile {
   about: string;
   /** Street address the seller chose to publish (optional). */
   address: string | null;
+  /** Google Maps link and its pin (optional). */
+  mapUrl: string | null;
+  mapPin: MapPin | null;
   city: string;
   country: GccCountry;
   brands: string[];
@@ -809,6 +875,8 @@ function toPublicProfile(row: SellerProfileRow): PublicSellerProfile {
     companyName: row.companyName,
     about: row.about,
     address: row.address,
+    mapUrl: row.mapUrl,
+    mapPin: pinOf(row),
     city: row.city,
     country: row.country as GccCountry,
     brands: row.brands,

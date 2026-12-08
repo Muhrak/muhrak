@@ -25,7 +25,9 @@ vi.mock("./seller.repository", () => ({
   supersedeOpenProfileUpdate: vi.fn(),
   insertProfileUpdate: vi.fn(),
   oldestPendingUpdateAt: vi.fn(async () => null),
+  setMapPin: vi.fn(async () => true),
 }));
+vi.mock("../../shared/jobs", () => ({ enqueueJob: vi.fn(async () => true), wakeWorker: vi.fn() }));
 vi.mock("../upload", () => ({
   attachUpload: vi.fn(),
   getUploads: vi.fn(async () => []),
@@ -52,6 +54,7 @@ const repo = await import("./seller.repository");
 const notification = await import("../notification");
 const upload = await import("../upload");
 const service = await import("./seller.service");
+const jobs = await import("../../shared/jobs");
 
 const SELLER = "11111111-1111-4111-8111-111111111111";
 const UPLOAD = "33333333-3333-4333-8333-333333333333";
@@ -68,6 +71,9 @@ function profile(overrides: Partial<SellerProfileRow> = {}): SellerProfileRow {
     website: null,
     about: "",
     address: null,
+    mapUrl: null,
+    mapLat: null,
+    mapLng: null,
     brands: [],
     vatRegistered: false,
     logoUploadId: null,
@@ -93,6 +99,7 @@ function input(overrides: Partial<SellerProfileData> = {}): SellerProfileData {
     website: null,
     about: "",
     address: null,
+    mapUrl: null,
     brands: [],
     vatRegistered: false,
     ...overrides,
@@ -342,6 +349,63 @@ describe("saveProfile", () => {
     expect(repo.updateProfile).toHaveBeenCalledWith(expect.anything(), SELLER, expect.objectContaining({ address: "Way 3021, Al Khuwair, Muscat" }));
     expect(repo.insertProfileUpdate).not.toHaveBeenCalled();
     expect(statusChanges()).toEqual([]);
+  });
+
+  describe("map link (8 Dec 2026)", () => {
+    const FULL = "https://www.google.com/maps/place/DQC/@23.58,58.38,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d23.5881!4d58.3829";
+    const SHORT = "https://maps.app.goo.gl/AbCdEf123";
+    const writes = () => vi.mocked(repo.updateProfile).mock.calls.map(([, , values]) => values);
+
+    beforeEach(() => {
+      vi.mocked(jobs.enqueueJob).mockClear();
+      vi.mocked(jobs.wakeWorker).mockClear();
+    });
+
+    it("stores the pin of a full link at once, with no background job", async () => {
+      given(profile());
+      await service.saveProfile(SELLER, input({ mapUrl: FULL }), now);
+      expect(writes()).toContainEqual(expect.objectContaining({ mapUrl: FULL, mapLat: 23.5881, mapLng: 58.3829 }));
+      expect(jobs.enqueueJob).not.toHaveBeenCalled();
+    });
+
+    it("saves a short link without a pin and queues the read, in the same transaction", async () => {
+      given(profile());
+      await service.saveProfile(SELLER, input({ mapUrl: SHORT }), now);
+      expect(writes()).toContainEqual(expect.objectContaining({ mapUrl: SHORT, mapLat: null, mapLng: null }));
+      expect(jobs.enqueueJob).toHaveBeenCalledWith(
+        "seller-map",
+        "read-map-pin",
+        { userId: SELLER, mapUrl: SHORT },
+        expect.objectContaining({ dedupeKey: expect.stringMatching(/^seller-map-1111/), tx: expect.anything() }),
+      );
+      expect(jobs.wakeWorker).toHaveBeenCalled();
+    });
+
+    it("keeps the pin when the link is unchanged, and clears it when the link is removed", async () => {
+      given(profile({ mapUrl: SHORT, mapLat: 23.5, mapLng: 58.4 }));
+      await service.saveProfile(SELLER, input({ mapUrl: SHORT }), now);
+      expect(writes()[0]).not.toHaveProperty("mapLat");
+      expect(jobs.enqueueJob).not.toHaveBeenCalled();
+      vi.mocked(repo.updateProfile).mockClear();
+      await service.saveProfile(SELLER, input({ mapUrl: null }), now);
+      expect(writes()).toContainEqual(expect.objectContaining({ mapUrl: null, mapLat: null, mapLng: null }));
+    });
+
+    it("the job stores the pin only for the link it was given", async () => {
+      vi.mocked(repo.setMapPin).mockClear();
+      const resolver = { resolve: vi.fn(async () => FULL) };
+      await service.runMapJob({ payload: { userId: SELLER, mapUrl: SHORT } }, resolver);
+      expect(repo.setMapPin).toHaveBeenCalledWith(SELLER, SHORT, { lat: 23.5881, lng: 58.3829 });
+    });
+
+    it("the job leaves the map off when the link leads nowhere, and refuses bad payloads for good", async () => {
+      vi.mocked(repo.setMapPin).mockClear();
+      await service.runMapJob({ payload: { userId: SELLER, mapUrl: SHORT } }, { resolve: async () => null });
+      expect(repo.setMapPin).not.toHaveBeenCalled();
+      for (const payload of [{}, { userId: "x", mapUrl: SHORT }, { userId: SELLER, mapUrl: "https://evil.example/maps" }]) {
+        await expect(service.runMapJob({ payload }, { resolve: async () => FULL })).rejects.toBeInstanceOf(service.PermanentMapJobError);
+      }
+    });
   });
 
   it("attaches a new logo as this seller, for the logo purpose only", async () => {

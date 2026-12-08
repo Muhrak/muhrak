@@ -3,7 +3,7 @@
 import { countryOptions } from "@/lib/market";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { GCC_COUNTRY_NAMES, gccCountrySchema, type SellerAccount, type SellerProfileInput, type UploadPurpose } from "@/schemas";
+import { GCC_COUNTRY_NAMES, gccCountrySchema, isGoogleMapsUrl, type SellerAccount, type SellerProfileInput, type UploadPurpose } from "@/schemas";
 import { ChevronDown, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
@@ -49,10 +49,15 @@ const formSchema = z.object({
   website: z.string().trim().max(200),
   about: z.string().trim().max(1000, "Keep it under 1000 characters"),
   address: z.string().trim().max(300, "Keep the address under 300 characters"),
+  mapUrl: z
+    .string()
+    .trim()
+    .max(500, "That link is too long")
+    .refine((value) => value === "" || isGoogleMapsUrl(value.replace(/^http:\/\//i, "https://")), "Paste a Google Maps link, e.g. https://maps.app.goo.gl/…"),
   vatRegistered: z.enum(["yes", "no"]),
 });
 type FormValues = z.infer<typeof formSchema>;
-const FIELDS = ["companyName", "country", "city", "phone", "website", "about", "address", "vatRegistered"] as const;
+const FIELDS = ["companyName", "country", "city", "phone", "website", "about", "address", "mapUrl", "vatRegistered"] as const;
 
 function valuesFrom(account: SellerAccount | undefined, fallbackName: string): FormValues {
   const profile = account?.profile;
@@ -67,6 +72,7 @@ function valuesFrom(account: SellerAccount | undefined, fallbackName: string): F
     website: profile?.website?.replace(/^https:\/\//, "") ?? "",
     about: profile?.about ?? "",
     address: profile?.address ?? "",
+    mapUrl: profile?.mapUrl ?? "",
     vatRegistered: (requested ? requested.vatRegistered : profile?.vatRegistered) ? "yes" : "no",
   };
 }
@@ -163,6 +169,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
       website: values.website,
       about: values.about,
       address: values.address,
+      mapUrl: values.mapUrl,
       brands,
       vatRegistered: values.vatRegistered === "yes",
       ...(logo ? { logoUploadId: logo.uploadId } : {}),
@@ -179,10 +186,17 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
     send(input);
   });
 
-  const [watchedName, city, countryValue, vat] = useWatch({
+  const [watchedName, city, countryValue, vat, mapUrlValue] = useWatch({
     control,
-    name: ["companyName", "city", "country", "vatRegistered"],
+    name: ["companyName", "city", "country", "vatRegistered", "mapUrl"],
   });
+  const savedMapUrl = account.profile?.mapUrl ?? null;
+  const mapHint =
+    savedMapUrl && mapUrlValue.trim() === savedMapUrl
+      ? account.profile?.mapPin
+        ? "Pin found. Buyers see it as a map on your store."
+        : "Reading the pin from this link. If no map shows on your store in a minute, open the place in Google Maps, tap Share, copy the link and paste it here again."
+      : "Open your company in Google Maps, tap Share, copy the link and paste it here.";
   const name = watchedName || fallbackName;
   // Save only when something changed: a field, the brands or the logo.
   const savedBrands = account.profile?.brands ?? [];
@@ -245,6 +259,22 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
                 aria-describedby={describedBy("address", errors.address?.message)}
                 className={inputClass}
                 {...register("address")}
+              />
+            </FieldBlock>
+          }
+          mapField={
+            <FieldBlock id="mapUrl" label="Google Maps link" optional error={errors.mapUrl?.message} hint={errors.mapUrl ? undefined : mapHint}>
+              <input
+                id="mapUrl"
+                form={FORM_ID}
+                type="text"
+                inputMode="url"
+                maxLength={500}
+                placeholder="https://maps.app.goo.gl/…"
+                aria-invalid={errors.mapUrl ? true : undefined}
+                aria-describedby={describedBy("mapUrl", errors.mapUrl?.message, mapHint)}
+                className={inputClass}
+                {...register("mapUrl")}
               />
             </FieldBlock>
           }
@@ -435,6 +465,7 @@ function StorePreview({
   name,
   location,
   locationField,
+  mapField,
   brandCount,
   productCount,
   logoUrl,
@@ -457,6 +488,8 @@ function StorePreview({
   location: string;
   /** The company location field (8 Dec 2026): in the store card, where the about text used to be. */
   locationField: ReactNode;
+  /** The Google Maps link field (8 Dec 2026), under the location. */
+  mapField: ReactNode;
   brandCount: number;
   /** Live (published) products: what buyers can see. Null while loading. */
   productCount: number | null;
@@ -501,7 +534,10 @@ function StorePreview({
             {error}
           </p>
         ) : null}
-        {locationField}
+        <div className="flex flex-col gap-4">
+          {locationField}
+          {mapField}
+        </div>
         <div className="h-px bg-line" />
         <dl className="flex gap-8 leading-[normal]">
           {[

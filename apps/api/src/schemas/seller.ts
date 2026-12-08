@@ -68,6 +68,45 @@ const addressSchema = z
   .regex(/^[^\p{Cc}]*$/u, "Use plain text only")
   .transform((value) => (value === "" ? null : value));
 
+/** Background job queue that reads the pin from a short Google Maps link (8 Dec 2026). */
+export const SELLER_MAP_QUEUE = "seller-map";
+
+/**
+ * Google Maps hosts a seller's map link may use: the share short link
+ * (maps.app.goo.gl, goo.gl/maps) or a Google Maps page (google.com/maps,
+ * maps.google.com, and Google's country domains such as google.com.om).
+ */
+export function isGoogleMapsUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
+  const host = url.hostname.toLowerCase();
+  if (host === "maps.app.goo.gl") return url.pathname.length > 1;
+  if (host === "goo.gl") return url.pathname.startsWith("/maps/");
+  const google = /^(www\.|maps\.)?google\.(com|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})$/.exec(host);
+  if (!google) return false;
+  return google[1] === "maps." || url.pathname === "/maps" || url.pathname.startsWith("/maps/");
+}
+
+/** Optional Google Maps link to the company (8 Dec 2026): shown as a map on the store page. */
+const mapUrlSchema = z
+  .string()
+  .trim()
+  .max(500, "That link is too long")
+  .transform((value) => (value === "" ? null : value.replace(/^http:\/\//i, "https://")))
+  .refine((value) => value === null || isGoogleMapsUrl(value), "Paste a Google Maps link, e.g. https://maps.app.goo.gl/…");
+
+/** A point on the map (WGS84 degrees). */
+export const mapPinSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+export type MapPin = z.infer<typeof mapPinSchema>;
+
 export const sellerProfileInputSchema = z.object({
   companyName: line(2, 120),
   country: gccCountrySchema,
@@ -76,6 +115,7 @@ export const sellerProfileInputSchema = z.object({
   website: websiteSchema.nullable().optional().transform((value) => value ?? null),
   about: paragraph(1000).default(""),
   address: addressSchema.nullable().optional().transform((value) => value ?? null),
+  mapUrl: mapUrlSchema.nullable().optional().transform((value) => value ?? null),
   brands: z.array(line(1, 40)).max(20, "Up to 20 brands").default([]),
   /** Decides whether a VAT certificate is required. */
   vatRegistered: z.boolean(),
@@ -130,6 +170,9 @@ export const sellerProfileSchema = z.object({
   website: z.string().nullable(),
   about: z.string(),
   address: z.string().nullable(),
+  mapUrl: z.string().nullable(),
+  /** The pin read from the map link; null while a short link is being read, or if it had none. */
+  mapPin: mapPinSchema.nullable(),
   brands: z.array(z.string()),
   vatRegistered: z.boolean(),
   logo: fileLinkSchema.nullable(),

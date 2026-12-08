@@ -52,7 +52,8 @@ export function contentSecurityPolicy(nonce: string, options: { adminConsole: bo
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob:${storage}`,
+    // Map images on store pages (8 Dec 2026): OpenStreetMap tiles, no cookies.
+    `img-src 'self' data: blob:${storage} https://tile.openstreetmap.org`,
     "font-src 'self'",
     `connect-src 'self'${storage}${options.adminConsole ? "" : ` ${STREAM_CHAT_ORIGINS}`}${isDev ? " ws:" : ""}`,
     "object-src 'none'",

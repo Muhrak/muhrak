@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { productAvailabilitySchema, productConditionSchema, productPartSourceSchema, productUnitSchema } from "./catalog";
 import { moneySchema } from "./money-schema";
+import { mapPinSchema } from "./seller";
 
 /**
  * Public storefront (buyer side, no sign-in needed): the Sellers directory
@@ -69,6 +70,9 @@ export const publicSellerSchema = z.object({
   about: z.string(),
   /** The company's street address, if the seller added one (8 Dec 2026). */
   address: z.string().nullable().default(null),
+  /** The seller's Google Maps link and the pin read from it (8 Dec 2026); the page draws the map. */
+  mapUrl: z.string().nullable().default(null),
+  mapPin: mapPinSchema.nullable().default(null),
   city: z.string(),
   countryName: z.string(),
   brands: z.array(z.string()),

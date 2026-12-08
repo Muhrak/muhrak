@@ -19,4 +19,6 @@ export {
   reviewSeller,
   reviewSellerUpdate,
   hasPendingBankProofUpdate,
+  PermanentMapJobError,
+  runMapJob,
 } from "./seller.service";

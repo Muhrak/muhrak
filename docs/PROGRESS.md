@@ -1753,6 +1753,36 @@ at 1440 × 900 and 390 × 844 with a faked store response (no local sellers).
   return it; the test account was deleted afterwards); the store Overview
   at 1440 and 390 wide.
 
+### Company map from a Google Maps link (Tue 8 Dec, developer decisions)
+Developer choices: **a map without cookies**, and **both fields** (written
+address + Google Maps link).
+- **Company profile:** under Location, an optional **Google Maps link**
+  field ("Open your company in Google Maps, tap Share, copy the link").
+  Its hint says when the pin was found, or that it is still being read.
+- **API:** `seller_profiles.map_url`, `map_lat`, `map_lng` (migration 0035,
+  new nullable columns, check: a pin has both halves and a link). Only
+  https Google Maps links are accepted (`isGoogleMapsUrl`: maps.app.goo.gl,
+  goo.gl/maps, google.<country>/maps, maps.google.*; no look-alikes,
+  credentials or ports). A full link's pin is read at once
+  (`modules/seller/map-link.ts`: the place pin `!3d!4d` first, then typed
+  coordinates, `q=`, the view centre). A **short share link** is read by a
+  background job (queue `seller-map`, added in the save's transaction):
+  `providers/map-link-resolver.ts` follows redirects by hand, at most 4,
+  each checked to stay on Google Maps (so a link cannot make the API call
+  another server), 5 s timeout, no page body read; the pin is stored only
+  if the seller still has that same link. A link without a pin: no map.
+  Changing the link is not reviewed by Muhrak. Tests: 14 new (API 735).
+- **Store Overview, Location card:** a map of the pin (`static-map.tsx`):
+  OpenStreetMap tile images placed around the pin, + and - zoom, the
+  OpenStreetMap credit; no frame, no map script, no package, **no
+  cookies** (CSP `img-src` now allows `https://tile.openstreetmap.org`).
+  Then the address, Copy address and Open in Google Maps (the seller's own
+  link). The privacy page says map images come from OpenStreetMap.
+- Checked on screen with a faked store (desktop and phone). **Not yet
+  checked:** a real maps.app.goo.gl link end to end (needs the live
+  site); OpenStreetMap's tile policy suits light use, so a busy launch may
+  need a tile provider later.
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, bigint, boolean, check, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, bigint, boolean, check, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 /**
  * Database tables. Every module's tables are declared in this one file so
@@ -240,6 +240,14 @@ export const sellerProfiles = pgTable(
     about: text("about").notNull().default(""),
     /** Company location, a street address shown on the store's Overview (optional, 8 Dec 2026). */
     address: text("address"),
+    /**
+     * Google Maps link to the company (optional, 8 Dec 2026) and the pin read
+     * from it. The pin is null while a short link is read in the background,
+     * or when the link had no pin. Coordinates, not money: floats are fine.
+     */
+    mapUrl: text("map_url"),
+    mapLat: doublePrecision("map_lat"),
+    mapLng: doublePrecision("map_lng"),
     brands: text("brands").array().notNull().default([]),
     vatRegistered: boolean("vat_registered").notNull(),
     logoUploadId: uuid("logo_upload_id").references(() => uploads.id),
@@ -262,6 +270,11 @@ export const sellerProfiles = pgTable(
   },
   // The admin review queue (Day 4) lists sellers by status, oldest submission first.
   (table) => [
+    // A pin has both halves and belongs to a link.
+    check(
+      "seller_profiles_map_pin",
+      sql`(${table.mapLat} is null and ${table.mapLng} is null) or (${table.mapUrl} is not null and ${table.mapLat} between -90 and 90 and ${table.mapLng} between -180 and 180)`,
+    ),
     index("seller_profiles_update_queue_idx")
       .on(table.updateSubmittedAt, table.userId)
       .where(sql`${table.updateSubmittedAt} is not null`),

@@ -104,7 +104,8 @@ const sections: LegalSection[] = [
         We use one essential cookie per side (buyer, seller, admin) to keep you signed in securely; scripts on the page cannot read it. When you
         choose &quot;Continue with Google&quot;, a second essential cookie protects that sign-in step and expires within 10 minutes. Your browser also
         keeps a few small settings, such as who is signed in on that side and whether notifications are on. We do not use analytics, advertising or
-        tracking cookies, so there is nothing to opt out of and no cookie banner.
+        tracking cookies, so there is nothing to opt out of and no cookie banner. A store page that shows a map loads the map images from OpenStreetMap, which, like any website, sees your IP address; it sets no
+        cookies. &quot;Open in Google Maps&quot; takes you to Google only when you click it.
       </p>
     ),
   },

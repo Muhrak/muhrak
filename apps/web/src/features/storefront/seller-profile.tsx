@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { usePublicSeller, useSellerProducts } from "./api";
 import { Pagination } from "./parts";
 import { Chip, LogoTile, softCard, softFocus, SoftHero, VerifiedMark } from "./soft";
+import { StaticMap } from "./static-map";
 
 /**
  * /sellers/[id]: a verified seller's page in the Muhrak AI style (developer
@@ -357,15 +358,18 @@ function EmptySection({ tab, manufacturer }: { tab: keyof typeof EMPTY_TEXT; man
 }
 
 /**
- * The company's location (8 Dec 2026, optional). No embedded map: a map frame
- * would load Google on every visit (cookies, a looser CSP). "Open in Google
- * Maps" leaves for Google only when the buyer asks.
+ * The company's location (8 Dec 2026, optional): the map of the pin read from
+ * the seller's Google Maps link (OpenStreetMap images, no cookies), the
+ * written address, Copy address and Open in Google Maps (the seller's own
+ * link when there is one). No Google frame: it would load Google, with its
+ * cookies, on every visit.
  */
 function LocationCard({ seller }: { seller: PublicSeller }) {
   const [copied, setCopied] = useState(false);
   const place = [seller.city, seller.countryName].filter(Boolean).join(", ");
   const address = seller.address;
   const full = address ? (address.toLowerCase().includes(seller.city.toLowerCase()) ? address : `${address}, ${place}`) : null;
+  const googleMapsHref = seller.mapUrl ?? (full ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(full)}` : null);
 
   async function copy() {
     if (!full) return;
@@ -383,30 +387,35 @@ function LocationCard({ seller }: { seller: PublicSeller }) {
       <h2 id="store-location" className="font-ai-serif text-[24px] leading-tight text-ink">
         Location
       </h2>
-      {full ? (
+      {seller.mapPin ? <StaticMap pin={seller.mapPin} label={seller.companyName} /> : null}
+      {full || googleMapsHref ? (
         <>
           <p className="flex items-start gap-2.5 text-base leading-relaxed text-ink-secondary">
             <MapPin aria-hidden className="mt-1 size-[18px] shrink-0 text-ink-tertiary" />
-            <span className="min-w-0 break-words">{full}</span>
+            <span className="min-w-0 break-words">{full ?? place}</span>
           </p>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={copy}
-              className={cn("inline-flex h-10 items-center gap-2 rounded-full bg-black/[0.055] px-4 text-[14px] font-medium text-ink-secondary hover:bg-black/[0.09]", softFocus)}
-            >
-              {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
-              {copied ? "Copied" : "Copy address"}
-            </button>
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(full)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn("inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-white hover:opacity-90", softFocus)}
-            >
-              <ExternalLink aria-hidden className="size-4" />
-              Open in Google Maps
-            </a>
+            {full ? (
+              <button
+                type="button"
+                onClick={copy}
+                className={cn("inline-flex h-10 items-center gap-2 rounded-full bg-black/[0.055] px-4 text-[14px] font-medium text-ink-secondary hover:bg-black/[0.09]", softFocus)}
+              >
+                {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+                {copied ? "Copied" : "Copy address"}
+              </button>
+            ) : null}
+            {googleMapsHref ? (
+              <a
+                href={googleMapsHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn("inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-white hover:opacity-90", softFocus)}
+              >
+                <ExternalLink aria-hidden className="size-4" />
+                Open in Google Maps
+              </a>
+            ) : null}
           </div>
         </>
       ) : (

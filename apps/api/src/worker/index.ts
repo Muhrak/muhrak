@@ -1,4 +1,4 @@
-import { AI_QUEUE, CHAT_QUEUE, EMAIL_QUEUE } from "../schemas";
+import { AI_QUEUE, CHAT_QUEUE, EMAIL_QUEUE, SELLER_MAP_QUEUE } from "../schemas";
 import { env } from "../config/env";
 import { claimDueJobs, markJobDone, markJobFailed, onJobAdded, releaseStaleJobs } from "../shared/jobs";
 import { logger } from "../shared/logger";
@@ -8,6 +8,7 @@ import { cancelUnansweredOrders, completeDueOrders, expireUnpaidOrders } from ".
 import { expireStalePayments } from "../modules/payment";
 import { expireDueQuotes } from "../modules/quotation";
 import { expireDueRfqs } from "../modules/rfq";
+import { PermanentMapJobError, runMapJob } from "../modules/seller";
 import type { EmailProvider } from "./email/email-provider";
 import { createConsoleProvider } from "./email/providers/console";
 import { createResendProvider } from "./email/providers/resend";
@@ -119,6 +120,26 @@ async function drainChat(): Promise<void> {
   }
 }
 
+/** Read the pins of sellers' short Google Maps links (8 Dec 2026), a few at a time. */
+async function drainMaps(): Promise<void> {
+  for (;;) {
+    const batch = await claimDueJobs(SELLER_MAP_QUEUE, AI_BATCH);
+    if (batch.length === 0) return;
+    await Promise.all(
+      batch.map(async (job) => {
+        try {
+          await runMapJob(job);
+          await markJobDone(job.id);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          const outcome = await markJobFailed(job, message, err instanceof PermanentMapJobError);
+          logger.error(`Map link job ${job.dedupeKey} failed, attempt ${job.attempts}, ${outcome}: ${message}`);
+        }
+      }),
+    );
+  }
+}
+
 /** Close expired quote requests, quotations and unpaid orders, at most once a minute. Safe with several API copies (SKIP LOCKED). */
 async function sweep(): Promise<void> {
   if (Date.now() - lastSweep < SWEEP_MS) return;
@@ -165,6 +186,7 @@ function tick(): void {
       if (provider) await drainEmails(provider);
       await drainAi();
       await drainChat();
+      await drainMaps();
     } catch (err) {
       logger.warn({ err: { message: err instanceof Error ? err.message : String(err) } }, "Background jobs pass failed");
     }

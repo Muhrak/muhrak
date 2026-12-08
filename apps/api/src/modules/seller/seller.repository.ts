@@ -58,6 +58,16 @@ export async function updateProfile(
   return row;
 }
 
+/** Store the pin read from a map link, only while the seller still has that same link. */
+export async function setMapPin(userId: string, mapUrl: string, pin: { lat: number; lng: number }): Promise<boolean> {
+  const rows = await db
+    .update(sellerProfiles)
+    .set({ mapLat: pin.lat, mapLng: pin.lng })
+    .where(and(eq(sellerProfiles.userId, userId), eq(sellerProfiles.mapUrl, mapUrl)))
+    .returning({ userId: sellerProfiles.userId });
+  return rows.length === 1;
+}
+
 export async function insertVerificationEvent(tx: Tx, values: typeof sellerVerificationEvents.$inferInsert): Promise<void> {
   await tx.insert(sellerVerificationEvents).values(values);
 }
