@@ -79,7 +79,15 @@ export function SiteNav({
     <header className={cn("relative z-20 flex items-center px-4 py-5 sm:px-12", className)}>
       {brand ?? (
         <Link href={side === "seller" ? "/sell" : "/"} aria-label="Muhrak home" className={cn("flex rounded-sm", focus)}>
-          <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={156.357} height={29.8588} priority className="h-auto w-[100px] sm:w-[132px]" />
+          {/* Buyer side phones: the logo a little larger (developer request, 10 Dec 2026). */}
+          <Image
+            src="/auth/muhrak-logo.svg"
+            alt="Muhrak"
+            width={156.357}
+            height={29.8588}
+            priority
+            className={cn("h-auto sm:w-[132px]", side === "buyer" ? "w-[122px]" : "w-[100px]")}
+          />
         </Link>
       )}
       <div className="flex-1" />
