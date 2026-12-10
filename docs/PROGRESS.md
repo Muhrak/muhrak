@@ -2014,6 +2014,11 @@ Tests: `auth/saved-address.test.ts` (wrong side, admin, validation).
   only, code always 000000, refused in production). Open: Oman sender ID
   registration with Twilio (without it delivery to Oman is best effort);
   Twilio Geo permissions set to Oman only.
+  **Switched OFF for now (developer decision, 10 Dec 2026):** staging has
+  no `SMS_PROVIDER` (= `none`), so buyers save addresses and order without
+  verifying; no verify buttons show. Switch it on only once the developer
+  has Twilio approval (sender ID): set `SMS_PROVIDER=twilio` and the four
+  `TWILIO_*` values on Railway (service `muhrak`).
 - **Country locked to Oman** in every form (Garage post, quote request,
   seller company profile, address): shown as a locked "Oman" field. The API
   and database still accept the six GCC countries. `lib/market.ts` removed.
