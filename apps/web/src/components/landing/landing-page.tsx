@@ -1,7 +1,6 @@
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
 import { BUYER_FAQ } from "./faq-accordion";
 import { SoftGlow } from "./soft-glow";
 import { AiFeature, Benefits, Cta, Faq, Footer, heroUnit, SiteNav, StatsStrip } from "./sections";
@@ -90,36 +89,32 @@ function Hero() {
 
       <SiteNav side="buyer" />
 
-      {/* Figma: copy starts 190 px from the section top; the 84 px nav is above it in the flow. */}
-      <div className="relative flex flex-1 flex-col items-center justify-center px-4 pb-[10svh] text-center lg:flex-none lg:justify-start lg:pt-[106px] lg:pb-0">
-        <p className="text-[13px] leading-[1.3] tracking-[0.06em] text-[rgba(74,77,89,0.9)]">AI-POWERED SPARE PARTS MARKETPLACE</p>
-        <h1 className="mt-10 bg-linear-to-b from-ink via-[#292b36] via-55% to-[#737585] bg-clip-text pb-2 text-[52px] leading-[0.86] font-medium tracking-[-0.05em] text-transparent sm:text-[80px] lg:text-[112px]">
-          {/* Shorter headline (developer request, 18 Nov 2026; was "find any Spares."). */}
-          <span className="block">Any part.</span>
-          <span className="block">Found.</span>
+      {/* Hero text in the style of the seller reference (developer request, 10 Dec 2026): italic
+          Albert Sans line in the buyer blues, a large headline with "Muhrak" in bold, one short
+          line, one filled button. The soft glow behind it is unchanged. */}
+      <div className="relative flex flex-1 flex-col items-center justify-center px-5 pb-[10svh] text-center lg:flex-none lg:justify-start lg:pt-[96px] lg:pb-0">
+        <p className="bg-linear-to-r from-sky-blue to-sky-periwinkle bg-clip-text pr-1 font-portal text-[17px] leading-[1.3] font-bold text-transparent italic sm:text-xl lg:text-2xl">
+          AI-powered spare parts marketplace
+        </p>
+        <h1 className="mx-auto mt-4 max-w-[1100px] text-[40px] leading-[1.04] font-medium tracking-[-0.04em] text-ink sm:text-[60px] lg:mt-[22px] lg:text-[84px]">
+          <span className="block">Find any spare part</span>
+          <span className="block">
+            from sellers on <span className="font-bold">Muhrak</span>
+          </span>
         </h1>
-        <GlowButton href={FIND_A_PART} className="mt-10">
+        <p className="mx-auto mt-5 max-w-[640px] text-base leading-[1.5] text-ink-secondary sm:text-lg lg:mt-[26px] lg:text-[19px]">
+          Snap a photo and Muhrak AI identifies the part.
+          <br className="hidden sm:block" /> Get quotes from verified sellers across Oman.
+        </p>
+        <Link
+          href={FIND_A_PART}
+          className="group mt-8 inline-flex h-14 items-center justify-center gap-2 rounded-full bg-linear-to-r from-sky-blue to-sky-periwinkle px-8 text-[19px] leading-none font-semibold whitespace-nowrap text-white shadow-[0_14px_32px_-14px_rgba(74,136,193,0.9)] outline-none transition-[filter,transform] hover:brightness-105 focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-px lg:mt-10"
+        >
           Find a part
-        </GlowButton>
+          <ArrowRight aria-hidden className="size-[18px] transition-transform group-hover:translate-x-0.5" strokeWidth={2.2} />
+        </Link>
       </div>
     </section>
   );
 }
 
-/**
- * Hero "Find a part" with a rotating aurora-coloured border and glow (see
- * .glow-* in globals.css). Same size as the Figma outline pill: 1px ring
- * + 26×13 px padding, like its 1px border.
- */
-function GlowButton({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className={cn("glow-button relative inline-flex rounded-full p-px outline-none focus-visible:ring-3 focus-visible:ring-ring/50", className)}
-    >
-      <span aria-hidden className="glow-halo" />
-      <span aria-hidden className="glow-ring" />
-      <span className="relative rounded-full bg-white px-[26px] py-[13px] text-sm leading-[1.3] text-ink transition-colors">{children}</span>
-    </Link>
-  );
-}

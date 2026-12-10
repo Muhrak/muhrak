@@ -1963,6 +1963,17 @@ store's Product list the category chips and the Filters button share one
 row (button at the end). Same URL keys as before. Checked on desktop and
 phone.
 
+**Buyer landing hero text (10 Dec 2026, developer request).** Only the
+words and the button changed; the soft blue glow stays. An italic Albert
+Sans line in the buyer blues ("AI-powered spare parts marketplace"),
+headline "Find any spare part / from sellers on **Muhrak**" (84 px desktop,
+ink, "Muhrak" bold), one line "Snap a photo and Muhrak AI identifies the
+part. Get quotes from verified sellers across Oman.", and a filled blue
+"Find a part →" button (sky blue to periwinkle) instead of the glowing
+outline button (`GlowButton` removed). Was "Any part. Found." Checked at
+1920, 1440, 1366 and 390. (A new seller hero the same day was reverted
+at the developer's request; `/sell` is unchanged.)
+
 **Buyer Account page (10 Dec 2026, developer request).** The buyer's
 profile menu has **Account** above Settings (buyer side only), opening
 `/buyer/account` (`features/account/account-page.tsx`): Profile (name; email
