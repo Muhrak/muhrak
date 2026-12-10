@@ -49,6 +49,12 @@ export const solidPill = cn(
   focus,
 );
 
+/** The buyer blue version of `solidPill`. */
+export const bluePill = cn(
+  "inline-flex items-center rounded-full px-[26px] py-[13px] text-sm leading-[1.3] font-medium",
+  buyerFill,
+  focus,
+);
 /** The seller orange version of `solidPill`. */
 export const orangePill = cn(
   "inline-flex items-center rounded-full bg-seller-orange px-[26px] py-[13px] text-sm leading-[1.3] font-medium text-white transition-[filter] hover:brightness-105",
@@ -382,8 +388,8 @@ export interface CtaContent {
    * The card points to the other side (30 Nov 2026), so it takes that side's tone.
    */
   glow: "soft" | "aurora";
-  /** The button's colour: black (default), or the seller orange of the side the card points to (developer request, 10 Dec 2026). */
-  buttonTone?: "ink" | "orange";
+  /** The button's colour: black (default), or the colour of the side the card points to: seller orange, buyer blue (developer requests, 10 Dec 2026). */
+  buttonTone?: "ink" | "orange" | "blue";
 }
 
 export function Cta({ heading, text, button, aurora, cardEdge, soft = false, glow, buttonTone = "ink" }: CtaContent) {
@@ -413,7 +419,7 @@ export function Cta({ heading, text, button, aurora, cardEdge, soft = false, glo
             <span className="block text-ink-tertiary">{heading[1]}</span>
           </h2>
           <p className="mt-4 text-sm leading-[1.3] text-ink-tertiary">{text}</p>
-          <Link href={button.href} className={cn(buttonTone === "orange" ? orangePill : solidPill, "mt-7")}>
+          <Link href={button.href} className={cn(buttonTone === "orange" ? orangePill : buttonTone === "blue" ? bluePill : solidPill, "mt-7")}>
             {button.label}
           </Link>
         </div>

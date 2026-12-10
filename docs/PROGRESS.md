@@ -1977,7 +1977,8 @@ like the other primary buttons (48 px high, 15 px, no arrow), then (developer:
 `buyerFill`): hero "Find a part", the "Compare" card button and "Sign in" /
 "Log out" in the buyer phone menu. The "Are you a seller?" card's "Start
 selling" is the seller orange (`Cta buttonTone="orange"`, `orangePill`), as
-the card points to the seller side. The landing nav logo is 122 px on phones
+the card points to the seller side; on the seller landing the "Looking for a
+part?" card's "Find a part" is the buyer blue (`buttonTone="blue"`). The landing nav logo is 122 px on phones
 on both sides (was 100). Outline buttons and the seller pages stay as they
 were. **Headline fonts as the "Are you a seller?" card** (same day): regular
 weight, -0.02em, first line ink, second line grey ("from sellers on

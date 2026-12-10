@@ -109,6 +109,8 @@ export function SellerLandingPage() {
         button={{ href: "/", label: "Find a part" }}
         // Buyer tone: the buyer landing's Muhrak AI blue glow.
         glow="soft"
+        // "Find a part" in the buyer blues: the card points to the buyer side.
+        buttonTone="blue"
         aurora="/landing/cta-aurora.svg"
         cardEdge="border-glass-edge"
       />
