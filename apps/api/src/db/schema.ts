@@ -136,6 +136,50 @@ export const buyerDeliveryAddresses = pgTable(
 );
 
 /**
+ * Mobile numbers a buyer has verified by SMS code (10 Dec 2026), owned by
+ * the auth module. A delivery address can be saved, and used for an order,
+ * only with a number its buyer verified here (when SMS_PROVIDER is on).
+ */
+export const buyerVerifiedPhones = pgTable(
+  "buyer_verified_phones",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    /** "+968" and 8 digits. */
+    phone: text("phone").notNull(),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.phone] })],
+);
+
+/**
+ * One row per verification code sent (10 Dec 2026): the limits (cooldown,
+ * per number and per buyer per day) and the monthly cap are counted from
+ * here, so they hold across restarts. No code is stored (the provider keeps
+ * it). Outcome: "pending" while the provider is called, then "sent" or "failed".
+ */
+export const phoneVerificationSends = pgTable(
+  "phone_verification_sends",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    phone: text("phone").notNull(),
+    outcome: text("outcome").notNull().default("pending"),
+    provider: text("provider").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("phone_verification_sends_user_idx").on(table.userId, table.createdAt),
+    index("phone_verification_sends_phone_idx").on(table.phone, table.createdAt),
+    index("phone_verification_sends_created_idx").on(table.createdAt),
+    check("phone_verification_sends_outcome", sql`${table.outcome} IN ('pending','sent','failed')`),
+  ],
+);
+
+/**
  * Refresh tokens are stored as SHA-256 hashes, never in plain text.
  * A token is used once: refreshing revokes it and issues a new one.
  */
@@ -1350,6 +1394,7 @@ export type NewUserRow = typeof users.$inferInsert;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type PasswordResetTokenRow = typeof passwordResetTokens.$inferSelect;
 export type BuyerDeliveryAddressRow = typeof buyerDeliveryAddresses.$inferSelect;
+export type PhoneVerificationSendRow = typeof phoneVerificationSends.$inferSelect;
 export type EmailVerificationTokenRow = typeof emailVerificationTokens.$inferSelect;
 export type JobRow = typeof jobs.$inferSelect;
 

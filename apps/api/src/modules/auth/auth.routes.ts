@@ -24,6 +24,12 @@ import {
   type VerifyEmailCodeInput,
   addressInputSchema,
   addressParamsSchema,
+  phoneCheckCodeSchema,
+  phoneSendCodeSchema,
+  type PhoneCheckCodeInput,
+  type PhoneCheckCodeResponse,
+  type PhoneSendCodeInput,
+  type PhoneSendCodeResponse,
   type AddressInput,
   type AddressListResponse,
   type AddressResponse,
@@ -36,6 +42,7 @@ import { env } from "../../config/env";
 import { clearRefreshCookie, readCookie, readRefreshCookie, requireSideOrigin, requireTrustedOrigin, setRefreshCookie } from "./auth.cookies";
 import { requireAuth, requireRole } from "./auth.middleware";
 import * as authService from "./auth.service";
+import { checkPhoneCode, sendPhoneCode } from "./phone-verification.service";
 import { finishGoogleSignIn, GOOGLE_FLOW_TTL_MS, GoogleSignInError, startGoogleSignIn } from "./google.service";
 
 /**
@@ -284,6 +291,42 @@ authRouter.delete("/account/addresses/:id", ...addressWrite, validateParams(addr
   await authService.deleteAddress(req.auth!.userId, req.auth!.role, id);
   res.status(204).end();
 });
+
+/**
+ * Mobile verification by SMS code (10 Dec 2026): send a code to a number,
+ * then check it. Buyers only; our origin only; limited per IP and per buyer
+ * here, and per number, per buyer per day and per month in the service.
+ */
+authRouter.post(
+  "/account/phone/send-code",
+  limitByIp({ name: "phone-send:ip", max: 20, windowMs: 60 * MINUTE }),
+  requireTrustedOrigin,
+  requireAuth,
+  requireRole("buyer"),
+  limitByUser({ name: "phone-send:user", max: 8, windowMs: 15 * MINUTE }),
+  validateBody(phoneSendCodeSchema),
+  async (req, res) => {
+    const { phone } = req.body as PhoneSendCodeInput;
+    const body: PhoneSendCodeResponse = await sendPhoneCode(req.auth!.userId, req.auth!.role, phone);
+    res.json(body);
+  },
+);
+
+authRouter.post(
+  "/account/phone/check-code",
+  limitByIp({ name: "phone-check:ip", max: 60, windowMs: 15 * MINUTE }),
+  requireTrustedOrigin,
+  requireAuth,
+  requireRole("buyer"),
+  limitByUser({ name: "phone-check:user", max: 20, windowMs: 15 * MINUTE }),
+  validateBody(phoneCheckCodeSchema),
+  async (req, res) => {
+    const { phone, code } = req.body as PhoneCheckCodeInput;
+    await checkPhoneCode(req.auth!.userId, req.auth!.role, phone, code);
+    const body: PhoneCheckCodeResponse = { phone, verified: true };
+    res.json(body);
+  },
+);
 
 // ---------------------------------------------------------------- Continue with Google (buyers, 3 Dec 2026)
 

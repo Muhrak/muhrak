@@ -350,8 +350,10 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
   if (!buyer) throw notFound(QUOTE_NOT_FOUND);
 
   // One of the buyer's own saved addresses (10 Dec 2026); another buyer's id finds nothing.
-  const delivery = await getAddressForOrder(buyerUserId, input.addressId);
-  if (!delivery) throw badRequest("Choose one of your saved delivery addresses.");
+  const address = await getAddressForOrder(buyerUserId, input.addressId);
+  if (!address) throw badRequest("Choose one of your saved delivery addresses.");
+  if (address.status === "phone_not_verified") throw badRequest("Verify the mobile number of this address first. You can do it from the address card.");
+  const delivery = address.delivery;
 
   // Online payment is phase 2: refused while no gateway is switched on.
   const cash = input.paymentMethod === "cash_on_delivery";

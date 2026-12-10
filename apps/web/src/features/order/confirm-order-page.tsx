@@ -96,14 +96,19 @@ function ConfirmForm({ quote }: { quote: Quote }) {
   const [placing, setPlacing] = useState(false);
   // The buyer's pick (10 Dec 2026); until they pick, the default address (listed first).
   const [picked, setPicked] = useState<string | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [problem, setProblem] = useState<"missing" | "unverified" | null>(null);
   const items = addresses.data?.items ?? [];
   const addressId = picked && items.some((item) => item.id === picked) ? picked : (items[0]?.id ?? null);
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!addressId) {
-      setMissing(true);
+      setProblem("missing");
+      return;
+    }
+    // The server refuses it too; this only saves a round trip.
+    if (addresses.data?.verificationRequired && !items.find((item) => item.id === addressId)?.phoneVerified) {
+      setProblem("unverified");
       return;
     }
     setPlacing(true);
@@ -131,9 +136,15 @@ function ConfirmForm({ quote }: { quote: Quote }) {
           value={addressId}
           onChange={(id) => {
             setPicked(id);
-            setMissing(false);
+            setProblem(null);
           }}
-          error={missing ? "Add a delivery address to confirm the order." : undefined}
+          error={
+            problem === "missing"
+              ? "Add a delivery address to confirm the order."
+              : problem === "unverified" && !items.find((item) => item.id === addressId)?.phoneVerified
+                ? "Verify the mobile number of this address, then confirm the order."
+                : undefined
+          }
         />
       </section>
 

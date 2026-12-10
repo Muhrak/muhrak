@@ -14,10 +14,13 @@ import {
   OMAN_GOVERNORATES,
   omanGovernorateSchema,
   omanLocalDigits,
+  PHONE_NOT_VERIFIED,
   wilayatsOf,
   type Address,
+  type AddressInput,
 } from "@/schemas";
-import { isOmanMobileDigits, LockedCountryInput, Modal, MobileVerifyStatus, OmanPhoneInput, withDialCode } from "@/components/forms/oman";
+import { isOmanMobileDigits, LockedCountryInput, Modal, OmanPhoneInput, withDialCode } from "@/components/forms/oman";
+import { InlineAlert } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { FormError } from "@/features/auth/field";
@@ -28,11 +31,14 @@ import { describedBy, FieldBlock, focusRing, inputClass } from "@/features/selle
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useAddresses, useCreateAddress, useDeleteAddress, useSetDefaultAddress, useUpdateAddress } from "./api";
+import { MobileVerifyStatus, VerifiedMark, VerifyMobileDialog } from "./verify-mobile";
 
 /**
  * A buyer's delivery addresses (developer request, 10 Dec 2026): up to 3,
  * in Oman's format (governorate, wilayat, area, way, house), one the
  * default. Managed on the Account page; picked on the order confirm page.
+ * When SMS verification is on, an address is saved only once its mobile
+ * number is verified by a code (the server refuses it otherwise).
  */
 
 // ---------------------------------------------------------------- the address form (dialog)
@@ -73,21 +79,32 @@ function toForm(address: Address | undefined, fallbackName: string): FormValues 
   };
 }
 
-/** Add or edit one address. `onSaved` gets the saved address (e.g. to select it at checkout). */
+/**
+ * Add or edit one address. `onSaved` gets the saved address (e.g. to select it
+ * at checkout). With SMS verification on, saving an unverified number first
+ * opens the code screens, then saves once the number is verified.
+ */
 export function AddressDialog({ address, onClose, onSaved }: { address?: Address; onClose: () => void; onSaved?: (address: Address) => void }) {
   const user = useCurrentUser("buyer");
   const toast = useToast();
+  const list = useAddresses();
   const create = useCreateAddress();
   const update = useUpdateAddress();
+  const required = list.data?.verificationRequired ?? false;
+  // Numbers known verified: from the saved addresses, plus any verified in this dialog.
+  const [verifiedHere, setVerifiedHere] = useState<string[]>([]);
+  const [verifying, setVerifying] = useState<{ phone: string; then?: AddressInput } | null>(null);
   const form = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: toForm(address, user?.fullName ?? "") });
   const { errors } = form.formState;
   const governorate = omanGovernorateSchema.safeParse(form.watch("governorate"));
   const wilayats = governorate.success ? wilayatsOf(governorate.data) : [];
-  const phoneDigits = form.watch("phone");
+  const phoneDigits = form.watch("phone") ?? "";
+  const phone = isOmanMobileDigits(phoneDigits) ? withDialCode(phoneDigits) : null;
+  const isVerified = (number: string) => verifiedHere.includes(number) || (list.data?.items ?? []).some((item) => item.phone === number && item.phoneVerified);
+  const phoneVerified = phone !== null && isVerified(phone);
   const busy = create.isPending || update.isPending;
 
-  const submit = form.handleSubmit((values) => {
-    const input = addressInputSchema.parse({ ...values, phone: withDialCode(values.phone) });
+  const save = (input: AddressInput) => {
     const done = {
       onSuccess: (saved: Address | void) => {
         if (!saved) return;
@@ -100,11 +117,22 @@ export function AddressDialog({ address, onClose, onSaved }: { address?: Address
           form.setError("root.server", { type: "server", message: error.message });
           return;
         }
+        if (error instanceof ApiError && error.code === PHONE_NOT_VERIFIED) {
+          setVerifiedHere((numbers) => numbers.filter((number) => number !== input.phone));
+          setVerifying({ phone: input.phone, then: input });
+          return;
+        }
         applyApiError(error, form.setError, FIELDS);
       },
     };
     if (address) update.mutate({ id: address.id, input }, done);
     else create.mutate(input, done);
+  };
+
+  const submit = form.handleSubmit((values) => {
+    const input = addressInputSchema.parse({ ...values, phone: withDialCode(values.phone) });
+    if (required && !isVerified(input.phone)) setVerifying({ phone: input.phone, then: input });
+    else save(input);
   });
 
   const field = (name: "label" | "recipientName" | "area" | "way" | "building" | "landmark", label: string, options: { autoComplete: string; maxLength: number; placeholder?: string; hint?: string; optional?: boolean }) => {
@@ -161,15 +189,32 @@ export function AddressDialog({ address, onClose, onSaved }: { address?: Address
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <div className="flex flex-col gap-4 sm:flex-row">
           {field("recipientName", "Recipient name", { autoComplete: "name", maxLength: 80 })}
-          <FieldBlock id="address-phone" label="Mobile number" error={errors.phone?.message}>
+          <FieldBlock
+            id="address-phone"
+            label="Mobile number"
+            error={errors.phone?.message}
+            hint={required && !phoneVerified ? "We text a code to this number to verify it." : undefined}
+          >
             <OmanPhoneInput
               id="address-phone"
               aria-invalid={errors.phone ? true : undefined}
-              aria-describedby={describedBy("address-phone", errors.phone?.message)}
+              aria-describedby={describedBy("address-phone", errors.phone?.message, required && !phoneVerified ? "hint" : undefined)}
               className={inputClass}
               {...form.register("phone")}
             />
-            {isOmanMobileDigits(phoneDigits ?? "") ? <MobileVerifyStatus phone={withDialCode(phoneDigits)} /> : null}
+            {phone && phoneVerified ? (
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-text-body">
+                <VerifiedMark /> Verified
+              </span>
+            ) : phone && required ? (
+              <button
+                type="button"
+                onClick={() => setVerifying({ phone })}
+                className={cn("self-start rounded-sm text-[13px] font-semibold text-side-accent underline-offset-2 hover:underline", focusRing)}
+              >
+                Verify this number
+              </button>
+            ) : null}
           </FieldBlock>
         </div>
         <div className="flex flex-col gap-4 sm:flex-row">
@@ -194,10 +239,22 @@ export function AddressDialog({ address, onClose, onSaved }: { address?: Address
             Cancel
           </button>
           <button type="submit" disabled={busy} className={cn("h-12 rounded-full bg-side-accent px-7 text-[15px] font-semibold text-white hover:opacity-90 disabled:opacity-50", focusRing)}>
-            {busy ? "Saving…" : address ? "Save address" : "Add address"}
+            {busy ? "Saving…" : required && !phoneVerified ? "Verify and save" : address ? "Save address" : "Add address"}
           </button>
         </div>
       </form>
+      {verifying ? (
+        <VerifyMobileDialog
+          phone={verifying.phone}
+          onClose={() => setVerifying(null)}
+          onVerified={(number) => {
+            setVerifiedHere((numbers) => [...numbers, number]);
+            const pending = verifying.then;
+            // Save only if the form still holds the number that was verified.
+            if (pending && withDialCode(form.getValues("phone")) === number) save(pending);
+          }}
+        />
+      ) : null}
     </Modal>
   );
 }
@@ -225,13 +282,13 @@ function AddressHeading({ address }: { address: Address }) {
   );
 }
 
-function Recipient({ address }: { address: Address }) {
+function Recipient({ address, required }: { address: Address; required: boolean }) {
   return (
     <div className="flex flex-col gap-1 text-[14px]">
       <span className="font-medium text-text-strong">{address.recipientName}</span>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-text-body">
         <span className="whitespace-nowrap">{formatOmanMobile(address.phone)}</span>
-        <MobileVerifyStatus phone={address.phone} />
+        <MobileVerifyStatus phone={address.phone} verified={address.phoneVerified} required={required} />
       </span>
     </div>
   );
@@ -269,7 +326,7 @@ export function AddressBook() {
         {items.map((address) => (
           <li key={address.id} className={cn("flex flex-col gap-3 rounded-[18px] border p-4", address.isDefault ? "border-side-accent/40 bg-side-accent/[0.03]" : "border-line")}>
             <AddressHeading address={address} />
-            <Recipient address={address} />
+            <Recipient address={address} required={query.data?.verificationRequired ?? false} />
             <AddressLines address={address} />
             <div className="mt-auto flex flex-wrap gap-x-4 gap-y-2 pt-1">
               <button type="button" onClick={() => setEditing(address)} className={cn(action, "text-text-strong")}>
@@ -344,8 +401,11 @@ export function AddressBook() {
 export function AddressPicker({ value, onChange, error }: { value: string | null; onChange: (id: string) => void; error?: string }) {
   const query = useAddresses();
   const [adding, setAdding] = useState(false);
+  const [verifying, setVerifying] = useState<string | null>(null);
   const items = query.data?.items ?? [];
   const full = items.length >= (query.data?.limit ?? ADDRESS_LIMIT);
+  const required = query.data?.verificationRequired ?? false;
+  const chosen = items.find((item) => item.id === value);
 
   if (query.isPending) return <Spinner label="Loading your addresses" className="py-8" />;
   if (query.isError) {
@@ -387,7 +447,10 @@ export function AddressPicker({ value, onChange, error }: { value: string | null
               <AddressHeading address={address} />
               <span className="flex flex-col gap-0.5 text-[14px]">
                 <span className="font-medium text-text-strong">{address.recipientName}</span>
-                <span className="text-text-body">{formatOmanMobile(address.phone)}</span>
+                <span className="flex items-center gap-1.5 text-text-body">
+                  {formatOmanMobile(address.phone)}
+                  {address.phoneVerified ? <VerifiedMark /> : required ? <span className="text-[12px] font-medium text-text-muted">· Not verified</span> : null}
+                </span>
               </span>
               <AddressLines address={address} />
             </button>
@@ -407,6 +470,20 @@ export function AddressPicker({ value, onChange, error }: { value: string | null
           </button>
         ) : null}
       </div>
+      {required && chosen && !chosen.phoneVerified ? (
+        <InlineAlert
+          tone="warning"
+          size="sm"
+          title="Verify the mobile number of this address to order."
+          action={
+            <button type="button" onClick={() => setVerifying(chosen.phone)} className={cn("rounded-full bg-side-accent px-4 py-2 text-[13px] font-semibold text-white hover:opacity-90", focusRing)}>
+              Verify {formatOmanMobile(chosen.phone)}
+            </button>
+          }
+        >
+          The courier calls this number on delivery.
+        </InlineAlert>
+      ) : null}
       {error ? (
         <p id="address-picker-error" role="alert" className="text-[13px] text-destructive">
           {error}
@@ -418,6 +495,7 @@ export function AddressPicker({ value, onChange, error }: { value: string | null
         </Link>
       ) : null}
       {adding ? <AddressDialog onClose={() => setAdding(false)} onSaved={(address) => onChange(address.id)} /> : null}
+      {verifying ? <VerifyMobileDialog phone={verifying} onClose={() => setVerifying(null)} onVerified={() => undefined} /> : null}
     </div>
   );
 }

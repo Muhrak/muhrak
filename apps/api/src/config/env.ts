@@ -172,12 +172,56 @@ const envSchema = z.object({
     .optional()
     .transform((value) => value || undefined)
     .refine((value) => value === undefined || value.length >= 32, "FAKE_PAYMENT_SECRET must be at least 32 characters"),
+  /**
+   * Mobile number verification by SMS (10 Dec 2026, developer request:
+   * a buyer verifies the mobile of a delivery address before it can be
+   * saved). "none": verification is off (addresses save without it).
+   * "twilio": Twilio Verify sends and checks the code (Muhrak never sees
+   * it). "fake": local runs and tests only (sends nothing; the code is
+   * 000000); refused in production.
+   */
+  SMS_PROVIDER: z.enum(["none", "twilio", "fake"]).default("none"),
+  TWILIO_ACCOUNT_SID: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined)
+    .refine((value) => value === undefined || /^AC[0-9a-f]{32}$/.test(value), "TWILIO_ACCOUNT_SID must start with AC and have 32 hex characters"),
+  /** A Twilio API key (restricted to Verify), not the account's main Auth Token. */
+  TWILIO_API_KEY_SID: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined)
+    .refine((value) => value === undefined || /^SK[0-9a-f]{32}$/.test(value), "TWILIO_API_KEY_SID must start with SK and have 32 hex characters"),
+  TWILIO_API_KEY_SECRET: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined)
+    .refine((value) => value === undefined || value.length >= 32, "TWILIO_API_KEY_SECRET looks too short"),
+  TWILIO_VERIFY_SERVICE_SID: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined)
+    .refine((value) => value === undefined || /^VA[0-9a-f]{32}$/.test(value), "TWILIO_VERIFY_SERVICE_SID must start with VA and have 32 hex characters"),
+  /** The most verification codes sent per calendar month (UTC); past it, sending pauses until next month. */
+  SMS_MONTHLY_CAP: z.coerce.number().int().min(0).max(100000).default(500),
 });
 
 const parsed = envSchema
   .superRefine((value, ctx) => {
     if (value.ADMIN_WEB_ORIGIN && !value.CORS_ORIGINS.includes(value.ADMIN_WEB_ORIGIN)) {
       ctx.addIssue({ code: "custom", path: ["ADMIN_WEB_ORIGIN"], message: "Add ADMIN_WEB_ORIGIN to CORS_ORIGINS too" });
+    }
+    if (value.SMS_PROVIDER === "twilio") {
+      for (const key of ["TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWILIO_VERIFY_SERVICE_SID"] as const) {
+        if (!value[key]) ctx.addIssue({ code: "custom", path: [key], message: "Required when SMS_PROVIDER=twilio" });
+      }
+    }
+    if (value.SMS_PROVIDER === "fake" && value.NODE_ENV === "production") {
+      ctx.addIssue({ code: "custom", path: ["SMS_PROVIDER"], message: "The fake SMS provider (code 000000) is refused in production." });
     }
     if (value.PAYMENT_PROVIDER !== "fake") return;
     if (!value.FAKE_PAYMENT_SECRET) ctx.addIssue({ code: "custom", path: ["FAKE_PAYMENT_SECRET"], message: "Required when PAYMENT_PROVIDER=fake" });

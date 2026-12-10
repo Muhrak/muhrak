@@ -168,7 +168,7 @@ beforeEach(() => {
   vi.mocked(getUsersByIds).mockImplementation(async (ids: string[]) => people.filter((person) => ids.includes(person.id)) as never);
   vi.mocked(lockRfqForOrder).mockResolvedValue("quoted");
   vi.mocked(acceptQuoteForOrder).mockResolvedValue(true);
-  vi.mocked(getAddressForOrder).mockImplementation(async (userId, id) => (userId === BUYER && id === ADDRESS ? SAVED : null));
+  vi.mocked(getAddressForOrder).mockImplementation(async (userId, id) => (userId === BUYER && id === ADDRESS ? { status: "ok" as const, delivery: SAVED } : null));
   vi.mocked(repo.insertOrder).mockImplementation(async (_tx, values) =>
     orderRow({ status: values.status, paymentMethod: values.paymentMethod, paymentDueAt: values.paymentDueAt ?? null, sellerRespondBy: values.sellerRespondBy ?? null, platformFeeAmount: values.platformFeeAmount, sellerAmount: values.sellerAmount }),
   );
@@ -219,6 +219,13 @@ describe("createOrder", () => {
       TX,
       expect.objectContaining({ recipientName: "Misfar", recipientPhone: "+968 9123 4567", addressLine: SAVED.addressLine, deliveryNotes: null }),
     );
+  });
+
+  it("10 Dec 2026: an address whose mobile is not verified is refused (400, nothing written)", async () => {
+    vi.mocked(getAddressForOrder).mockResolvedValueOnce({ status: "phone_not_verified" });
+    await expect(service.createOrder(BUYER, input(), now)).rejects.toMatchObject({ status: 400 });
+    expect(acceptQuoteForOrder).not.toHaveBeenCalled();
+    expect(repo.insertOrder).not.toHaveBeenCalled();
   });
 
   it("10 Dec 2026: an address id that is not this buyer's is refused (400, nothing written)", async () => {

@@ -2,12 +2,13 @@ import type { ChangePasswordInput, LoginInput, Address, AddressInput, AddressLis
 import { endAllSessions } from "./session-state";
 import { env } from "../../config/env";
 import type { BuyerDeliveryAddressRow, UserRow } from "../../db/schema";
-import { ACCOUNT_SUSPENDED, ADDRESS_LIMIT, ADDRESS_LIMIT_REACHED, formatOmanMobile, governorateName, omanGovernorateSchema, PASSWORD_INCORRECT, TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
+import { ACCOUNT_SUSPENDED, ADDRESS_LIMIT, ADDRESS_LIMIT_REACHED, PHONE_NOT_VERIFIED, formatOmanMobile, governorateName, omanGovernorateSchema, PASSWORD_INCORRECT, TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
 import { AppError, badRequest, conflict, emailNotVerified, forbidden, notFound, unauthorized } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { hit, peek, reset, subjectHash, tooManyRequests, type Limit } from "../../shared/rate-limit";
 import { sendAccountExistsEmail, sendPasswordChangedEmail, sendPasswordResetEmail, sendVerifyEmail } from "../notification";
 import * as repo from "./auth.repository";
+import { phoneVerificationRequired } from "./phone-verification.service";
 import { hashPassword, verifyPassword } from "./password";
 import {
   generateEmailCode,
@@ -521,27 +522,30 @@ export async function updateProfile(userId: string, role: Role, input: UpdatePro
 /** The buyer's saved addresses (up to ADDRESS_LIMIT), the default first. Buyers only, their own. */
 export async function listAddresses(userId: string, role: Role): Promise<AddressListResponse> {
   if (role !== "buyer") throw forbidden();
-  const rows = await repo.listBuyerAddresses(userId);
-  return { items: rows.map(toAddress), limit: ADDRESS_LIMIT };
+  const [rows, verified] = await Promise.all([repo.listBuyerAddresses(userId), repo.listVerifiedPhones(userId)]);
+  return { items: rows.map((row) => toAddress(row, verified.has(row.phone))), limit: ADDRESS_LIMIT, verificationRequired: phoneVerificationRequired() };
 }
 
 /** Add an address. The first one becomes the default. Refused (409) once the buyer has ADDRESS_LIMIT. */
 export async function createAddress(userId: string, role: Role, input: AddressInput, now = new Date()): Promise<Address> {
   if (role !== "buyer") throw forbidden();
   await requireBuyer(userId);
+  await requireVerifiedPhone(userId, input.phone);
   const row = await repo.withBuyerAddressLock(userId, async (tx) => {
     const existing = await repo.listBuyerAddresses(userId, tx);
     if (existing.length >= ADDRESS_LIMIT) throw new AppError(409, ADDRESS_LIMIT_REACHED, `You can save up to ${ADDRESS_LIMIT} addresses. Remove one to add another.`);
     return repo.insertBuyerAddress(tx, userId, addressValues(input), existing.length === 0, now);
   });
-  return toAddress(row);
+  return toAddress(row, await repo.isPhoneVerified(userId, row.phone));
 }
 
 export async function updateAddress(userId: string, role: Role, id: string, input: AddressInput, now = new Date()): Promise<Address> {
   if (role !== "buyer") throw forbidden();
+  if (!(await repo.findBuyerAddress(userId, id))) throw notFound("Address not found");
+  await requireVerifiedPhone(userId, input.phone);
   const row = await repo.withBuyerAddressLock(userId, (tx) => repo.updateBuyerAddress(tx, userId, id, addressValues(input), now));
   if (!row) throw notFound("Address not found");
-  return toAddress(row);
+  return toAddress(row, await repo.isPhoneVerified(userId, row.phone));
 }
 
 /** Make one of the buyer's addresses the default (the one picked first at checkout). */
@@ -553,7 +557,7 @@ export async function setDefaultAddress(userId: string, role: Role, id: string, 
     return repo.findBuyerAddress(userId, id, tx);
   });
   if (!row) throw notFound("Address not found");
-  return toAddress(row);
+  return toAddress(row, await repo.isPhoneVerified(userId, row.phone));
 }
 
 /**
@@ -579,16 +583,28 @@ export async function deleteAddress(userId: string, role: Role, id: string, now 
  * For the order module: one of the buyer's own saved addresses, as the
  * delivery lines an order copies. Null when the id is not this buyer's.
  */
-export async function getAddressForOrder(userId: string, id: string): Promise<{ recipientName: string; phone: string; addressLine: string; notes: string | null } | null> {
+export type AddressForOrder =
+  | { status: "ok"; delivery: { recipientName: string; phone: string; addressLine: string; notes: string | null } }
+  | { status: "phone_not_verified" };
+
+export async function getAddressForOrder(userId: string, id: string): Promise<AddressForOrder | null> {
   const row = await repo.findBuyerAddress(userId, id);
   if (!row) return null;
+  // Its mobile must be verified (when verification is on), like when the address is saved.
+  if (phoneVerificationRequired() && !(await repo.isPhoneVerified(userId, row.phone))) return { status: "phone_not_verified" };
   const governorate = omanGovernorateSchema.safeParse(row.governorate);
-  return {
+  return { status: "ok", delivery: {
     recipientName: row.recipientName,
     phone: formatOmanMobile(row.phone),
     addressLine: [row.building, row.way, row.area, row.wilayat, governorate.success ? governorateName(governorate.data) : row.governorate].filter(Boolean).join(", "),
     notes: row.landmark,
-  };
+  } };
+}
+
+/** An address can be saved only with a mobile this buyer verified by SMS code (when verification is on). */
+async function requireVerifiedPhone(userId: string, phone: string): Promise<void> {
+  if (!phoneVerificationRequired()) return;
+  if (!(await repo.isPhoneVerified(userId, phone))) throw new AppError(400, PHONE_NOT_VERIFIED, "Verify this mobile number with the SMS code before saving the address.");
 }
 
 async function requireBuyer(userId: string): Promise<void> {
@@ -610,7 +626,7 @@ function addressValues(input: AddressInput): repo.AddressValues {
   };
 }
 
-function toAddress(row: BuyerDeliveryAddressRow): Address {
+function toAddress(row: BuyerDeliveryAddressRow, phoneVerified: boolean): Address {
   return {
     id: row.id,
     label: row.label,
@@ -623,6 +639,7 @@ function toAddress(row: BuyerDeliveryAddressRow): Address {
     building: row.building,
     landmark: row.landmark,
     isDefault: row.isDefault,
+    phoneVerified,
     updatedAt: row.updatedAt.toISOString(),
   };
 }

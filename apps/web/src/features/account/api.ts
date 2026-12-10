@@ -6,6 +6,8 @@ import {
   addressResponseSchema,
   authResponseSchema,
   meResponseSchema,
+  phoneCheckCodeResponseSchema,
+  phoneSendCodeResponseSchema,
   type Address,
   type AddressInput,
   type ChangePasswordInput,
@@ -96,6 +98,26 @@ export function useSetDefaultAddress() {
 
 export function useDeleteAddress() {
   return useAddressMutation((id: string) => authedRequestNoContent("buyer", `/v1/auth/account/addresses/${encodeURIComponent(id)}`, { method: "DELETE" }));
+}
+
+// ---------------------------------------------------------------- buyer: mobile verification by SMS code (10 Dec 2026)
+
+/** Ask for a 6-digit code by SMS to an Oman mobile ("+968XXXXXXXX"). */
+export function useSendPhoneCode() {
+  return useMutation({
+    mutationFn: (phone: string) => authedRequest("buyer", "/v1/auth/account/phone/send-code", phoneSendCodeResponseSchema, { method: "POST", body: { phone } }),
+  });
+}
+
+/** Check the code; a right one marks the number verified, so the address list (its "verified" marks) reloads. */
+export function useCheckPhoneCode() {
+  const session = useSession("buyer");
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { phone: string; code: string }) =>
+      authedRequest("buyer", "/v1/auth/account/phone/check-code", phoneCheckCodeResponseSchema, { method: "POST", body: input }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: addressesKey(session?.user.id) }),
+  });
 }
 
 /** Email a password reset link to the signed-in account's own email (for "I forgot my current password"). */

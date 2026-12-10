@@ -1991,12 +1991,29 @@ Tests: `auth/saved-address.test.ts` (wrong side, admin, validation).
   text; the server copies that buyer's own address into the order (another
   buyer's id: 400). The order keeps its own copy. `GET
   /v1/buyer/orders/last-delivery` is no longer used by the web app.
-- **Mobile verification: UI only.** "Not verified · Verify" next to each
-  address phone opens the verification screens (send code, 6-digit entry);
-  it says SMS is not switched on yet, sends nothing, and never marks a
-  number verified. Real verification waits for the SMS provider (Twilio
-  Verify recommended: WhatsApp first, SMS fallback; Oman sender ID needs
-  registration).
+- **Mobile verification by SMS (Twilio Verify, SMS only; developer
+  request, 10 Dec 2026).** A buyer can save a delivery address only after
+  verifying its mobile number with a 6-digit SMS code, and an order cannot
+  use an address whose mobile is not verified (both refused by the API:
+  400 `phone_not_verified`). Flow: in the address form, "Verify and save"
+  (or "Verify this number") opens the code screens; once the code is right
+  the address saves. The checkout picker marks unverified addresses and
+  offers "Verify" for the chosen one. API `POST
+  /v1/auth/account/phone/send-code` and `…/check-code` (buyers only,
+  trusted origin, rate-limited per IP and per user). Twilio holds and
+  checks the code (we store none); `providers/twilio-verify.ts` is plain
+  fetch with an API key. Limits, counted in `phone_verification_sends`
+  under the user-row lock: one code per number per 60 s, 5 per number and
+  10 per buyer per 24 h, and `SMS_MONTHLY_CAP` (default 500) sends a month
+  for everyone, after which sending pauses (503). A verified number is
+  stored per buyer (`buyer_verified_phones`, migration 0041): one buyer
+  verifying a number does not verify it for another. Logs mask the number.
+  Env: `SMS_PROVIDER` = `none` (verification off, addresses save without
+  it), `twilio` (needs `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`,
+  `TWILIO_API_KEY_SECRET`, `TWILIO_VERIFY_SERVICE_SID`) or `fake` (local
+  only, code always 000000, refused in production). Open: Oman sender ID
+  registration with Twilio (without it delivery to Oman is best effort);
+  Twilio Geo permissions set to Oman only.
 - **Country locked to Oman** in every form (Garage post, quote request,
   seller company profile, address): shown as a locked "Oman" field. The API
   and database still accept the six GCC countries. `lib/market.ts` removed.

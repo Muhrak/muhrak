@@ -59,12 +59,19 @@ export const addressSchema = z.object({
   building: z.string(),
   landmark: z.string().nullable(),
   isDefault: z.boolean(),
+  /** The buyer verified this mobile by SMS code (10 Dec 2026). */
+  phoneVerified: z.boolean(),
   updatedAt: z.string(),
 });
 export type Address = z.infer<typeof addressSchema>;
 
 /** GET /v1/auth/account/addresses: the default first, then oldest first. */
-export const addressListResponseSchema = z.object({ items: z.array(addressSchema), limit: z.number().int() });
+export const addressListResponseSchema = z.object({
+  items: z.array(addressSchema),
+  limit: z.number().int(),
+  /** True when an address's mobile must be verified by SMS code before it can be saved or used for an order. */
+  verificationRequired: z.boolean(),
+});
 export type AddressListResponse = z.infer<typeof addressListResponseSchema>;
 
 export const addressResponseSchema = z.object({ address: addressSchema });
@@ -74,3 +81,34 @@ export const addressParamsSchema = z.object({ id: z.string().uuid() });
 
 /** Error code when a buyer already has the most addresses allowed. */
 export const ADDRESS_LIMIT_REACHED = "address_limit_reached";
+
+// ---------------------------------------------------------------- mobile verification by SMS code (10 Dec 2026)
+
+/** POST /v1/auth/account/phone/send-code */
+export const phoneSendCodeSchema = z.object({ phone: omanMobileSchema });
+export type PhoneSendCodeInput = z.infer<typeof phoneSendCodeSchema>;
+
+/** POST /v1/auth/account/phone/check-code */
+export const phoneCheckCodeSchema = z.object({
+  phone: omanMobileSchema,
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
+});
+export type PhoneCheckCodeInput = z.infer<typeof phoneCheckCodeSchema>;
+
+/** "sent": a code is on its way; "verified": this number was already verified (nothing sent). */
+export const phoneSendCodeResponseSchema = z.object({
+  status: z.enum(["sent", "verified"]),
+  /** Seconds before another code can be sent to this number. */
+  resendAfterSeconds: z.number().int(),
+});
+export type PhoneSendCodeResponse = z.infer<typeof phoneSendCodeResponseSchema>;
+
+export const phoneCheckCodeResponseSchema = z.object({ phone: z.string(), verified: z.literal(true) });
+export type PhoneCheckCodeResponse = z.infer<typeof phoneCheckCodeResponseSchema>;
+
+/** Error codes of the verification flow. */
+export const PHONE_NOT_VERIFIED = "phone_not_verified";
+export const PHONE_CODE_INCORRECT = "phone_code_incorrect";
+export const PHONE_CODE_EXPIRED = "phone_code_expired";
+export const PHONE_VERIFICATION_OFF = "phone_verification_off";
+export const SMS_UNAVAILABLE = "sms_unavailable";

@@ -19,9 +19,13 @@ vi.mock("./auth.repository", () => ({
   updateBuyerAddress: vi.fn(),
   setDefaultBuyerAddress: vi.fn(),
   deleteBuyerAddress: vi.fn(),
+  listVerifiedPhones: vi.fn(async () => new Set<string>()),
+  isPhoneVerified: vi.fn(async () => true),
 }));
 
 const repo = await import("./auth.repository");
+const { setSmsProviderForTests } = await import("./sms-provider");
+const { fakeSmsProvider } = await import("./providers/fake-sms");
 const { createAddress, deleteAddress, getAddressForOrder, listAddresses, setDefaultAddress, updateAddress } = await import("./auth.service");
 const { addressInputSchema, formatOmanMobile, omanMobileSchema } = await import("../../schemas");
 
@@ -67,6 +71,8 @@ function row(id: string, extra: Partial<BuyerDeliveryAddressRow> = {}): BuyerDel
 
 beforeEach(() => {
   vi.clearAllMocks();
+  setSmsProviderForTests(null);
+  vi.mocked(repo.isPhoneVerified).mockResolvedValue(true);
   vi.mocked(repo.findUserById).mockResolvedValue(buyer);
   vi.mocked(repo.insertBuyerAddress).mockImplementation(async (_tx, _user, _values, isDefault) => row(A1, { isDefault }));
 });
@@ -103,16 +109,17 @@ describe("buyer delivery addresses", () => {
     vi.mocked(repo.listBuyerAddresses).mockResolvedValue([row(A1, { isDefault: true })]);
     const result = await listAddresses(BUYER, "buyer");
     expect(repo.listBuyerAddresses).toHaveBeenCalledWith(BUYER);
-    expect(result).toMatchObject({ limit: 3, items: [{ id: A1, isDefault: true, phone: "+96891234567" }] });
+    expect(result).toMatchObject({ limit: 3, verificationRequired: false, items: [{ id: A1, isDefault: true, phone: "+96891234567", phoneVerified: false }] });
   });
 
   it("another buyer's address id: update, default and delete all answer 404 and change nothing", async () => {
     vi.mocked(repo.updateBuyerAddress).mockResolvedValue(undefined);
     vi.mocked(repo.findBuyerAddress).mockResolvedValue(undefined);
+    setSmsProviderForTests(fakeSmsProvider);
     await expect(updateAddress(BUYER, "buyer", A2, parsed(), NOW)).rejects.toMatchObject({ status: 404 });
     await expect(setDefaultAddress(BUYER, "buyer", A2, NOW)).rejects.toMatchObject({ status: 404 });
     await expect(deleteAddress(BUYER, "buyer", A2, NOW)).rejects.toMatchObject({ status: 404 });
-    expect(repo.updateBuyerAddress).toHaveBeenCalledWith(TX, BUYER, A2, expect.anything(), NOW);
+    expect(repo.updateBuyerAddress).not.toHaveBeenCalled();
     expect(repo.setDefaultBuyerAddress).not.toHaveBeenCalled();
     expect(repo.deleteBuyerAddress).not.toHaveBeenCalled();
   });
@@ -152,13 +159,54 @@ describe("buyer delivery addresses", () => {
   it("for an order: the buyer's own address as delivery lines; someone else's id gives null", async () => {
     vi.mocked(repo.findBuyerAddress).mockResolvedValueOnce(row(A1, { landmark: "Near the mosque" })).mockResolvedValueOnce(undefined);
     expect(await getAddressForOrder(BUYER, A1)).toEqual({
-      recipientName: "Ali Said",
-      phone: "+968 9123 4567",
-      addressLine: "House 12, Way 3021, Al Khoud 6, As Seeb, Muscat",
-      notes: "Near the mosque",
+      status: "ok",
+      delivery: {
+        recipientName: "Ali Said",
+        phone: "+968 9123 4567",
+        addressLine: "House 12, Way 3021, Al Khoud 6, As Seeb, Muscat",
+        notes: "Near the mosque",
+      },
     });
     expect(await getAddressForOrder(BUYER, A2)).toBeNull();
     expect(repo.findBuyerAddress).toHaveBeenCalledWith(BUYER, A2);
+  });
+});
+
+describe("verified mobile required (SMS verification on)", () => {
+  beforeEach(() => setSmsProviderForTests(fakeSmsProvider));
+
+  it("an address with an unverified mobile cannot be added (400 phone_not_verified, nothing written)", async () => {
+    vi.mocked(repo.isPhoneVerified).mockResolvedValue(false);
+    await expect(createAddress(BUYER, "buyer", parsed(), NOW)).rejects.toMatchObject({ status: 400, code: "phone_not_verified" });
+    expect(repo.isPhoneVerified).toHaveBeenCalledWith(BUYER, "+96891234567");
+    expect(repo.insertBuyerAddress).not.toHaveBeenCalled();
+  });
+
+  it("nor changed to an unverified mobile", async () => {
+    vi.mocked(repo.findBuyerAddress).mockResolvedValue(row(A1));
+    vi.mocked(repo.isPhoneVerified).mockResolvedValue(false);
+    await expect(updateAddress(BUYER, "buyer", A1, parsed(), NOW)).rejects.toMatchObject({ status: 400, code: "phone_not_verified" });
+    expect(repo.updateBuyerAddress).not.toHaveBeenCalled();
+  });
+
+  it("a verified mobile: the address is added and marked verified", async () => {
+    vi.mocked(repo.listBuyerAddresses).mockResolvedValue([]);
+    const address = await createAddress(BUYER, "buyer", parsed(), NOW);
+    expect(address.phoneVerified).toBe(true);
+  });
+
+  it("an order cannot use an address whose mobile is not verified", async () => {
+    vi.mocked(repo.findBuyerAddress).mockResolvedValue(row(A1));
+    vi.mocked(repo.isPhoneVerified).mockResolvedValue(false);
+    expect(await getAddressForOrder(BUYER, A1)).toEqual({ status: "phone_not_verified" });
+  });
+
+  it("the list says verification is required and which numbers are verified", async () => {
+    vi.mocked(repo.listBuyerAddresses).mockResolvedValue([row(A1), row(A2, { phone: "+96871234567" })]);
+    vi.mocked(repo.listVerifiedPhones).mockResolvedValue(new Set(["+96891234567"]));
+    const result = await listAddresses(BUYER, "buyer");
+    expect(result.verificationRequired).toBe(true);
+    expect(result.items.map((item) => item.phoneVerified)).toEqual([true, false]);
   });
 });
 

@@ -1,7 +1,9 @@
-import { and, desc, eq, getTableColumns, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db/client";
 import {
   buyerDeliveryAddresses,
+  buyerVerifiedPhones,
+  phoneVerificationSends,
   emailVerificationTokens,
   passwordResetTokens,
   refreshTokens,
@@ -448,4 +450,58 @@ export async function deleteBuyerAddress(tx: Tx, userId: string, id: string): Pr
     .where(and(eq(buyerDeliveryAddresses.id, id), eq(buyerDeliveryAddresses.userId, userId)))
     .returning({ id: buyerDeliveryAddresses.id });
   return rows.length > 0;
+}
+
+// ---------------------------------------------------------------- mobile verification (10 Dec 2026)
+
+export async function listVerifiedPhones(userId: string): Promise<Set<string>> {
+  const rows = await db.select({ phone: buyerVerifiedPhones.phone }).from(buyerVerifiedPhones).where(eq(buyerVerifiedPhones.userId, userId));
+  return new Set(rows.map((row) => row.phone));
+}
+
+export async function isPhoneVerified(userId: string, phone: string, tx: Tx | typeof db = db): Promise<boolean> {
+  const rows = await tx
+    .select({ phone: buyerVerifiedPhones.phone })
+    .from(buyerVerifiedPhones)
+    .where(and(eq(buyerVerifiedPhones.userId, userId), eq(buyerVerifiedPhones.phone, phone)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+export async function markPhoneVerified(userId: string, phone: string, now: Date): Promise<void> {
+  await db.insert(buyerVerifiedPhones).values({ userId, phone, verifiedAt: now }).onConflictDoNothing();
+}
+
+/** Codes sent (or being sent) recently: the last one to this number from anyone, and counts for the limits. */
+export async function recentSends(tx: Tx, userId: string, phone: string, dayStart: Date, monthStart: Date) {
+  const counted = sql`${phoneVerificationSends.outcome} <> 'failed'`;
+  const [row] = await tx
+    .select({
+      lastToPhone: sql<Date | null>`max(${phoneVerificationSends.createdAt}) filter (where ${phoneVerificationSends.phone} = ${phone} and ${counted})`,
+      phoneToday: sql<number>`count(*) filter (where ${phoneVerificationSends.phone} = ${phone} and ${phoneVerificationSends.createdAt} >= ${dayStart} and ${counted})`.mapWith(Number),
+      userToday: sql<number>`count(*) filter (where ${phoneVerificationSends.userId} = ${userId} and ${phoneVerificationSends.createdAt} >= ${dayStart} and ${counted})`.mapWith(Number),
+      month: sql<number>`count(*) filter (where ${counted})`.mapWith(Number),
+    })
+    .from(phoneVerificationSends)
+    .where(gte(phoneVerificationSends.createdAt, monthStart < dayStart ? monthStart : dayStart));
+  return {
+    lastToPhone: row?.lastToPhone ? new Date(row.lastToPhone) : null,
+    phoneToday: row?.phoneToday ?? 0,
+    userToday: row?.userToday ?? 0,
+    month: row?.month ?? 0,
+  };
+}
+
+export async function insertPhoneSend(tx: Tx, values: { userId: string; phone: string; provider: string; at: Date }): Promise<string> {
+  const rows = await tx
+    .insert(phoneVerificationSends)
+    .values({ userId: values.userId, phone: values.phone, provider: values.provider, outcome: "pending", createdAt: values.at })
+    .returning({ id: phoneVerificationSends.id });
+  const row = rows[0];
+  if (!row) throw new Error("Insert into phone_verification_sends returned no row");
+  return row.id;
+}
+
+export async function setPhoneSendOutcome(id: string, outcome: "sent" | "failed"): Promise<void> {
+  await db.update(phoneVerificationSends).set({ outcome }).where(eq(phoneVerificationSends.id, id));
 }
