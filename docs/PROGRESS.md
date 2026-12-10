@@ -1974,9 +1974,11 @@ outline button (`GlowButton` removed); later the same day a black pill
 like the other primary buttons (48 px high, 15 px, no arrow), then (developer:
 "black is not matching") the buyer blues, sky blue to periwinkle, white text.
 **All filled buttons on the buyer landing are buyer blue** (`landing/buttons.ts`
-`buyerFill`, `sections.tsx` `bluePill`): hero "Find a part", the "Compare" card
-button, the "Start selling" card (`Cta page="buyer"`) and "Sign in" / "Log out"
-in the buyer phone menu. Outline buttons and the seller pages stay as they
+`buyerFill`): hero "Find a part", the "Compare" card button and "Sign in" /
+"Log out" in the buyer phone menu. The "Are you a seller?" card's "Start
+selling" is the seller orange (`Cta buttonTone="orange"`, `orangePill`), as
+the card points to the seller side. The landing nav logo is 122 px on phones
+on both sides (was 100). Outline buttons and the seller pages stay as they
 were. **Headline fonts as the "Are you a seller?" card** (same day): regular
 weight, -0.02em, first line ink, second line grey ("from sellers on
 Muhrak.", no bold), grey text under it. Was "Any part. Found." Checked at

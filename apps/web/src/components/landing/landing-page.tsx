@@ -71,7 +71,8 @@ export function LandingPage() {
         aurora="/sell/cta-aurora.svg"
         cardEdge="border-black/11"
         soft
-        page="buyer"
+        // "Start selling" in the seller orange: the card points to the seller side.
+        buttonTone="orange"
       />
       <Footer side="buyer" soft />
     </div>

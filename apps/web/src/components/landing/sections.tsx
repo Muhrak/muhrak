@@ -49,10 +49,9 @@ export const solidPill = cn(
   focus,
 );
 
-/** The buyer blue version of `solidPill`. */
-export const bluePill = cn(
-  "inline-flex items-center rounded-full px-[26px] py-[13px] text-sm leading-[1.3] font-medium",
-  buyerFill,
+/** The seller orange version of `solidPill`. */
+export const orangePill = cn(
+  "inline-flex items-center rounded-full bg-seller-orange px-[26px] py-[13px] text-sm leading-[1.3] font-medium text-white transition-[filter] hover:brightness-105",
   focus,
 );
 
@@ -79,14 +78,14 @@ export function SiteNav({
     <header className={cn("relative z-20 flex items-center px-4 py-5 sm:px-12", className)}>
       {brand ?? (
         <Link href={side === "seller" ? "/sell" : "/"} aria-label="Muhrak home" className={cn("flex rounded-sm", focus)}>
-          {/* Buyer side phones: the logo a little larger (developer request, 10 Dec 2026). */}
+          {/* Phones: the logo a little larger, both sides (developer requests, 10 Dec 2026). */}
           <Image
             src="/auth/muhrak-logo.svg"
             alt="Muhrak"
             width={156.357}
             height={29.8588}
             priority
-            className={cn("h-auto sm:w-[132px]", side === "buyer" ? "w-[122px]" : "w-[100px]")}
+            className="h-auto w-[122px] sm:w-[132px]"
           />
         </Link>
       )}
@@ -383,11 +382,11 @@ export interface CtaContent {
    * The card points to the other side (30 Nov 2026), so it takes that side's tone.
    */
   glow: "soft" | "aurora";
-  /** The page the card sits on: its button takes that page's colour (buyer = blue). */
-  page?: LandingSide;
+  /** The button's colour: black (default), or the seller orange of the side the card points to (developer request, 10 Dec 2026). */
+  buttonTone?: "ink" | "orange";
 }
 
-export function Cta({ heading, text, button, aurora, cardEdge, soft = false, glow, page = "seller" }: CtaContent) {
+export function Cta({ heading, text, button, aurora, cardEdge, soft = false, glow, buttonTone = "ink" }: CtaContent) {
   return (
     <section className={cn("flex flex-col items-center px-4 pb-[120px]", soft ? "bg-white" : "bg-canvas")}>
       <div className={cn("relative h-[360px] w-full max-w-[1160px] overflow-hidden rounded-[24px] border bg-linear-to-b from-white/78 to-white/50", cardEdge)}>
@@ -414,7 +413,7 @@ export function Cta({ heading, text, button, aurora, cardEdge, soft = false, glo
             <span className="block text-ink-tertiary">{heading[1]}</span>
           </h2>
           <p className="mt-4 text-sm leading-[1.3] text-ink-tertiary">{text}</p>
-          <Link href={button.href} className={cn(page === "buyer" ? bluePill : solidPill, "mt-7")}>
+          <Link href={button.href} className={cn(buttonTone === "orange" ? orangePill : solidPill, "mt-7")}>
             {button.label}
           </Link>
         </div>
