@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { BUYER_FAQ } from "./faq-accordion";
@@ -106,12 +105,12 @@ function Hero() {
           Snap a photo and Muhrak AI identifies the part.
           <br className="hidden sm:block" /> Get quotes from verified sellers across Oman.
         </p>
+        {/* Black pill like the site's other primary buttons (developer request, 10 Dec 2026). */}
         <Link
           href={FIND_A_PART}
-          className="group mt-8 inline-flex h-14 items-center justify-center gap-2 rounded-full bg-linear-to-r from-sky-blue to-sky-periwinkle px-8 text-[19px] leading-none font-semibold whitespace-nowrap text-white shadow-[0_14px_32px_-14px_rgba(74,136,193,0.9)] outline-none transition-[filter,transform] hover:brightness-105 focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-px lg:mt-10"
+          className="mt-8 inline-flex h-12 items-center justify-center rounded-full bg-ink px-7 text-[15px] leading-[1.3] font-medium whitespace-nowrap text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50 lg:mt-9"
         >
           Find a part
-          <ArrowRight aria-hidden className="size-[18px] transition-transform group-hover:translate-x-0.5" strokeWidth={2.2} />
         </Link>
       </div>
     </section>

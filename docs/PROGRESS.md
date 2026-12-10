@@ -1968,9 +1968,10 @@ words and the button changed; the soft blue glow stays. An italic Albert
 Sans line in the buyer blues ("AI-powered spare parts marketplace"),
 headline "Find any spare part / from sellers on **Muhrak**" (84 px desktop,
 ink, "Muhrak" bold), one line "Snap a photo and Muhrak AI identifies the
-part. Get quotes from verified sellers across Oman.", and a filled blue
-"Find a part →" button (sky blue to periwinkle) instead of the glowing
-outline button (`GlowButton` removed). Was "Any part. Found." Checked at
+part. Get quotes from verified sellers across Oman.", and a
+"Find a part" button instead of the glowing
+outline button (`GlowButton` removed); later the same day a black pill
+like the other primary buttons (48 px high, 15 px, no arrow). Was "Any part. Found." Checked at
 1920, 1440, 1366 and 390. (A new seller hero the same day was reverted
 at the developer's request; `/sell` is unchanged.)
 
