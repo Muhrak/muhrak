@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronDown, Search, X } from "lucide-react";
-import { useState, type KeyboardEvent } from "react";
+import { SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   CONDITION_LABELS,
   PART_SOURCE_LABELS,
@@ -13,7 +13,7 @@ import {
   type ProductPartSource,
 } from "@/schemas";
 import { cn } from "@/lib/utils";
-import { ChipRow, softFocus } from "./soft";
+import { softFocus } from "./soft";
 
 /**
  * Buyer filters (8 Dec 2026) on a store's product list and on Muhrak AI
@@ -34,7 +34,10 @@ const KEYS = { partSource: "type", condition: "cond", availability: "avail", bra
 
 const AVAILABILITY_FILTER_LABELS: Record<ProductAvailability, string> = { in_stock: "In stock", on_order: "Ships in days", on_request: "On request" };
 
-function text(value: string | null, max: number): string | undefined {
+const BRAND_MAX = 60;
+const MAKE_MAX = 40;
+
+function text(value: string | null | undefined, max: number): string | undefined {
   const trimmed = value?.trim().slice(0, max);
   return trimmed ? trimmed : undefined;
 }
@@ -44,8 +47,8 @@ export function readProductFilters(params: URLSearchParams | { get(key: string):
     partSource: productPartSourceSchema.safeParse(params.get(KEYS.partSource)).data,
     condition: productConditionSchema.safeParse(params.get(KEYS.condition)).data,
     availability: productAvailabilitySchema.safeParse(params.get(KEYS.availability)).data,
-    brand: text(params.get(KEYS.brand), 60),
-    make: text(params.get(KEYS.make), 40),
+    brand: text(params.get(KEYS.brand), BRAND_MAX),
+    make: text(params.get(KEYS.make), MAKE_MAX),
   };
 }
 
@@ -69,128 +72,293 @@ export function hasProductFilters(filters: ProductFilterValues): boolean {
   return Object.values(filters).some(Boolean);
 }
 
-const pillClass = cn(
-  "h-9 rounded-full border-0 text-[14px] leading-none font-medium transition-colors",
-  softFocus,
-);
-const idleClass = "bg-black/[0.055] text-ink-secondary hover:bg-black/[0.09]";
-const setClass = "bg-ink text-white hover:bg-ink";
+/** The set filters as removable chips, in the panel's order. */
+function activeChips(value: ProductFilterValues): { field: keyof ProductFilterValues; label: string }[] {
+  const chips: { field: keyof ProductFilterValues; label: string }[] = [];
+  if (value.partSource) chips.push({ field: "partSource", label: PART_SOURCE_LABELS[value.partSource] });
+  if (value.condition) chips.push({ field: "condition", label: CONDITION_LABELS[value.condition] });
+  if (value.availability) chips.push({ field: "availability", label: AVAILABILITY_FILTER_LABELS[value.availability] });
+  if (value.brand) chips.push({ field: "brand", label: `Brand: ${value.brand}` });
+  if (value.make) chips.push({ field: "make", label: `Make: ${value.make}` });
+  return chips;
+}
 
 /**
- * The filter row (8 Dec 2026, tidied on developer request): small grey pills
- * in the chips' style, each a dropdown with its own chevron or a short text
- * box with a search mark; a set filter turns dark like a selected chip. One
- * row that scrolls sideways without a scrollbar when it does not fit.
+ * The filter bar (developer request, 10 Dec 2026: five pills in a row were
+ * confusing). One "Filters" button opens a small panel with every filter
+ * under its own heading; the choices apply together with "Show results".
+ * The filters in use show under the row as chips with an x, so the buyer
+ * always sees what narrows the list. `leading` (a store's category chips)
+ * shares the row, with the button at its end.
  */
 export function ProductFilterBar({
   value,
   onChange,
+  leading,
   className,
 }: {
   value: ProductFilterValues;
   onChange: (next: ProductFilterValues) => void;
+  leading?: ReactNode;
   className?: string;
 }) {
-  const set = (patch: Partial<ProductFilterValues>) => onChange({ ...value, ...patch });
+  const chips = activeChips(value);
   return (
-    <ChipRow label="Filters" className={className}>
-      <SelectFilter
-        label="Part type"
-        value={value.partSource ?? ""}
-        onChange={(next) => set({ partSource: productPartSourceSchema.safeParse(next).data })}
-        options={productPartSourceSchema.options.map((item) => [item, PART_SOURCE_LABELS[item]])}
-      />
-      <SelectFilter
-        label="Condition"
-        value={value.condition ?? ""}
-        onChange={(next) => set({ condition: productConditionSchema.safeParse(next).data })}
-        options={productConditionSchema.options.map((item) => [item, CONDITION_LABELS[item]])}
-      />
-      <SelectFilter
-        label="Availability"
-        value={value.availability ?? ""}
-        onChange={(next) => set({ availability: productAvailabilitySchema.safeParse(next).data })}
-        options={productAvailabilitySchema.options.map((item) => [item, AVAILABILITY_FILTER_LABELS[item]])}
-      />
-      <TextFilter key={`brand-${value.brand ?? ""}`} label="Brand" max={60} value={value.brand} onCommit={(brand) => set({ brand })} />
-      <TextFilter key={`make-${value.make ?? ""}`} label="Machine make" max={40} value={value.make} onCommit={(make) => set({ make })} />
-      {hasProductFilters(value) ? (
-        <button
-          type="button"
-          onClick={() => onChange({})}
-          className={cn("inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-[14px] font-medium text-ink-tertiary hover:text-ink", softFocus)}
-        >
-          <X aria-hidden className="size-3.5" strokeWidth={2} />
-          Clear all
-        </button>
+    <div className={cn("flex flex-col gap-3", className)}>
+      <div className="flex items-center gap-3">
+        {leading ? <div className="min-w-0 flex-1">{leading}</div> : null}
+        <FiltersButton value={value} onChange={onChange} count={chips.length} align={leading ? "end" : "start"} />
+      </div>
+      {chips.length > 0 ? (
+        <div role="group" aria-label="Filters in use" className="flex flex-wrap items-center gap-2">
+          {chips.map((chip) => (
+            <button
+              key={chip.field}
+              type="button"
+              onClick={() => onChange({ ...value, [chip.field]: undefined })}
+              aria-label={`Remove filter: ${chip.label}`}
+              className={cn(
+                "inline-flex h-8 max-w-full items-center gap-1.5 rounded-full bg-side-accent/10 pr-2.5 pl-3 text-[13px] font-medium text-side-accent transition-colors hover:bg-side-accent/15",
+                softFocus,
+              )}
+            >
+              <span className="truncate">{chip.label}</span>
+              <X aria-hidden className="size-3.5 shrink-0" strokeWidth={2.2} />
+            </button>
+          ))}
+          {chips.length > 1 ? (
+            <button
+              type="button"
+              onClick={() => onChange({})}
+              className={cn("h-8 rounded-full px-2 text-[13px] font-medium text-ink-tertiary underline-offset-4 hover:text-ink hover:underline", softFocus)}
+            >
+              Clear all
+            </button>
+          ) : null}
+        </div>
       ) : null}
-    </ChipRow>
+    </div>
   );
 }
 
-/** A dropdown pill: shows its name until a value is chosen; the first option sets it back to any. */
-function SelectFilter({
-  label,
+/** The button and its panel. The panel edits a draft; nothing changes until "Show results". Escape or a click outside closes it unchanged. */
+function FiltersButton({
   value,
   onChange,
-  options,
+  count,
+  align,
 }: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: [string, string][];
+  value: ProductFilterValues;
+  onChange: (next: ProductFilterValues) => void;
+  count: number;
+  align: "start" | "end";
 }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<ProductFilterValues>(value);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    buttonRef.current?.focus();
+  }
+
+  function toggle() {
+    if (open) return close();
+    setDraft(value); // start from what is applied now
+    setOpen(true);
+  }
+
+  function apply(event: FormEvent) {
+    event.preventDefault();
+    onChange({ ...draft, brand: text(draft.brand, BRAND_MAX), make: text(draft.make, MAKE_MAX) });
+    close();
+  }
+
+  const set = (patch: Partial<ProductFilterValues>) => setDraft((prev) => ({ ...prev, ...patch }));
+
   return (
-    <span className="relative inline-flex shrink-0">
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={cn(pillClass, "cursor-pointer appearance-none pr-8 pl-3.5", value ? setClass : idleClass)}
+    <div ref={rootRef} className="relative shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        className={cn(
+          "inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[14px] leading-none font-medium transition-colors",
+          count > 0 || open ? "bg-ink text-white hover:bg-ink" : "bg-black/[0.055] text-ink-secondary hover:bg-black/[0.09]",
+          softFocus,
+        )}
       >
-        <option value="">{value ? `Any ${label.toLowerCase()}` : label}</option>
-        {options.map(([item, name]) => (
-          <option key={item} value={item}>
-            {name}
-          </option>
-        ))}
-      </select>
-      <ChevronDown aria-hidden strokeWidth={2} className={cn("pointer-events-none absolute top-1/2 right-3 size-3.5 -translate-y-1/2", value ? "text-white/80" : "text-ink-tertiary")} />
-    </span>
+        <SlidersHorizontal aria-hidden className="size-4" strokeWidth={2} />
+        Filters
+        {count > 0 ? (
+          <span className="inline-flex size-5 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-ink">
+            {count}
+            <span className="sr-only"> in use</span>
+          </span>
+        ) : null}
+      </button>
+
+      {open ? (
+        <form
+          id={panelId}
+          role="dialog"
+          aria-label="Filters"
+          onSubmit={apply}
+          className={cn(
+            "absolute top-full z-30 mt-2 flex w-[360px] max-w-[calc(100vw-2rem)] flex-col rounded-[20px] bg-white text-left shadow-[0_18px_44px_-12px_rgba(10,11,18,0.28),inset_0_0_0_1px_rgba(10,11,18,0.08)]",
+            align === "end" ? "right-0" : "left-0",
+          )}
+        >
+          <div className="flex items-center justify-between py-3 pr-3 pl-5">
+            <span className="text-[15px] font-semibold text-ink">Filters</span>
+            <button
+              type="button"
+              aria-label="Close filters"
+              onClick={close}
+              className={cn("flex size-8 items-center justify-center rounded-full text-ink-tertiary hover:bg-black/5 hover:text-ink", softFocus)}
+            >
+              <X aria-hidden className="size-4" strokeWidth={2} />
+            </button>
+          </div>
+
+          <div className="flex max-h-[min(60vh,480px)] flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5">
+            <OptionGroup
+              label="Part type"
+              value={draft.partSource}
+              options={productPartSourceSchema.options.map((item) => [item, PART_SOURCE_LABELS[item]])}
+              onChange={(next) => set({ partSource: productPartSourceSchema.safeParse(next).data })}
+            />
+            <OptionGroup
+              label="Condition"
+              value={draft.condition}
+              options={productConditionSchema.options.map((item) => [item, CONDITION_LABELS[item]])}
+              onChange={(next) => set({ condition: productConditionSchema.safeParse(next).data })}
+            />
+            <OptionGroup
+              label="Availability"
+              value={draft.availability}
+              options={productAvailabilitySchema.options.map((item) => [item, AVAILABILITY_FILTER_LABELS[item]])}
+              onChange={(next) => set({ availability: productAvailabilitySchema.safeParse(next).data })}
+            />
+            <TextField label="Brand" placeholder="e.g. Caterpillar" max={BRAND_MAX} value={draft.brand ?? ""} onChange={(brand) => set({ brand })} />
+            <TextField label="Machine make" placeholder="e.g. Komatsu" max={MAKE_MAX} value={draft.make ?? ""} onChange={(make) => set({ make })} />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-black/[0.07] px-5 py-3">
+            <button
+              type="button"
+              onClick={() => setDraft({})}
+              disabled={!hasProductFilters(draft)}
+              className={cn("h-9 rounded-full px-1 text-[14px] font-medium text-ink-secondary hover:text-ink disabled:pointer-events-none disabled:text-ink-placeholder", softFocus)}
+            >
+              Clear all
+            </button>
+            <button type="submit" className={cn("h-10 rounded-full bg-ink px-5 text-[14px] font-medium text-white hover:bg-ink/90", softFocus)}>
+              Show results
+            </button>
+          </div>
+        </form>
+      ) : null}
+    </div>
   );
 }
 
-/** A short text filter: applied on Enter or on leaving the box, so the list does not reload on every key. */
-function TextFilter({ label, max, value, onCommit }: { label: string; max: number; value: string | undefined; onCommit: (value: string | undefined) => void }) {
-  const [draft, setDraft] = useState(value ?? "");
-  function commit() {
-    const next = text(draft, max);
-    if (next !== value) onCommit(next);
-  }
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      commit();
-    }
-  }
+/** One filter's choices as small chips; clicking the chosen one again sets it back to any. */
+function OptionGroup({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string | undefined;
+  options: [string, string][];
+  onChange: (value: string | undefined) => void;
+}) {
+  const id = useId();
   return (
-    <span className="relative inline-flex shrink-0">
-      <Search aria-hidden strokeWidth={2} className={cn("pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2", value ? "text-white/80" : "text-ink-tertiary")} />
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-2.5">
+      <span id={id} className="text-[13px] font-medium text-ink-tertiary">
+        {label}
+      </span>
+      <div className="flex flex-wrap gap-2">
+        {options.map(([item, name]) => {
+          const on = value === item;
+          return (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? undefined : item)}
+              className={cn(
+                "h-9 rounded-full px-3.5 text-[14px] leading-none font-medium transition-colors",
+                on ? "bg-ink text-white" : "bg-black/[0.055] text-ink-secondary hover:bg-black/[0.09]",
+                softFocus,
+              )}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TextField({
+  label,
+  placeholder,
+  max,
+  value,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  max: number;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-[13px] font-medium text-ink-tertiary">
+        {label}
+      </label>
       <input
-        type="search"
-        aria-label={label}
-        placeholder={label}
+        id={id}
+        type="text"
         maxLength={max}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={onKeyDown}
+        value={value}
+        placeholder={placeholder}
+        autoComplete="off"
+        onChange={(event) => onChange(event.target.value)}
         className={cn(
-          pillClass,
-          "w-[148px] pr-3.5 pl-8 [&::-webkit-search-cancel-button]:hidden",
-          value ? cn(setClass, "placeholder:text-white/60") : cn(idleClass, "placeholder:text-ink-secondary"),
+          "h-10 rounded-[12px] bg-black/[0.045] px-3.5 text-[14px] text-ink outline-none placeholder:text-ink-placeholder focus:bg-white focus:shadow-[inset_0_0_0_1px_rgba(10,11,18,0.18)]",
         )}
       />
-    </span>
+    </div>
   );
 }

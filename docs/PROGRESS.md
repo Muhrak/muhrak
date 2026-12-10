@@ -1952,6 +1952,16 @@ on touch). Category and filter chips use the smaller `Chip size="sm"`. The
 product filter bar (store and Muhrak AI) is now pill dropdowns with their own
 chevron ("Part type", "Condition", "Availability"; dark when set) and text
 pills with a search mark; "Clear all" when any filter is set.
+**Replaced 10 Dec 2026 (developer: five pills in a row were confusing):**
+one **Filters** button (sliders icon, count of filters in use) opens a
+small panel: Part type, Condition and Availability as option chips (click
+the chosen one again for "any"), Brand and Machine make as text boxes;
+"Clear all" and "Show results" apply together (a draft until then; Escape
+or a click outside closes it unchanged). The filters in use show under the
+row as chips with an x, plus "Clear all" when there are two or more. On a
+store's Product list the category chips and the Filters button share one
+row (button at the end). Same URL keys as before. Checked on desktop and
+phone.
 
 **Buyer Account page (10 Dec 2026, developer request).** The buyer's
 profile menu has **Account** above Settings (buyer side only), opening

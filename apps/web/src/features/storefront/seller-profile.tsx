@@ -246,25 +246,27 @@ function Products({
 }) {
   const products = useSellerProducts(seller.id, { category: category || undefined, page, filters });
   const data = products.data;
+  // Categories and the Filters button share one row (developer request, 10 Dec 2026).
+  const categories =
+    seller.categories.length > 1 ? (
+      <ChipRow label="Categories">
+        <Chip size="sm" active={!category} count={seller.productCount} onClick={() => onCategory("")}>
+          All
+        </Chip>
+        {seller.categories.map((item) => (
+          <Chip key={item.id} size="sm" active={category === item.id} count={item.count} onClick={() => onCategory(item.id)}>
+            {item.name}
+          </Chip>
+        ))}
+      </ChipRow>
+    ) : null;
   return (
     <div className="flex flex-col gap-6">
-      {seller.categories.length > 1 || seller.productCount > 1 ? (
-        <div className="flex flex-col gap-3">
-          {seller.categories.length > 1 ? (
-            <ChipRow label="Categories">
-              <Chip size="sm" active={!category} count={seller.productCount} onClick={() => onCategory("")}>
-                All
-              </Chip>
-              {seller.categories.map((item) => (
-                <Chip key={item.id} size="sm" active={category === item.id} count={item.count} onClick={() => onCategory(item.id)}>
-                  {item.name}
-                </Chip>
-              ))}
-            </ChipRow>
-          ) : null}
-          {seller.productCount > 1 ? <ProductFilterBar value={filters} onChange={onFilters} /> : null}
-        </div>
-      ) : null}
+      {seller.productCount > 1 || hasProductFilters(filters) ? (
+        <ProductFilterBar value={filters} onChange={onFilters} leading={categories} />
+      ) : (
+        categories
+      )}
       {products.isPending ? (
         <Spinner label="Loading products" className="py-20" />
       ) : products.isError ? (
