@@ -1977,7 +1977,9 @@ like the other primary buttons (48 px high, 15 px, no arrow), then (developer:
 `buyerFill`, `sections.tsx` `bluePill`): hero "Find a part", the "Compare" card
 button, the "Start selling" card (`Cta page="buyer"`) and "Sign in" / "Log out"
 in the buyer phone menu. Outline buttons and the seller pages stay as they
-were. Was "Any part. Found." Checked at
+were. **Headline fonts as the "Are you a seller?" card** (same day): regular
+weight, -0.02em, first line ink, second line grey ("from sellers on
+Muhrak.", no bold), grey text under it. Was "Any part. Found." Checked at
 1920, 1440, 1366 and 390. (A new seller hero the same day was reverted
 at the developer's request; `/sell` is unchanged.)
 

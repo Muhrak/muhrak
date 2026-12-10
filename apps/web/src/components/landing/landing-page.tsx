@@ -98,13 +98,13 @@ function Hero() {
         <p className="bg-linear-to-r from-sky-blue to-sky-periwinkle bg-clip-text pr-1 font-portal text-[17px] leading-[1.3] font-bold text-transparent italic sm:text-xl lg:text-2xl">
           AI-powered spare parts marketplace
         </p>
-        <h1 className="mx-auto mt-4 max-w-[1100px] text-[40px] leading-[1.04] font-medium tracking-[-0.04em] text-ink sm:text-[60px] lg:mt-[22px] lg:text-[84px]">
-          <span className="block">Find any spare part</span>
-          <span className="block">
-            from sellers on <span className="font-bold">Muhrak</span>
-          </span>
+        {/* Fonts as the "Are you a seller?" card (developer request, 10 Dec 2026): regular weight,
+            first line ink, second line grey, grey text under it. */}
+        <h1 className="mx-auto mt-4 max-w-[1100px] text-[40px] leading-[1.12] font-normal tracking-[-0.02em] sm:text-[60px] lg:mt-[22px] lg:text-[84px]">
+          <span className="block text-ink">Find any spare part</span>
+          <span className="block text-ink-tertiary">from sellers on Muhrak.</span>
         </h1>
-        <p className="mx-auto mt-5 max-w-[640px] text-base leading-[1.5] text-ink-secondary sm:text-lg lg:mt-[26px] lg:text-[19px]">
+        <p className="mx-auto mt-5 max-w-[640px] text-base leading-[1.5] text-ink-tertiary sm:text-lg lg:mt-[26px] lg:text-[19px]">
           Snap a photo and Muhrak AI identifies the part.
           <br className="hidden sm:block" /> Get quotes from verified sellers across Oman.
         </p>
