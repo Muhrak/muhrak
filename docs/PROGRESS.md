@@ -1963,6 +1963,21 @@ store's Product list the category chips and the Filters button share one
 row (button at the end). Same URL keys as before. Checked on desktop and
 phone.
 
+**New seller landing hero (10 Dec 2026, developer request, after a big
+seller platform's hero as reference; Muhrak's own pieces only).** Light,
+so the site nav is unchanged. Seller Centre cards float behind the words
+(Add product with two glass part tiles, a New quote request, Order
+confirmed for cash on delivery), softened by a canvas wash; an italic
+Albert Sans line in the seller gradient ("AI-powered spare parts
+marketplace"); headline "Grow your parts business with buyers on
+**Muhrak**"; one orange "Start selling now" button
+(`components/landing/seller-hero-action.tsx`, was `seller-email-capture`;
+a signed-in seller still gets "Go to Seller Centre"). The email box and
+the seller wordmarks under the hero are gone, with their five fonts; the
+blue and dome glows are gone, the orange glow toned down. Phones and
+tablets: the words, the button and the quote request card. Checked at
+1920, 1440, 1366, 1024 and 390.
+
 **Buyer Account page (10 Dec 2026, developer request).** The buyer's
 profile menu has **Account** above Settings (buyer side only), opening
 `/buyer/account` (`features/account/account-page.tsx`): Profile (name; email

@@ -1,12 +1,11 @@
-import { Bricolage_Grotesque, Familjen_Grotesk, Manrope, Onest, Schibsted_Grotesk } from "next/font/google";
+import { Check, ChevronDown, ImagePlus } from "lucide-react";
 import Image from "next/image";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { SIGNUP_PATH } from "@/features/auth/paths";
 import { cn } from "@/lib/utils";
 import type { FaqItem } from "./faq-accordion";
 import { AiFeature, Benefits, Cta, Faq, Footer, heroUnit, onCanvas, SiteNav, StatsStrip } from "./sections";
-import { SellerHeroAction } from "./seller-email-capture";
-import { SellerHeroGlow } from "./seller-hero-glow";
+import { SellerHeroAction } from "./seller-hero-action";
 
 /**
  * Seller landing page: Figma "Seller – Landing" (node 285:12), converted
@@ -16,13 +15,6 @@ import { SellerHeroGlow } from "./seller-hero-glow";
  * become ink. Layout, sizes, copy and the seller palette (orange #FF5A1F,
  * amber #FF7A2E, burnt orange #C2410C, blue #2B7BD8) follow the frame.
  */
-
-// Fonts of the "Seller logos" wordmarks in the Figma hero.
-const manrope = Manrope({ subsets: ["latin"], weight: "800" });
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: "700" });
-const schibsted = Schibsted_Grotesk({ subsets: ["latin"], weight: "900" });
-const familjen = Familjen_Grotesk({ subsets: ["latin"], weight: "600" });
-const onest = Onest({ subsets: ["latin"], weight: "500" });
 
 const START_SELLING = SIGNUP_PATH.seller;
 
@@ -117,86 +109,175 @@ export function SellerLandingPage() {
   );
 }
 
-// ---------------------------------------------------------------- hero (285:13)
+// ---------------------------------------------------------------- hero
 
 /**
- * Seller wordmarks (Figma "Seller logos", 1120×96 at x 160, y 650), each in
- * its own font, at its Figma position inside the box.
+ * Seller hero (10 Dec 2026, developer request): the layout of a big-platform
+ * seller hero, built only from Muhrak's own pieces. Seller Centre cards
+ * (Add product, a quote request, a confirmed cash order) float behind the
+ * headline, softened by a canvas wash so the words stay readable; an italic
+ * Albert Sans line in the seller gradient; a large headline; one orange
+ * button. Light, so the site nav is unchanged. Phones show the text, the
+ * button and one card. The cards are illustrations of the product, not data.
  */
-const LOGOS: { name: string; font: string; x: number; y: number; tracking?: string }[] = [
-  { name: "GULFLINE", font: manrope.className, x: 57, y: 5, tracking: "0.04em" },
-  { name: "al noor parts", font: bricolage.className, x: 268, y: 7 },
-  { name: "HYDRAX", font: schibsted.className, x: 509, y: 6.5, tracking: "0.02em" },
-  { name: "Petromax", font: familjen.className, x: 737, y: 6 },
-  { name: "Najd Motors", font: onest.className, x: 944, y: 6 },
-  { name: "SEALCO", font: bricolage.className, x: 65, y: 63, tracking: "0.08em" },
-  { name: "Bayan Trading", font: familjen.className, x: 265.5, y: 62 },
-  { name: "TORQ.", font: schibsted.className, x: 524, y: 62.5 },
-  { name: "oasis fleet", font: onest.className, x: 731, y: 62 },
-  { name: "DELTA·PARTS", font: manrope.className, x: 932.5, y: 61, tracking: "0.03em" },
-];
-
 function Hero() {
   return (
-    // Phones and tablets: full-screen hero with the mobile bands in the seller palette.
-    // Desktop (lg+): the Figma frame, 820 px high.
-    // Desktop: as tall as the screen, at most the Figma 820 px. On shorter screens the
-    // spacing, headline, logo wall and glows shrink with --hv / --uy so the whole hero
-    // fits on the first screen; at 820 px+ every value is the exact Figma one.
     <section
-      className="relative flex min-h-[100svh] flex-col bg-canvas lg:block lg:h-[min(820px,max(640px,100svh))] lg:min-h-0 lg:[--hv:calc((100svh-84px)/736)] lg:[--uy:min(1px,calc(100svh/820))]"
+      className="relative flex min-h-[100svh] flex-col overflow-hidden bg-canvas lg:h-[min(820px,max(640px,100svh))] lg:min-h-0 lg:[--hv:calc((100svh-84px)/736)] lg:[--uy:min(1px,calc(100svh/820))]"
       style={{ "--ux": heroUnit["--ux" as keyof typeof heroUnit] } as CSSProperties}
     >
-      {/* Phones and tablets: the desktop glows laid out for a tall screen (shared with the seller menu and login). */}
-      <SellerHeroGlow className="lg:hidden" />
-      {/*
-        Desktop decorations at their Figma positions (each SVG includes its
-        blur margin): orange 1840×620 at (-200,360), amber 1200×300 at
-        (120,560), blue 520×620 at (1180,40), blue-left 420×360 at (-120,640),
-        then the dome 1080×760 at (180,-260), light canvas instead of dark.
-      */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block">
-        <Image src="/sell/hero-glow-orange.svg" alt="" width={2180} height={960} priority className="absolute max-w-none" style={onCanvas(-370, 190, 2180, 960)} />
-        <Image src="/sell/hero-glow-amber.svg" alt="" width={1440} height={540} priority className="absolute max-w-none" style={onCanvas(0, 440, 1440, 540)} />
-        <Image src="/sell/hero-glow-blue.svg" alt="" width={860} height={960} priority className="absolute max-w-none" style={onCanvas(1010, -130, 860, 960)} />
-        <Image src="/sell/hero-glow-blue-left.svg" alt="" width={740} height={680} priority className="absolute max-w-none" style={onCanvas(-280, 480, 740, 680)} />
-        <Image src="/sell/hero-dome.svg" alt="" width={1300} height={980} priority className="absolute max-w-none" style={onCanvas(70, -370, 1300, 980)} />
+      {/* Warm seller light, low and soft (the old hero's glows, toned down). */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 hidden opacity-55 lg:block">
+        <Image src="/sell/hero-glow-orange.svg" alt="" width={2180} height={960} priority className="absolute max-w-none" style={onCanvas(-370, 330, 2180, 960)} />
       </div>
+
+      {/* Desktop: the Seller Centre scene, anchored to the sides of a 1440 px stage. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 hidden select-none lg:block">
+        <div className="absolute top-[11%] left-[max(-20px,calc(50%-700px))] w-[330px] rotate-[-4deg]">
+          <QuoteRequestCard />
+        </div>
+        <div className="absolute top-[70%] left-[max(20px,calc(50%-610px))] w-[300px] rotate-[2deg]">
+          <OrderCard />
+        </div>
+        <div className="absolute top-[55%] right-[max(-260px,calc(50%-840px))] w-[480px] rotate-[3deg]">
+          <AddProductCard />
+        </div>
+      </div>
+
+      {/* Canvas wash: clears the middle for the words, fades the cards into the page. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 hidden lg:block"
+        style={{
+          background:
+            "radial-gradient(ellipse 36% 40% at 50% 50%, var(--color-canvas) 0%, color-mix(in srgb, var(--color-canvas) 94%, transparent) 50%, color-mix(in srgb, var(--color-canvas) 45%, transparent) 80%, color-mix(in srgb, var(--color-canvas) 12%, transparent) 100%), linear-gradient(to bottom, transparent 70%, color-mix(in srgb, var(--color-canvas) 70%, transparent) 100%)",
+        }}
+      />
 
       <SiteNav side="seller" />
 
-      {/* Figma y positions: eyebrow 170, headline 212, text 400, email 488, note 566, logos 650 (nav is 84 px). */}
-      <div className="relative flex flex-1 flex-col items-center justify-center px-4 pb-[8svh] text-center lg:block lg:pt-[min(86px,calc(86*var(--hv)))] lg:pb-0">
-        <p className="hidden text-[13px] leading-[1.3] tracking-[0.06em] text-[rgba(74,77,89,0.9)] sm:block">SELL ON OMAN’S SPARE PARTS MARKETPLACE</p>
-        <h1 className="mx-auto max-w-[1000px] sm:mt-6 bg-linear-to-b from-ink via-[#292b36] via-55% to-[#737585] bg-clip-text text-[40px] leading-none font-medium tracking-[-0.04em] text-transparent max-sm:text-[36px] max-sm:leading-[1.05] sm:text-[56px] lg:mt-[min(25px,calc(25*var(--hv)))] lg:text-[min(80px,calc(80*var(--hv)))]">
-          <span className="block">Grow your parts business,</span>
-          <span className="block">sell across Oman.</span>
-        </h1>
-        <p className="mx-auto mt-6 max-w-[760px] text-base leading-[1.5] text-ink-secondary lg:mt-[min(28px,calc(28*var(--hv)))] lg:text-[17px]">
-          Workshops, fleets and contractors search Muhrak for parts every day.
-          {/* Phones: the first sentence only. */}
-          <br className="hidden sm:block" /> <span className="hidden sm:inline">One seller account puts your store in front of them.</span>
+      <div className="relative flex flex-1 flex-col items-center justify-center px-5 pb-[6svh] text-center lg:pb-[min(40px,calc(40*var(--hv)))]">
+        <p className="bg-seller-gradient bg-clip-text pr-1 font-portal text-[17px] leading-[1.3] font-bold text-transparent italic sm:text-xl lg:text-[min(24px,calc(24*var(--hv)))]">
+          AI-powered spare parts marketplace
         </p>
-        <SellerHeroAction className="mx-auto mt-8 lg:mt-[min(37px,calc(37*var(--hv)))]" />
-        <p className="mt-5 hidden text-[13px] leading-[1.3] text-ink-tertiary sm:block lg:mt-[min(20px,calc(20*var(--hv)))]">No listing fees · Free seller dashboard · Live in 24 hours</p>
+        <h1 className="mx-auto mt-4 max-w-[1100px] text-[40px] leading-[1.04] font-medium tracking-[-0.04em] text-ink sm:text-[60px] lg:mt-[min(22px,calc(22*var(--hv)))] lg:text-[min(84px,calc(84*var(--hv)))]">
+          <span className="block">Grow your parts business</span>
+          <span className="block">
+            with buyers on <span className="font-bold">Muhrak</span>
+          </span>
+        </h1>
+        <p className="mx-auto mt-5 max-w-[640px] text-base leading-[1.5] text-ink-secondary sm:text-lg lg:mt-[min(26px,calc(26*var(--hv)))] lg:text-[19px]">
+          One free seller account. Quote requests from Muhrak AI.
+          <br className="hidden sm:block" /> Turn your local stock into orders across Oman.
+        </p>
+        <SellerHeroAction className="mt-8 lg:mt-[min(40px,calc(40*var(--hv)))]" />
 
-        {/* Desktop: wordmarks at their Figma positions. */}
-        <div aria-label="Sellers on Muhrak" className="relative mx-auto mt-[min(67px,calc(67*var(--hv)))] hidden h-[min(96px,calc(96*var(--hv)))] w-[1120px] text-[min(22px,calc(22*var(--hv)))] leading-[1.3] text-ink/90 lg:block">
-          {LOGOS.map((logo) => (
-            <span key={logo.name} className={cn("absolute whitespace-nowrap", logo.font)} style={{ left: logo.x, top: `min(${logo.y}px, calc(${logo.y} * var(--hv)))`, letterSpacing: logo.tracking }}>
-              {logo.name}
-            </span>
-          ))}
-        </div>
-        {/* Tablets: the first nine in a 3×3 grid (no name alone on a row). Phones: the first four. */}
-        <div aria-label="Sellers on Muhrak" className="mt-10 grid w-full max-w-[520px] grid-cols-2 gap-x-6 gap-y-4 text-lg leading-[1.3] text-ink/90 sm:grid-cols-3 lg:hidden">
-          {LOGOS.map((logo, index) => (
-            <span key={logo.name} className={cn("whitespace-nowrap", index >= 4 && "max-sm:hidden", index >= 9 && "hidden", logo.font)} style={{ letterSpacing: logo.tracking }}>
-              {logo.name}
-            </span>
-          ))}
+        {/* Phones and tablets: one card under the button, so the scene still reads. */}
+        <div aria-hidden className="pointer-events-none mt-12 w-full max-w-[330px] rotate-[-2deg] select-none lg:hidden">
+          <QuoteRequestCard />
         </div>
       </div>
     </section>
+  );
+}
+
+const heroCard = "rounded-[20px] bg-white p-5 text-left shadow-[0_0_0_1px_rgba(10,11,18,0.06),0_24px_48px_-24px_rgba(10,11,18,0.28)]";
+
+/** Seller Centre "Add product", filled in. */
+function AddProductCard() {
+  return (
+    <div className={cn(heroCard, "p-6")}>
+      <div className="flex items-center justify-between">
+        <span className="text-[17px] font-semibold text-ink">Add product</span>
+        <span className="rounded-full bg-black/[0.05] px-2.5 py-1 text-[12px] font-medium text-ink-tertiary">Draft</span>
+      </div>
+      <div className="mt-5 flex gap-2.5">
+        <PartTile src="/landing/glass-gear-light.png" />
+        <PartTile src="/landing/glass-piston-light.png" />
+        <span className="flex size-[68px] items-center justify-center rounded-[14px] border border-dashed border-black/15 text-ink-placeholder">
+          <ImagePlus className="size-5" strokeWidth={1.6} />
+        </span>
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-4">
+        <FakeField label="Part name" className="col-span-2">
+          Hydraulic pump
+        </FakeField>
+        <FakeField label="Category" select>
+          Hydraulics
+        </FakeField>
+        <FakeField label="Condition" select>
+          New
+        </FakeField>
+        <FakeField label="Price">
+          <span>145.000</span>
+          <span className="ml-auto text-ink-tertiary">OMR</span>
+        </FakeField>
+        <FakeField label="Availability" select>
+          In stock
+        </FakeField>
+      </div>
+      <div className="mt-6 flex justify-end">
+        <span className="rounded-full bg-seller-orange px-5 py-2.5 text-[14px] font-semibold text-white">Publish</span>
+      </div>
+    </div>
+  );
+}
+
+/** A quote request as it arrives in the RFQ Inbox. */
+function QuoteRequestCard() {
+  return (
+    <div className={heroCard}>
+      <div className="flex items-center gap-2 text-[13px] font-medium text-seller-orange">
+        <span className="size-2 rounded-full bg-seller-orange" />
+        New quote request
+      </div>
+      <div className="mt-3.5 flex items-center gap-3.5">
+        <PartTile src="/landing/glass-bearing-light.png" />
+        <div className="min-w-0">
+          <p className="truncate text-[16px] font-semibold text-ink">Track roller</p>
+          <p className="mt-0.5 truncate text-[13px] text-ink-tertiary">Excavator · Qty 4</p>
+          <p className="mt-0.5 truncate text-[13px] text-ink-tertiary">Sohar · needed in 3 days</p>
+        </div>
+      </div>
+      <div className="mt-4 flex gap-2">
+        <span className="flex-1 rounded-full bg-ink py-2.5 text-center text-[14px] font-semibold text-white">Send quote</span>
+        <span className="rounded-full bg-black/[0.05] px-4 py-2.5 text-[14px] font-medium text-ink-secondary">Chat</span>
+      </div>
+    </div>
+  );
+}
+
+/** An order confirmed for cash on delivery. */
+function OrderCard() {
+  return (
+    <div className={cn(heroCard, "flex items-center gap-3.5 py-4")}>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success/12 text-success">
+        <Check className="size-5" strokeWidth={2.4} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[15px] font-semibold text-ink">Order confirmed</p>
+        <p className="mt-0.5 text-[13px] text-ink-tertiary">Cash on delivery · 145.000 OMR</p>
+      </div>
+    </div>
+  );
+}
+
+function PartTile({ src }: { src: string }) {
+  return (
+    <span className="relative size-[68px] shrink-0 overflow-hidden rounded-[14px] border border-black/8 bg-linear-to-b from-white to-[#f1f1f5]">
+      <Image src={src} alt="" fill sizes="68px" className="object-contain p-1.5" />
+    </span>
+  );
+}
+
+function FakeField({ label, select, className, children }: { label: string; select?: boolean; className?: string; children: ReactNode }) {
+  return (
+    <div className={className}>
+      <p className="text-[12px] font-medium text-ink-tertiary">{label}</p>
+      <div className="mt-1.5 flex h-10 items-center gap-2 rounded-[10px] bg-black/[0.04] px-3 text-[14px] text-ink">
+        {children}
+        {select ? <ChevronDown className="ml-auto size-4 text-ink-tertiary" strokeWidth={2} /> : null}
+      </div>
+    </div>
   );
 }
