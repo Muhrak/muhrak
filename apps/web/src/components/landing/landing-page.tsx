@@ -1,5 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
+import { buyerFill } from "./buttons";
 import { BUYER_FAQ } from "./faq-accordion";
 import { SoftGlow } from "./soft-glow";
 import { AiFeature, Benefits, Cta, Faq, Footer, heroUnit, SiteNav, StatsStrip } from "./sections";
@@ -69,6 +71,7 @@ export function LandingPage() {
         aurora="/sell/cta-aurora.svg"
         cardEdge="border-black/11"
         soft
+        page="buyer"
       />
       <Footer side="buyer" soft />
     </div>
@@ -105,10 +108,10 @@ function Hero() {
           Snap a photo and Muhrak AI identifies the part.
           <br className="hidden sm:block" /> Get quotes from verified sellers across Oman.
         </p>
-        {/* Black pill like the site's other primary buttons (developer request, 10 Dec 2026). */}
+        {/* Buyer blue pill (developer request, 10 Dec 2026), the size of the site's other primary buttons. */}
         <Link
           href={FIND_A_PART}
-          className="mt-8 inline-flex h-12 items-center justify-center rounded-full bg-ink px-7 text-[15px] leading-[1.3] font-medium whitespace-nowrap text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50 lg:mt-9"
+          className={cn("mt-8 inline-flex h-12 items-center justify-center rounded-full px-7 text-[15px] leading-[1.3] font-medium whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:mt-9", buyerFill)}
         >
           Find a part
         </Link>

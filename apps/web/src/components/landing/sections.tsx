@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { FaqAccordion, type FaqItem } from "./faq-accordion";
 import { MobileGlow } from "./mobile-glow";
 import { SoftGlow } from "./soft-glow";
+import { buyerFill } from "./buttons";
 import { NavActions, SignedOutActions, type LandingSide } from "./nav-actions";
 import { NAV_LINKS, SELLER_NAV_LINKS } from "./nav-links";
 
@@ -45,6 +46,13 @@ export const outlinePill = cn(
 );
 export const solidPill = cn(
   "inline-flex items-center rounded-full bg-ink px-[26px] py-[13px] text-sm leading-[1.3] font-medium text-white transition-opacity hover:opacity-90",
+  focus,
+);
+
+/** The buyer blue version of `solidPill`. */
+export const bluePill = cn(
+  "inline-flex items-center rounded-full px-[26px] py-[13px] text-sm leading-[1.3] font-medium",
+  buyerFill,
   focus,
 );
 
@@ -305,7 +313,7 @@ export function AiFeature({ card, glow, cardEdge, heading, text, cta, side, soft
             <p className="mt-[5px] text-[28px] tracking-[-0.02em] whitespace-nowrap sm:text-[36px]">{card.value}</p>
             <p className="text-[13px] text-ink-tertiary">{card.note}</p>
           </div>
-          <span className="mt-3 shrink-0 rounded-full bg-ink px-5 py-[11px] text-sm leading-[1.3] font-medium text-white sm:px-[26px] sm:py-[13px]">
+          <span className={cn("mt-3 shrink-0 rounded-full px-5 py-[11px] text-sm leading-[1.3] font-medium sm:px-[26px] sm:py-[13px]", side === "buyer" ? buyerFill : "bg-ink text-white")}>
             {card.button}
           </span>
         </div>
@@ -367,9 +375,11 @@ export interface CtaContent {
    * The card points to the other side (30 Nov 2026), so it takes that side's tone.
    */
   glow: "soft" | "aurora";
+  /** The page the card sits on: its button takes that page's colour (buyer = blue). */
+  page?: LandingSide;
 }
 
-export function Cta({ heading, text, button, aurora, cardEdge, soft = false, glow }: CtaContent) {
+export function Cta({ heading, text, button, aurora, cardEdge, soft = false, glow, page = "seller" }: CtaContent) {
   return (
     <section className={cn("flex flex-col items-center px-4 pb-[120px]", soft ? "bg-white" : "bg-canvas")}>
       <div className={cn("relative h-[360px] w-full max-w-[1160px] overflow-hidden rounded-[24px] border bg-linear-to-b from-white/78 to-white/50", cardEdge)}>
@@ -396,7 +406,7 @@ export function Cta({ heading, text, button, aurora, cardEdge, soft = false, glo
             <span className="block text-ink-tertiary">{heading[1]}</span>
           </h2>
           <p className="mt-4 text-sm leading-[1.3] text-ink-tertiary">{text}</p>
-          <Link href={button.href} className={cn(solidPill, "mt-7")}>
+          <Link href={button.href} className={cn(page === "buyer" ? bluePill : solidPill, "mt-7")}>
             {button.label}
           </Link>
         </div>

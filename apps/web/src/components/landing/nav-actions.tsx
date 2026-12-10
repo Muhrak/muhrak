@@ -11,6 +11,7 @@ import { HOME_PATH, LOGIN_PATH } from "@/features/auth/paths";
 import { useSession } from "@/features/auth/session";
 import { initials } from "@/features/auth/user-display";
 import { cn } from "@/lib/utils";
+import { buyerFill } from "./buttons";
 import { SellerHeroGlow } from "./seller-hero-glow";
 import { NAV_LINKS, SELLER_NAV_LINKS } from "./nav-links";
 import { SoftGlow } from "./soft-glow";
@@ -30,7 +31,7 @@ export type LandingSide = "buyer" | "seller";
 
 const focus = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/** Each side's colour, for the initials circle. (The menu's "Sign in" / "Log out" are black: developer, 7 Dec 2026.) */
+/** Each side's colour, for the initials circle. (The menu's "Sign in" / "Log out": black on the seller side; buyer blue since 10 Dec 2026, developer request.) */
 const SIDE_FILL = {
   seller: "bg-seller-orange",
   buyer: "bg-[linear-gradient(135deg,#63b6e2_0%,#4a88c1_50%,#577fba_100%)]",
@@ -228,7 +229,7 @@ function MobileMenu({ user, side }: { user: PublicUser | null; side: LandingSide
                     close();
                     void signOut();
                   }}
-                  className={cn("h-[50px] flex-1 rounded-full text-[15px] leading-[1.3] font-medium bg-ink text-white hover:opacity-90", focus)}
+                  className={cn("h-[50px] flex-1 rounded-full text-[15px] leading-[1.3] font-medium", side === "buyer" ? buyerFill : "bg-ink text-white hover:opacity-90", focus)}
                 >
                   Log out
                 </button>
@@ -236,7 +237,7 @@ function MobileMenu({ user, side }: { user: PublicUser | null; side: LandingSide
                 <Link
                   href={LOGIN_PATH[side]}
                   onClick={close}
-                  className={cn("flex h-[50px] flex-1 items-center justify-center rounded-full text-[15px] leading-[1.3] font-medium bg-ink text-white hover:opacity-90", focus)}
+                  className={cn("flex h-[50px] flex-1 items-center justify-center rounded-full text-[15px] leading-[1.3] font-medium", side === "buyer" ? buyerFill : "bg-ink text-white hover:opacity-90", focus)}
                 >
                   Sign in
                 </Link>

@@ -1971,7 +1971,13 @@ ink, "Muhrak" bold), one line "Snap a photo and Muhrak AI identifies the
 part. Get quotes from verified sellers across Oman.", and a
 "Find a part" button instead of the glowing
 outline button (`GlowButton` removed); later the same day a black pill
-like the other primary buttons (48 px high, 15 px, no arrow). Was "Any part. Found." Checked at
+like the other primary buttons (48 px high, 15 px, no arrow), then (developer:
+"black is not matching") the buyer blues, sky blue to periwinkle, white text.
+**All filled buttons on the buyer landing are buyer blue** (`landing/buttons.ts`
+`buyerFill`, `sections.tsx` `bluePill`): hero "Find a part", the "Compare" card
+button, the "Start selling" card (`Cta page="buyer"`) and "Sign in" / "Log out"
+in the buyer phone menu. Outline buttons and the seller pages stay as they
+were. Was "Any part. Found." Checked at
 1920, 1440, 1366 and 390. (A new seller hero the same day was reverted
 at the developer's request; `/sell` is unchanged.)
 
