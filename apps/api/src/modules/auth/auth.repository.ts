@@ -1,10 +1,12 @@
 import { and, desc, eq, getTableColumns, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db/client";
 import {
+  buyerAddresses,
   emailVerificationTokens,
   passwordResetTokens,
   refreshTokens,
   users,
+  type BuyerAddressRow,
   type EmailVerificationTokenRow,
   type NewUserRow,
   type PasswordResetTokenRow,
@@ -371,4 +373,29 @@ export async function findSellerKinds(ids: string[]): Promise<{ id: string; sell
   if (ids.length === 0) return [];
   const rows = await db.select({ id: users.id, sellerKind: users.sellerKind }).from(users).where(and(inArray(users.id, ids), isNotNull(users.sellerKind)));
   return rows.flatMap((row) => (row.sellerKind ? [{ id: row.id, sellerKind: row.sellerKind }] : []));
+}
+
+// ---------------------------------------------------------------- buyer's saved delivery address
+
+export async function findBuyerAddress(userId: string): Promise<BuyerAddressRow | undefined> {
+  const rows = await db.select().from(buyerAddresses).where(eq(buyerAddresses.userId, userId)).limit(1);
+  return rows[0];
+}
+
+export type BuyerAddressValues = Pick<BuyerAddressRow, "recipientName" | "phone" | "addressLine" | "notes" | "city" | "country">;
+
+/** Insert or replace the one saved address of this buyer. */
+export async function upsertBuyerAddress(userId: string, values: BuyerAddressValues, now: Date): Promise<BuyerAddressRow> {
+  const rows = await db
+    .insert(buyerAddresses)
+    .values({ userId, ...values, createdAt: now, updatedAt: now })
+    .onConflictDoUpdate({ target: buyerAddresses.userId, set: { ...values, updatedAt: now } })
+    .returning();
+  const row = rows[0];
+  if (!row) throw new Error("Upsert into buyer_addresses returned no row");
+  return row;
+}
+
+export async function deleteBuyerAddress(userId: string): Promise<void> {
+  await db.delete(buyerAddresses).where(eq(buyerAddresses.userId, userId));
 }

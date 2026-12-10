@@ -113,7 +113,7 @@ export function PortalSidebar({ side, onNavigate }: { side: PortalSide; onNaviga
       <div className="min-h-6 flex-1" />
 
       {/* Account card: hover or click opens name, email, message notifications and Log out (both sides, 29 Nov 2026). */}
-      <AccountMenu user={user} accountLabel={side === "seller" && user?.sellerKind === "manufacturer" ? "Manufacturer account" : style.accountLabel} cardClass={style.accountCard} avatarClass={style.avatar} onSignOut={() => void signOut()} settingsHref={`/${side}/settings`} />
+      <AccountMenu user={user} accountLabel={side === "seller" && user?.sellerKind === "manufacturer" ? "Manufacturer account" : style.accountLabel} cardClass={style.accountCard} avatarClass={style.avatar} onSignOut={() => void signOut()} settingsHref={`/${side}/settings`} accountHref={side === "buyer" ? "/buyer/account" : undefined} />
     </div>
   );
 }

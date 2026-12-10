@@ -23,6 +23,7 @@ export function AccountMenu({
   onSignOut,
   messageSound = true,
   settingsHref,
+  accountHref,
 }: {
   user: PublicUser | null;
   accountLabel: string;
@@ -33,6 +34,8 @@ export function AccountMenu({
   messageSound?: boolean;
   /** The account's Settings page (buyer and seller, 2 Dec 2026: moved here from the sidebar). */
   settingsHref?: string;
+  /** The buyer's Account page (10 Dec 2026): name, email, password, delivery address. Buyer side only. */
+  accountHref?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -96,6 +99,12 @@ export function AccountMenu({
               <span className="truncate text-[13px] text-sidebar-meta">{user?.email}</span>
             </div>
             <div aria-hidden className="mx-2 h-px bg-white/8" />
+            {accountHref ? (
+              <Link href={accountHref} role="menuitem" onClick={close} className={cn(rowClass, "text-sidebar-text hover:text-white")}>
+                <Icon name="user" className="size-[18px]" />
+                Account
+              </Link>
+            ) : null}
             {settingsHref ? (
               <Link href={settingsHref} role="menuitem" onClick={close} className={cn(rowClass, "text-sidebar-text hover:text-white")}>
                 <Icon name="cog" className="size-[18px]" />
@@ -103,7 +112,7 @@ export function AccountMenu({
               </Link>
             ) : null}
             {messageSound ? <SoundSwitch /> : null}
-            {settingsHref || messageSound ? <div aria-hidden className="mx-2 h-px bg-white/8" /> : null}
+            {accountHref || settingsHref || messageSound ? <div aria-hidden className="mx-2 h-px bg-white/8" /> : null}
             <button
               type="button"
               role="menuitem"

@@ -1953,6 +1953,23 @@ product filter bar (store and Muhrak AI) is now pill dropdowns with their own
 chevron ("Part type", "Condition", "Availability"; dark when set) and text
 pills with a search mark; "Clear all" when any filter is set.
 
+**Buyer Account page (10 Dec 2026, developer request).** The buyer's
+profile menu has **Account** above Settings (buyer side only), opening
+`/buyer/account` (`features/account/account-page.tsx`): Profile (name; email
+read-only), Password (change, plus "Forgot your password? Email me a reset
+link", which sends the normal reset email to the account's own address; useful
+after Continue with Google), and a saved **Delivery address** (recipient,
+phone, address, city, GCC country, notes; save or remove). The buyer's
+Settings now shows a link to Account and Signed-in devices; the seller's
+Settings is unchanged. API: `GET/PUT/DELETE /v1/auth/account/address`
+(buyers only, own row, trusted origin on writes, rate-limited), table
+`buyer_addresses` (one row per buyer, migration 0039), schema
+`schemas/account.ts`. The order confirm form fills from the saved address
+first (street and notes only when it is in the quotation's city and
+country), else from the last order as before. Orders keep their own copy,
+so changing or removing the saved address never changes a placed order.
+Tests: `auth/saved-address.test.ts` (wrong side, admin, validation).
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.

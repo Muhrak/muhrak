@@ -4,10 +4,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Banknote, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
-import { deliveryAddressInputSchema, formatMoney, ORDER_LIMITS, type Quote } from "@/schemas";
+import { deliveryAddressInputSchema, formatMoney, GCC_COUNTRY_NAMES, ORDER_LIMITS, type Quote } from "@/schemas";
 import { useQuote } from "@/features/quotation/api";
 import { describedBy, FieldBlock, focusRing, inputClass } from "@/features/seller/parts";
 import { WorkspacePanel } from "@/components/layout/workspace";
@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useCreateOrder, useLastDelivery } from "./api";
+import { useSavedAddress } from "@/features/account/api";
 
 /**
  * Confirm order: the buyer checks the quotation and says where to deliver.
@@ -91,6 +92,7 @@ function ConfirmForm({ quote }: { quote: Quote }) {
   const router = useRouter();
   const toast = useToast();
   const last = useLastDelivery();
+  const saved = useSavedAddress();
   const create = useCreateOrder();
   // Made when the page opens: confirming twice (double click, retry) returns the same order.
   const [orderKey] = useState(() => crypto.randomUUID());
@@ -103,10 +105,28 @@ function ConfirmForm({ quote }: { quote: Quote }) {
   const { register, handleSubmit, reset, formState } = form;
   const errors = formState.errors;
 
-  // Fill in the last order's address once, if the buyer has not typed yet.
+  // Fill in once, if the buyer has not typed yet (10 Dec 2026): the address saved on the Account
+  // page first; its street and notes only when it is in the quotation's city and country (the
+  // order goes there). With no saved address, the last order's address as before.
+  const prefill = useMemo(() => {
+    if (saved.isPending) return null;
+    const address = saved.data;
+    if (address) {
+      const sameCity =
+        address.city.trim().toLowerCase() === quote.buyer.deliveryCity.trim().toLowerCase() &&
+        GCC_COUNTRY_NAMES[address.country] === quote.buyer.deliveryCountryName;
+      return {
+        recipientName: address.recipientName,
+        phone: address.phone,
+        addressLine: sameCity ? address.addressLine : "",
+        notes: sameCity ? (address.notes ?? "") : "",
+      };
+    }
+    return last.data ? { ...last.data, notes: last.data.notes ?? "" } : null;
+  }, [saved.isPending, saved.data, last.data, quote.buyer.deliveryCity, quote.buyer.deliveryCountryName]);
   useEffect(() => {
-    if (last.data && !formState.isDirty) reset({ ...last.data, notes: last.data.notes ?? "" });
-  }, [last.data, formState.isDirty, reset]);
+    if (prefill && !formState.isDirty) reset(prefill);
+  }, [prefill, formState.isDirty, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
     setPlacing(true);

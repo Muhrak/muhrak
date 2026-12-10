@@ -36,6 +36,7 @@ export type IconName =
   | "tag"
   | "truck"
   | "upload"
+  | "user"
   | "users"
   | "wrench";
 

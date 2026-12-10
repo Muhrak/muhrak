@@ -4,6 +4,7 @@ import { PageTitle } from "@/components/layout/page-title";
 import { useLeaveGuard } from "@/components/layout/leave-guard";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
@@ -23,17 +24,21 @@ import { cn } from "@/lib/utils";
 import { useChangePassword, useSignOutEverywhere, useUpdateProfile } from "./api";
 
 /**
- * Account settings (buyer side, 29 Nov 2026): the name on the account, the
- * password, and signing out of every device. The sign-in email is shown but
- * cannot be changed here (a new address would need its own verification).
+ * Account settings (29 Nov 2026): the name on the account, the password, and
+ * signing out of every device. The sign-in email is shown but cannot be
+ * changed here (a new address would need its own verification).
+ *
+ * Buyer side (10 Dec 2026, developer request): name, email, password and the
+ * saved delivery address moved to the Account page (account-page.tsx); the
+ * buyer's Settings keeps the signed-in devices and points to Account.
  */
 
-type MarketSide = "buyer" | "seller";
+export type MarketSide = "buyer" | "seller";
 
 // Same pills as the dashboard ("Browse parts" / "Ask Muhrak AI").
-const pill = "flex h-[52px] w-fit items-center justify-center gap-2 rounded-full px-7 text-base leading-[normal] font-semibold whitespace-nowrap transition-opacity disabled:opacity-50";
-const primaryButton = cn(pill, "bg-side-accent text-white hover:opacity-90", focusRing);
-const dangerButton = cn(pill, "border-[1.5px] border-destructive text-destructive hover:bg-destructive/8", focusRing);
+export const pill = "flex h-[52px] w-fit items-center justify-center gap-2 rounded-full px-7 text-base leading-[normal] font-semibold whitespace-nowrap transition-opacity disabled:opacity-50";
+export const primaryButton = cn(pill, "bg-side-accent text-white hover:opacity-90", focusRing);
+export const dangerButton = cn(pill, "border-[1.5px] border-destructive text-destructive hover:bg-destructive/8", focusRing);
 
 export function SettingsPage({ side }: { side: MarketSide }) {
   const user = useCurrentUser(side);
@@ -44,17 +49,25 @@ export function SettingsPage({ side }: { side: MarketSide }) {
   return (
     <div className="flex flex-1 flex-col gap-4">
       <PageTitle icon="cog" section="Account" title="Settings" description={<>{side === "buyer" ? "Buyer" : "Seller"} account · member since {memberSince}</>} />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ProfileSection side={side} user={user} />
-        <PasswordSection side={side} />
-      </div>
+      {side === "buyer" ? (
+        <Section title="Your account" description="Your name, email, password and delivery address are on the Account page." className="sm:flex-row sm:items-center sm:justify-between">
+          <Link href="/buyer/account" className={cn(pill, "shrink-0 border-[1.5px] border-line text-text-strong hover:bg-surface", focusRing)}>
+            Open Account
+          </Link>
+        </Section>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ProfileSection side={side} user={user} />
+          <PasswordSection side={side} />
+        </div>
+      )}
       <SessionsSection side={side} />
     </div>
   );
 }
 
 /** A dashboard card: 24 px radius, white, title like "My requests". */
-function Section({ title, description, children, className }: { title: string; description: string; children: ReactNode; className?: string }) {
+export function Section({ title, description, children, className }: { title: string; description: string; children: ReactNode; className?: string }) {
   return (
     <section aria-label={title} className={cn("flex flex-col gap-4 rounded-[24px] bg-panel shadow-raised px-6 py-5 sm:px-7", className)}>
       <div className="flex flex-col gap-1.5 leading-[normal]">
@@ -71,7 +84,7 @@ function Section({ title, description, children, className }: { title: string; d
 const profileForm = updateProfileSchema;
 type ProfileValues = z.infer<typeof profileForm>;
 
-function ProfileSection({ side, user }: { side: MarketSide; user: PublicUser }) {
+export function ProfileSection({ side, user }: { side: MarketSide; user: PublicUser }) {
   const toast = useToast();
   const save = useUpdateProfile(side);
   const form = useForm<ProfileValues>({ resolver: zodResolver(profileForm), defaultValues: { fullName: user.fullName } });
@@ -153,7 +166,7 @@ const passwordForm = z
 type PasswordValues = z.infer<typeof passwordForm>;
 const EMPTY_PASSWORDS: PasswordValues = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
-function PasswordSection({ side }: { side: MarketSide }) {
+export function PasswordSection({ side, forgot }: { side: MarketSide; forgot?: ReactNode }) {
   const toast = useToast();
   const change = useChangePassword(side);
   const form = useForm<PasswordValues>({ resolver: zodResolver(passwordForm), defaultValues: EMPTY_PASSWORDS });
@@ -208,10 +221,11 @@ function PasswordSection({ side }: { side: MarketSide }) {
           {field("confirmPassword", "Repeat new password", "new-password")}
         </div>
         <FormError message={errors.root?.server?.message} />
-        <div className="mt-auto pt-2">
+        <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-3 pt-2">
           <button type="submit" disabled={change.isPending} className={primaryButton}>
             {change.isPending ? "Changing…" : "Change password"}
           </button>
+          {forgot}
         </div>
       </form>
     </Section>

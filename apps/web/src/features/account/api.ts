@@ -1,11 +1,11 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
-import { authResponseSchema, meResponseSchema, type ChangePasswordInput, type UpdateProfileInput } from "@/schemas";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { authResponseSchema, meResponseSchema, savedAddressResponseSchema, type ChangePasswordInput, type SavedAddressInput, type UpdateProfileInput } from "@/schemas";
 import { apiRequest, apiRequestNoContent } from "@/lib/api";
-import { authedRequest, authedSessionChange } from "@/features/auth/authed-request";
+import { authedRequest, authedRequestNoContent, authedSessionChange } from "@/features/auth/authed-request";
 import type { AuthSide } from "@/features/auth/paths";
-import { saveSession, updateSessionUser } from "@/features/auth/session";
+import { saveSession, updateSessionUser, useSession } from "@/features/auth/session";
 
 type MarketSide = Exclude<AuthSide, "admin">;
 
@@ -39,5 +39,46 @@ export function useSignOutEverywhere(side: MarketSide) {
       authedSessionChange(side, (accessToken) =>
         apiRequestNoContent("/v1/auth/account/sign-out-everywhere", { method: "POST", body: { role: side }, accessToken }),
       ),
+  });
+}
+
+// ---------------------------------------------------------------- buyer: saved delivery address (10 Dec 2026)
+
+const addressKey = (userId: string | undefined) => ["buyer", userId, "saved-address"] as const;
+
+/** The buyer's saved delivery address, or null when none is saved. */
+export function useSavedAddress() {
+  const session = useSession("buyer");
+  return useQuery({
+    queryKey: addressKey(session?.user.id),
+    queryFn: async () => (await authedRequest("buyer", "/v1/auth/account/address", savedAddressResponseSchema)).address,
+    enabled: Boolean(session),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useSaveAddress() {
+  const session = useSession("buyer");
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: SavedAddressInput) =>
+      (await authedRequest("buyer", "/v1/auth/account/address", savedAddressResponseSchema, { method: "PUT", body: input })).address,
+    onSuccess: (address) => queryClient.setQueryData(addressKey(session?.user.id), address),
+  });
+}
+
+export function useRemoveAddress() {
+  const session = useSession("buyer");
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => authedRequestNoContent("buyer", "/v1/auth/account/address", { method: "DELETE" }),
+    onSuccess: () => queryClient.setQueryData(addressKey(session?.user.id), null),
+  });
+}
+
+/** Email a password reset link to the signed-in account's own email (for "I forgot my current password"). */
+export function useSendResetLink() {
+  return useMutation({
+    mutationFn: (email: string) => apiRequestNoContent("/v1/auth/forgot-password", { method: "POST", body: { email } }),
   });
 }

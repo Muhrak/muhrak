@@ -76,6 +76,29 @@ export const users = pgTable("users", {
 ]);
 
 /**
+ * A buyer's saved delivery address (Account page, 10 Dec 2026), one per
+ * buyer, owned by the auth module. Not a business record: orders keep their
+ * own copy of the address, so the buyer may change or remove this freely.
+ */
+export const buyerAddresses = pgTable(
+  "buyer_addresses",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id),
+    recipientName: text("recipient_name").notNull(),
+    phone: text("phone").notNull(),
+    addressLine: text("address_line").notNull(),
+    notes: text("notes"),
+    city: text("city").notNull(),
+    country: text("country").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("buyer_addresses_country", sql`${table.country} IN ('OM','AE','SA','QA','KW','BH')`)],
+);
+
+/**
  * Refresh tokens are stored as SHA-256 hashes, never in plain text.
  * A token is used once: refreshing revokes it and issues a new one.
  */
@@ -1289,6 +1312,7 @@ export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type PasswordResetTokenRow = typeof passwordResetTokens.$inferSelect;
+export type BuyerAddressRow = typeof buyerAddresses.$inferSelect;
 export type EmailVerificationTokenRow = typeof emailVerificationTokens.$inferSelect;
 export type JobRow = typeof jobs.$inferSelect;
 

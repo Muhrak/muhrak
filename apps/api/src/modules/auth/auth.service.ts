@@ -1,8 +1,8 @@
-import type { ChangePasswordInput, LoginInput, PublicUser, UpdateProfileInput, RegisterInput, ResetPasswordInput, Role, SellerKind, VerifyEmailCodeInput } from "../../schemas";
+import type { ChangePasswordInput, LoginInput, PublicUser, SavedAddress, SavedAddressInput, UpdateProfileInput, RegisterInput, ResetPasswordInput, Role, SellerKind, VerifyEmailCodeInput } from "../../schemas";
 import { endAllSessions } from "./session-state";
 import { env } from "../../config/env";
-import type { UserRow } from "../../db/schema";
-import { ACCOUNT_SUSPENDED, PASSWORD_INCORRECT, TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
+import type { BuyerAddressRow, UserRow } from "../../db/schema";
+import { ACCOUNT_SUSPENDED, gccCountrySchema, PASSWORD_INCORRECT, TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
 import { AppError, badRequest, conflict, emailNotVerified, forbidden, notFound, unauthorized } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { hit, peek, reset, subjectHash, tooManyRequests, type Limit } from "../../shared/rate-limit";
@@ -514,6 +514,43 @@ export async function updateProfile(userId: string, role: Role, input: UpdatePro
   const updated = await repo.updateUserFullName(userId, input.fullName);
   if (!updated) throw notFound("User not found");
   return toPublicUser(updated);
+}
+
+/** A buyer's saved delivery address (Account page). Buyers only, their own. */
+export async function getSavedAddress(userId: string, role: Role): Promise<SavedAddress | null> {
+  if (role !== "buyer") throw forbidden();
+  const row = await repo.findBuyerAddress(userId);
+  return row ? toSavedAddress(row) : null;
+}
+
+export async function saveSavedAddress(userId: string, role: Role, input: SavedAddressInput, now = new Date()): Promise<SavedAddress> {
+  if (role !== "buyer") throw forbidden();
+  const user = await repo.findUserById(userId);
+  if (!user || user.role !== "buyer") throw notFound("User not found");
+  const row = await repo.upsertBuyerAddress(
+    userId,
+    { recipientName: input.recipientName, phone: input.phone, addressLine: input.addressLine, notes: input.notes ?? null, city: input.city, country: input.country },
+    now,
+  );
+  return toSavedAddress(row);
+}
+
+/** Remove the saved address (a preference, not a business record: orders keep their own copy). */
+export async function removeSavedAddress(userId: string, role: Role): Promise<void> {
+  if (role !== "buyer") throw forbidden();
+  await repo.deleteBuyerAddress(userId);
+}
+
+function toSavedAddress(row: BuyerAddressRow): SavedAddress {
+  return {
+    recipientName: row.recipientName,
+    phone: row.phone,
+    addressLine: row.addressLine,
+    notes: row.notes,
+    city: row.city,
+    country: gccCountrySchema.parse(row.country),
+    updatedAt: row.updatedAt.toISOString(),
+  };
 }
 
 /**

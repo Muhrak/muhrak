@@ -22,6 +22,9 @@ import {
   type ResetPasswordInput,
   type SessionSideInput,
   type VerifyEmailCodeInput,
+  savedAddressInputSchema,
+  type SavedAddressInput,
+  type SavedAddressResponse,
 } from "../../schemas";
 import { forbidden, unauthorized } from "../../shared/errors";
 import { validateBody } from "../../shared/http";
@@ -242,6 +245,39 @@ authRouter.post(
     if (role !== req.auth!.role) throw forbidden();
     await authService.signOutEverywhere(req.auth!.userId, req.auth!.role);
     clearRefreshCookie(res, role);
+    res.status(204).end();
+  },
+);
+
+/** The buyer's saved delivery address (Account page, 10 Dec 2026). Buyers only, their own. */
+authRouter.get("/account/address", limitByIp(LIMITS.me), requireAuth, requireRole("buyer"), async (req, res) => {
+  const body: SavedAddressResponse = { address: await authService.getSavedAddress(req.auth!.userId, req.auth!.role) };
+  res.json(body);
+});
+
+authRouter.put(
+  "/account/address",
+  limitByIp(LIMITS.account),
+  requireTrustedOrigin,
+  requireAuth,
+  requireRole("buyer"),
+  limitByUser(LIMITS.accountUser),
+  validateBody(savedAddressInputSchema),
+  async (req, res) => {
+    const body: SavedAddressResponse = { address: await authService.saveSavedAddress(req.auth!.userId, req.auth!.role, req.body as SavedAddressInput) };
+    res.json(body);
+  },
+);
+
+authRouter.delete(
+  "/account/address",
+  limitByIp(LIMITS.account),
+  requireTrustedOrigin,
+  requireAuth,
+  requireRole("buyer"),
+  limitByUser(LIMITS.accountUser),
+  async (req, res) => {
+    await authService.removeSavedAddress(req.auth!.userId, req.auth!.role);
     res.status(204).end();
   },
 );
