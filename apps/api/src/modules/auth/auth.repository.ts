@@ -1,12 +1,12 @@
 import { and, desc, eq, getTableColumns, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db/client";
 import {
-  buyerAddresses,
+  buyerDeliveryAddresses,
   emailVerificationTokens,
   passwordResetTokens,
   refreshTokens,
   users,
-  type BuyerAddressRow,
+  type BuyerDeliveryAddressRow,
   type EmailVerificationTokenRow,
   type NewUserRow,
   type PasswordResetTokenRow,
@@ -375,27 +375,77 @@ export async function findSellerKinds(ids: string[]): Promise<{ id: string; sell
   return rows.flatMap((row) => (row.sellerKind ? [{ id: row.id, sellerKind: row.sellerKind }] : []));
 }
 
-// ---------------------------------------------------------------- buyer's saved delivery address
+// ---------------------------------------------------------------- buyer's delivery addresses (up to 3)
 
-export async function findBuyerAddress(userId: string): Promise<BuyerAddressRow | undefined> {
-  const rows = await db.select().from(buyerAddresses).where(eq(buyerAddresses.userId, userId)).limit(1);
+export type AddressValues = Pick<BuyerDeliveryAddressRow, "label" | "recipientName" | "phone" | "governorate" | "wilayat" | "area" | "way" | "building" | "landmark">;
+
+/** The buyer's addresses: the default first, then oldest first. */
+export async function listBuyerAddresses(userId: string, tx: Tx | typeof db = db): Promise<BuyerDeliveryAddressRow[]> {
+  return tx
+    .select()
+    .from(buyerDeliveryAddresses)
+    .where(eq(buyerDeliveryAddresses.userId, userId))
+    .orderBy(desc(buyerDeliveryAddresses.isDefault), buyerDeliveryAddresses.createdAt, buyerDeliveryAddresses.id);
+}
+
+/** One address, only if it belongs to this buyer. */
+export async function findBuyerAddress(userId: string, id: string, tx: Tx | typeof db = db): Promise<BuyerDeliveryAddressRow | undefined> {
+  const rows = await tx
+    .select()
+    .from(buyerDeliveryAddresses)
+    .where(and(eq(buyerDeliveryAddresses.id, id), eq(buyerDeliveryAddresses.userId, userId)))
+    .limit(1);
   return rows[0];
 }
 
-export type BuyerAddressValues = Pick<BuyerAddressRow, "recipientName" | "phone" | "addressLine" | "notes" | "city" | "country">;
+/**
+ * Runs `work` in a transaction holding a lock on the buyer's user row, so two
+ * address changes of one buyer at the same moment run one after the other
+ * (the limit of 3 and the single default cannot be raced).
+ */
+export async function withBuyerAddressLock<T>(userId: string, work: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    const locked = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+    if (locked.length === 0) throw new Error("User row not found for address lock");
+    return work(tx);
+  });
+}
 
-/** Insert or replace the one saved address of this buyer. */
-export async function upsertBuyerAddress(userId: string, values: BuyerAddressValues, now: Date): Promise<BuyerAddressRow> {
-  const rows = await db
-    .insert(buyerAddresses)
-    .values({ userId, ...values, createdAt: now, updatedAt: now })
-    .onConflictDoUpdate({ target: buyerAddresses.userId, set: { ...values, updatedAt: now } })
+export async function insertBuyerAddress(tx: Tx, userId: string, values: AddressValues, isDefault: boolean, now: Date): Promise<BuyerDeliveryAddressRow> {
+  const rows = await tx
+    .insert(buyerDeliveryAddresses)
+    .values({ userId, ...values, country: "OM", isDefault, createdAt: now, updatedAt: now })
     .returning();
   const row = rows[0];
-  if (!row) throw new Error("Upsert into buyer_addresses returned no row");
+  if (!row) throw new Error("Insert into buyer_delivery_addresses returned no row");
   return row;
 }
 
-export async function deleteBuyerAddress(userId: string): Promise<void> {
-  await db.delete(buyerAddresses).where(eq(buyerAddresses.userId, userId));
+export async function updateBuyerAddress(tx: Tx, userId: string, id: string, values: AddressValues, now: Date): Promise<BuyerDeliveryAddressRow | undefined> {
+  const rows = await tx
+    .update(buyerDeliveryAddresses)
+    .set({ ...values, updatedAt: now })
+    .where(and(eq(buyerDeliveryAddresses.id, id), eq(buyerDeliveryAddresses.userId, userId)))
+    .returning();
+  return rows[0];
+}
+
+/** Makes `id` the buyer's only default (clears the old default first, for the unique index). */
+export async function setDefaultBuyerAddress(tx: Tx, userId: string, id: string, now: Date): Promise<void> {
+  await tx
+    .update(buyerDeliveryAddresses)
+    .set({ isDefault: false, updatedAt: now })
+    .where(and(eq(buyerDeliveryAddresses.userId, userId), eq(buyerDeliveryAddresses.isDefault, true)));
+  await tx
+    .update(buyerDeliveryAddresses)
+    .set({ isDefault: true, updatedAt: now })
+    .where(and(eq(buyerDeliveryAddresses.id, id), eq(buyerDeliveryAddresses.userId, userId)));
+}
+
+export async function deleteBuyerAddress(tx: Tx, userId: string, id: string): Promise<boolean> {
+  const rows = await tx
+    .delete(buyerDeliveryAddresses)
+    .where(and(eq(buyerDeliveryAddresses.id, id), eq(buyerDeliveryAddresses.userId, userId)))
+    .returning({ id: buyerDeliveryAddresses.id });
+  return rows.length > 0;
 }

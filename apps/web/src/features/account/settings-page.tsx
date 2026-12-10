@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/features/seller/confirm-dialog";
 import { describedBy, FieldBlock, focusRing, inputClass } from "@/features/seller/parts";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { NotificationSwitch } from "@/features/chat/notification-toggle";
 import { useChangePassword, useSignOutEverywhere, useUpdateProfile } from "./api";
 
 /**
@@ -50,7 +51,7 @@ export function SettingsPage({ side }: { side: MarketSide }) {
     <div className="flex flex-1 flex-col gap-4">
       <PageTitle icon="cog" section="Account" title="Settings" description={<>{side === "buyer" ? "Buyer" : "Seller"} account · member since {memberSince}</>} />
       {side === "buyer" ? (
-        <Section title="Your account" description="Your name, email, password and delivery address are on the Account page." className="sm:flex-row sm:items-center sm:justify-between">
+        <Section title="Your account" description="Your name, email, password and delivery addresses are on the Account page." className="sm:flex-row sm:items-center sm:justify-between">
           <Link href="/buyer/account" className={cn(pill, "shrink-0 border-[1.5px] border-line text-text-strong hover:bg-surface", focusRing)}>
             Open Account
           </Link>
@@ -61,6 +62,9 @@ export function SettingsPage({ side }: { side: MarketSide }) {
           <PasswordSection side={side} />
         </div>
       )}
+      <Section title="Notifications" description="A bell and a pop-up for new messages and order updates, on this browser. You can also switch it with the bell on your dashboard.">
+        <NotificationSwitch />
+      </Section>
       <SessionsSection side={side} />
     </div>
   );

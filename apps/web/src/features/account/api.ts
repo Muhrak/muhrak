@@ -1,7 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { authResponseSchema, meResponseSchema, savedAddressResponseSchema, type ChangePasswordInput, type SavedAddressInput, type UpdateProfileInput } from "@/schemas";
+import {
+  addressListResponseSchema,
+  addressResponseSchema,
+  authResponseSchema,
+  meResponseSchema,
+  type Address,
+  type AddressInput,
+  type ChangePasswordInput,
+  type UpdateProfileInput,
+} from "@/schemas";
 import { apiRequest, apiRequestNoContent } from "@/lib/api";
 import { authedRequest, authedRequestNoContent, authedSessionChange } from "@/features/auth/authed-request";
 import type { AuthSide } from "@/features/auth/paths";
@@ -42,38 +51,51 @@ export function useSignOutEverywhere(side: MarketSide) {
   });
 }
 
-// ---------------------------------------------------------------- buyer: saved delivery address (10 Dec 2026)
+// ---------------------------------------------------------------- buyer: delivery addresses (up to 3, 10 Dec 2026)
 
-const addressKey = (userId: string | undefined) => ["buyer", userId, "saved-address"] as const;
+export const addressesKey = (userId: string | undefined) => ["buyer", userId, "addresses"] as const;
 
-/** The buyer's saved delivery address, or null when none is saved. */
-export function useSavedAddress() {
+/** The buyer's saved addresses (default first) and the most allowed. */
+export function useAddresses() {
   const session = useSession("buyer");
   return useQuery({
-    queryKey: addressKey(session?.user.id),
-    queryFn: async () => (await authedRequest("buyer", "/v1/auth/account/address", savedAddressResponseSchema)).address,
+    queryKey: addressesKey(session?.user.id),
+    queryFn: () => authedRequest("buyer", "/v1/auth/account/addresses", addressListResponseSchema),
     enabled: Boolean(session),
-    staleTime: 5 * 60_000,
+    staleTime: 60_000,
   });
 }
 
-export function useSaveAddress() {
+/** Every address change reloads the list (a new default or a removed default changes other rows too). */
+function useAddressMutation<TInput>(run: (input: TInput) => Promise<Address | void>) {
   const session = useSession("buyer");
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: SavedAddressInput) =>
-      (await authedRequest("buyer", "/v1/auth/account/address", savedAddressResponseSchema, { method: "PUT", body: input })).address,
-    onSuccess: (address) => queryClient.setQueryData(addressKey(session?.user.id), address),
+    mutationFn: run,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: addressesKey(session?.user.id) }),
   });
 }
 
-export function useRemoveAddress() {
-  const session = useSession("buyer");
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => authedRequestNoContent("buyer", "/v1/auth/account/address", { method: "DELETE" }),
-    onSuccess: () => queryClient.setQueryData(addressKey(session?.user.id), null),
-  });
+export function useCreateAddress() {
+  return useAddressMutation(async (input: AddressInput) =>
+    (await authedRequest("buyer", "/v1/auth/account/addresses", addressResponseSchema, { method: "POST", body: input })).address,
+  );
+}
+
+export function useUpdateAddress() {
+  return useAddressMutation(async ({ id, input }: { id: string; input: AddressInput }) =>
+    (await authedRequest("buyer", `/v1/auth/account/addresses/${encodeURIComponent(id)}`, addressResponseSchema, { method: "PUT", body: input })).address,
+  );
+}
+
+export function useSetDefaultAddress() {
+  return useAddressMutation(async (id: string) =>
+    (await authedRequest("buyer", `/v1/auth/account/addresses/${encodeURIComponent(id)}/default`, addressResponseSchema, { method: "POST" })).address,
+  );
+}
+
+export function useDeleteAddress() {
+  return useAddressMutation((id: string) => authedRequestNoContent("buyer", `/v1/auth/account/addresses/${encodeURIComponent(id)}`, { method: "DELETE" }));
 }
 
 /** Email a password reset link to the signed-in account's own email (for "I forgot my current password"). */

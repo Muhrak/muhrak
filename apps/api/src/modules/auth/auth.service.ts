@@ -1,8 +1,8 @@
-import type { ChangePasswordInput, LoginInput, PublicUser, SavedAddress, SavedAddressInput, UpdateProfileInput, RegisterInput, ResetPasswordInput, Role, SellerKind, VerifyEmailCodeInput } from "../../schemas";
+import type { ChangePasswordInput, LoginInput, Address, AddressInput, AddressListResponse, PublicUser, UpdateProfileInput, RegisterInput, ResetPasswordInput, Role, SellerKind, VerifyEmailCodeInput } from "../../schemas";
 import { endAllSessions } from "./session-state";
 import { env } from "../../config/env";
-import type { BuyerAddressRow, UserRow } from "../../db/schema";
-import { ACCOUNT_SUSPENDED, gccCountrySchema, PASSWORD_INCORRECT, TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
+import type { BuyerDeliveryAddressRow, UserRow } from "../../db/schema";
+import { ACCOUNT_SUSPENDED, ADDRESS_LIMIT, ADDRESS_LIMIT_REACHED, formatOmanMobile, governorateName, omanGovernorateSchema, PASSWORD_INCORRECT, TWO_FACTOR_INVALID, TWO_FACTOR_NOT_SET_UP, TWO_FACTOR_REQUIRED } from "../../schemas";
 import { AppError, badRequest, conflict, emailNotVerified, forbidden, notFound, unauthorized } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { hit, peek, reset, subjectHash, tooManyRequests, type Limit } from "../../shared/rate-limit";
@@ -516,39 +516,113 @@ export async function updateProfile(userId: string, role: Role, input: UpdatePro
   return toPublicUser(updated);
 }
 
-/** A buyer's saved delivery address (Account page). Buyers only, their own. */
-export async function getSavedAddress(userId: string, role: Role): Promise<SavedAddress | null> {
+// ---------------------------------------------------------------- buyer's delivery addresses (10 Dec 2026)
+
+/** The buyer's saved addresses (up to ADDRESS_LIMIT), the default first. Buyers only, their own. */
+export async function listAddresses(userId: string, role: Role): Promise<AddressListResponse> {
   if (role !== "buyer") throw forbidden();
-  const row = await repo.findBuyerAddress(userId);
-  return row ? toSavedAddress(row) : null;
+  const rows = await repo.listBuyerAddresses(userId);
+  return { items: rows.map(toAddress), limit: ADDRESS_LIMIT };
 }
 
-export async function saveSavedAddress(userId: string, role: Role, input: SavedAddressInput, now = new Date()): Promise<SavedAddress> {
+/** Add an address. The first one becomes the default. Refused (409) once the buyer has ADDRESS_LIMIT. */
+export async function createAddress(userId: string, role: Role, input: AddressInput, now = new Date()): Promise<Address> {
   if (role !== "buyer") throw forbidden();
-  const user = await repo.findUserById(userId);
-  if (!user || user.role !== "buyer") throw notFound("User not found");
-  const row = await repo.upsertBuyerAddress(
-    userId,
-    { recipientName: input.recipientName, phone: input.phone, addressLine: input.addressLine, notes: input.notes ?? null, city: input.city, country: input.country },
-    now,
-  );
-  return toSavedAddress(row);
+  await requireBuyer(userId);
+  const row = await repo.withBuyerAddressLock(userId, async (tx) => {
+    const existing = await repo.listBuyerAddresses(userId, tx);
+    if (existing.length >= ADDRESS_LIMIT) throw new AppError(409, ADDRESS_LIMIT_REACHED, `You can save up to ${ADDRESS_LIMIT} addresses. Remove one to add another.`);
+    return repo.insertBuyerAddress(tx, userId, addressValues(input), existing.length === 0, now);
+  });
+  return toAddress(row);
 }
 
-/** Remove the saved address (a preference, not a business record: orders keep their own copy). */
-export async function removeSavedAddress(userId: string, role: Role): Promise<void> {
+export async function updateAddress(userId: string, role: Role, id: string, input: AddressInput, now = new Date()): Promise<Address> {
   if (role !== "buyer") throw forbidden();
-  await repo.deleteBuyerAddress(userId);
+  const row = await repo.withBuyerAddressLock(userId, (tx) => repo.updateBuyerAddress(tx, userId, id, addressValues(input), now));
+  if (!row) throw notFound("Address not found");
+  return toAddress(row);
 }
 
-function toSavedAddress(row: BuyerAddressRow): SavedAddress {
+/** Make one of the buyer's addresses the default (the one picked first at checkout). */
+export async function setDefaultAddress(userId: string, role: Role, id: string, now = new Date()): Promise<Address> {
+  if (role !== "buyer") throw forbidden();
+  const row = await repo.withBuyerAddressLock(userId, async (tx) => {
+    if (!(await repo.findBuyerAddress(userId, id, tx))) return undefined;
+    await repo.setDefaultBuyerAddress(tx, userId, id, now);
+    return repo.findBuyerAddress(userId, id, tx);
+  });
+  if (!row) throw notFound("Address not found");
+  return toAddress(row);
+}
+
+/**
+ * Remove an address (a preference, not a business record: orders keep their
+ * own copy). Removing the default makes the oldest remaining one the default.
+ */
+export async function deleteAddress(userId: string, role: Role, id: string, now = new Date()): Promise<void> {
+  if (role !== "buyer") throw forbidden();
+  const removed = await repo.withBuyerAddressLock(userId, async (tx) => {
+    const row = await repo.findBuyerAddress(userId, id, tx);
+    if (!row) return false;
+    await repo.deleteBuyerAddress(tx, userId, id);
+    if (row.isDefault) {
+      const [next] = await repo.listBuyerAddresses(userId, tx);
+      if (next) await repo.setDefaultBuyerAddress(tx, userId, next.id, now);
+    }
+    return true;
+  });
+  if (!removed) throw notFound("Address not found");
+}
+
+/**
+ * For the order module: one of the buyer's own saved addresses, as the
+ * delivery lines an order copies. Null when the id is not this buyer's.
+ */
+export async function getAddressForOrder(userId: string, id: string): Promise<{ recipientName: string; phone: string; addressLine: string; notes: string | null } | null> {
+  const row = await repo.findBuyerAddress(userId, id);
+  if (!row) return null;
+  const governorate = omanGovernorateSchema.safeParse(row.governorate);
   return {
     recipientName: row.recipientName,
+    phone: formatOmanMobile(row.phone),
+    addressLine: [row.building, row.way, row.area, row.wilayat, governorate.success ? governorateName(governorate.data) : row.governorate].filter(Boolean).join(", "),
+    notes: row.landmark,
+  };
+}
+
+async function requireBuyer(userId: string): Promise<void> {
+  const user = await repo.findUserById(userId);
+  if (!user || user.role !== "buyer") throw notFound("User not found");
+}
+
+function addressValues(input: AddressInput): repo.AddressValues {
+  return {
+    label: input.label ?? null,
+    recipientName: input.recipientName,
+    phone: input.phone,
+    governorate: input.governorate,
+    wilayat: input.wilayat,
+    area: input.area,
+    way: input.way ?? null,
+    building: input.building,
+    landmark: input.landmark ?? null,
+  };
+}
+
+function toAddress(row: BuyerDeliveryAddressRow): Address {
+  return {
+    id: row.id,
+    label: row.label,
+    recipientName: row.recipientName,
     phone: row.phone,
-    addressLine: row.addressLine,
-    notes: row.notes,
-    city: row.city,
-    country: gccCountrySchema.parse(row.country),
+    governorate: omanGovernorateSchema.parse(row.governorate),
+    wilayat: row.wilayat,
+    area: row.area,
+    way: row.way,
+    building: row.building,
+    landmark: row.landmark,
+    isDefault: row.isDefault,
     updatedAt: row.updatedAt.toISOString(),
   };
 }

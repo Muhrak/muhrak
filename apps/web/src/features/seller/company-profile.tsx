@@ -1,10 +1,10 @@
 "use client";
 
-import { countryOptions } from "@/lib/market";
+import { LockedCountryInput, OmanPhoneInput, withDialCode } from "@/components/forms/oman";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { GCC_COUNTRY_NAMES, gccCountrySchema, isGoogleMapsUrl, type Distributor, type SellerAccount, type SellerProfileInput, type UploadPurpose } from "@/schemas";
-import { ChevronDown, X } from "lucide-react";
+import { GCC_COUNTRY_NAMES, gccCountrySchema, isGoogleMapsUrl, omanLocalDigits, type Distributor, type SellerAccount, type SellerProfileInput, type UploadPurpose } from "@/schemas";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -45,10 +45,11 @@ const formSchema = z.object({
   companyName: z.string().trim().min(2, "Enter your company name").max(120),
   country: z.string().refine((value) => gccCountrySchema.safeParse(value).success, "Choose a country"),
   city: z.string().trim().min(2, "Enter your city").max(80),
+  // Oman numbers only for now (10 Dec 2026): the 8 digits after the fixed +968; a landline (2…) or a mobile (7…, 9…).
   phone: z
     .string()
     .trim()
-    .refine((value) => /^\+[1-9]\d{6,14}$/.test(value.replace(/[\s-]/g, "")), "Use the international format, e.g. +968 9123 4567"),
+    .refine((value) => /^[279]\d{7}$/.test(value.replace(/[\s-]/g, "")), "Enter the 8 digits after +968, e.g. 9123 4567"),
   website: z.string().trim().max(200),
   about: z.string().trim().max(1000, "Keep it under 1000 characters"),
   mapUrl: z
@@ -67,10 +68,10 @@ function valuesFrom(account: SellerAccount | undefined, fallbackName: string): F
   const requested = account?.profileUpdate?.status === "pending" ? account.profileUpdate : null;
   return {
     companyName: requested?.companyName ?? profile?.companyName ?? fallbackName,
-    // New sellers start in Oman, where Muhrak works today (6 Dec 2026).
-    country: requested?.country ?? profile?.country ?? "OM",
+    // Oman only for now (developer request, 10 Dec 2026): the country is shown locked, not chosen.
+    country: "OM",
     city: profile?.city ?? "",
-    phone: profile?.phone ?? "",
+    phone: omanLocalDigits(profile?.phone),
     website: profile?.website?.replace(/^https:\/\//, "") ?? "",
     about: profile?.about ?? "",
     mapUrl: profile?.mapUrl ?? "",
@@ -181,7 +182,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
       companyName: values.companyName,
       country: gccCountrySchema.parse(values.country),
       city: values.city,
-      phone: values.phone,
+      phone: withDialCode(values.phone),
       website: values.website,
       about: values.about,
       // The written address field was removed (developer request, 8 Dec 2026): the map link is the location now.
@@ -355,12 +356,9 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
               />
             </FieldBlock>
             <FieldBlock id="phone" label="Phone" error={errors.phone?.message}>
-              <input
+              <OmanPhoneInput
                 id="phone"
-                type="tel"
-                autoComplete="tel"
-                inputMode="tel"
-                placeholder="+968 9123 4567"
+                autoComplete="tel-national"
                 aria-invalid={errors.phone ? true : undefined}
                 aria-describedby={describedBy("phone", errors.phone?.message)}
                 className={inputClass}
@@ -371,32 +369,9 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
 
           <div className="flex flex-col gap-4 sm:flex-row">
             <FieldBlock id="country" label="Country" error={errors.country?.message}>
-              {underReview ? (
-                <>
-                  <input id="country" readOnly value={country ? GCC_COUNTRY_NAMES[country] : ""} className={inputClass} />
-                  <input type="hidden" {...register("country")} />
-                </>
-              ) : (
-              <div className="relative">
-                <select
-                  id="country"
-                  aria-invalid={errors.country ? true : undefined}
-                  aria-describedby={describedBy("country", errors.country?.message)}
-                  className={cn(inputClass, "appearance-none pr-11")}
-                  {...register("country")}
-                >
-                  <option value="" disabled>
-                    Choose a country
-                  </option>
-                  {countryOptions(account?.profile?.country).map((code) => (
-                    <option key={code} value={code}>
-                      {GCC_COUNTRY_NAMES[code]}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-4 size-[18px] -translate-y-1/2 text-text-muted" />
-              </div>
-              )}
+              {/* Oman only for now (developer request, 10 Dec 2026): shown, not chosen. */}
+              <LockedCountryInput id="country" className={inputClass} />
+              <input type="hidden" {...register("country")} />
             </FieldBlock>
             <FieldBlock id="city" label="City" error={errors.city?.message}>
               <input

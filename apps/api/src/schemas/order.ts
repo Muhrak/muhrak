@@ -99,12 +99,14 @@ export type DeliveryAddressInput = z.infer<typeof deliveryAddressInputSchema>;
 
 /**
  * POST /v1/buyer/orders. `orderKey` is made by the browser when the confirm
- * page opens: confirming twice returns the first order.
+ * page opens: confirming twice returns the first order. `addressId` is one
+ * of the buyer's saved delivery addresses (10 Dec 2026); the server copies
+ * that address into the order, so the client never sends the address text.
  */
 export const orderCreateSchema = z.object({
   quotationId: z.string().uuid(),
   orderKey: z.string().uuid(),
-  delivery: deliveryAddressInputSchema,
+  addressId: z.string().uuid(),
   paymentMethod: paymentMethodSchema.default("cash_on_delivery"),
 });
 export type OrderCreateInput = z.infer<typeof orderCreateSchema>;

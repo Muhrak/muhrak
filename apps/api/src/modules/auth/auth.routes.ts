@@ -22,12 +22,14 @@ import {
   type ResetPasswordInput,
   type SessionSideInput,
   type VerifyEmailCodeInput,
-  savedAddressInputSchema,
-  type SavedAddressInput,
-  type SavedAddressResponse,
+  addressInputSchema,
+  addressParamsSchema,
+  type AddressInput,
+  type AddressListResponse,
+  type AddressResponse,
 } from "../../schemas";
 import { forbidden, unauthorized } from "../../shared/errors";
-import { validateBody } from "../../shared/http";
+import { validateBody, validateParams } from "../../shared/http";
 import { logger } from "../../shared/logger";
 import { clientIp, limitByIp, limitByUser, type Limit } from "../../shared/rate-limit";
 import { env } from "../../config/env";
@@ -249,38 +251,39 @@ authRouter.post(
   },
 );
 
-/** The buyer's saved delivery address (Account page, 10 Dec 2026). Buyers only, their own. */
-authRouter.get("/account/address", limitByIp(LIMITS.me), requireAuth, requireRole("buyer"), async (req, res) => {
-  const body: SavedAddressResponse = { address: await authService.getSavedAddress(req.auth!.userId, req.auth!.role) };
+/**
+ * The buyer's delivery addresses (Account page, 10 Dec 2026): up to 3, Oman.
+ * Buyers only, their own rows; writes need our origin and are rate-limited.
+ */
+const addressWrite = [limitByIp(LIMITS.account), requireTrustedOrigin, requireAuth, requireRole("buyer"), limitByUser(LIMITS.accountUser)];
+
+authRouter.get("/account/addresses", limitByIp(LIMITS.me), requireAuth, requireRole("buyer"), async (req, res) => {
+  const body: AddressListResponse = await authService.listAddresses(req.auth!.userId, req.auth!.role);
   res.json(body);
 });
 
-authRouter.put(
-  "/account/address",
-  limitByIp(LIMITS.account),
-  requireTrustedOrigin,
-  requireAuth,
-  requireRole("buyer"),
-  limitByUser(LIMITS.accountUser),
-  validateBody(savedAddressInputSchema),
-  async (req, res) => {
-    const body: SavedAddressResponse = { address: await authService.saveSavedAddress(req.auth!.userId, req.auth!.role, req.body as SavedAddressInput) };
-    res.json(body);
-  },
-);
+authRouter.post("/account/addresses", ...addressWrite, validateBody(addressInputSchema), async (req, res) => {
+  const body: AddressResponse = { address: await authService.createAddress(req.auth!.userId, req.auth!.role, req.body as AddressInput) };
+  res.status(201).json(body);
+});
 
-authRouter.delete(
-  "/account/address",
-  limitByIp(LIMITS.account),
-  requireTrustedOrigin,
-  requireAuth,
-  requireRole("buyer"),
-  limitByUser(LIMITS.accountUser),
-  async (req, res) => {
-    await authService.removeSavedAddress(req.auth!.userId, req.auth!.role);
-    res.status(204).end();
-  },
-);
+authRouter.put("/account/addresses/:id", ...addressWrite, validateParams(addressParamsSchema), validateBody(addressInputSchema), async (req, res) => {
+  const { id } = req.params as { id: string };
+  const body: AddressResponse = { address: await authService.updateAddress(req.auth!.userId, req.auth!.role, id, req.body as AddressInput) };
+  res.json(body);
+});
+
+authRouter.post("/account/addresses/:id/default", ...addressWrite, validateParams(addressParamsSchema), async (req, res) => {
+  const { id } = req.params as { id: string };
+  const body: AddressResponse = { address: await authService.setDefaultAddress(req.auth!.userId, req.auth!.role, id) };
+  res.json(body);
+});
+
+authRouter.delete("/account/addresses/:id", ...addressWrite, validateParams(addressParamsSchema), async (req, res) => {
+  const { id } = req.params as { id: string };
+  await authService.deleteAddress(req.auth!.userId, req.auth!.role, id);
+  res.status(204).end();
+});
 
 // ---------------------------------------------------------------- Continue with Google (buyers, 3 Dec 2026)
 

@@ -11,6 +11,7 @@ import { buyerStatus, quantityLabel, statusIcon } from "@/features/rfq/parts";
 import { EmptyPanel, ListPanel, ListRow, OutlinePillLink, PanelRow, SolidPillLink, StatCards } from "./parts";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { AiLogo } from "@/features/ai/ai-mark";
+import { NotificationBellButton } from "@/features/chat/notification-toggle";
 
 /**
  * Figma "Buyer – Dashboard" converted to the light theme of
@@ -45,8 +46,10 @@ export function BuyerDashboard() {
     <div className="flex flex-1 flex-col gap-5 lg:h-[calc((100dvh-24px-var(--pile,0px))/0.85-58px)] lg:max-h-[calc((100dvh-24px-var(--pile,0px))/0.85-58px)] lg:min-h-[600px]">
       {/* Welcome card and Muhrak AI card side by side (developer request, 17 Nov 2026). */}
       <div className="grid shrink-0 gap-5 lg:grid-cols-2">
-        <section aria-label="Your account" className="flex flex-col justify-between gap-6 rounded-[24px] bg-panel shadow-raised px-5 py-6 sm:px-7">
-          <div className="flex min-w-0 flex-col gap-2.5 leading-[normal]">
+        <section aria-label="Your account" className="relative flex flex-col justify-between gap-6 rounded-[24px] bg-panel shadow-raised px-5 py-6 sm:px-7">
+          {/* Notifications on/off (developer request, 10 Dec 2026). */}
+          <NotificationBellButton className="absolute top-5 right-5" />
+          <div className="flex min-w-0 flex-col gap-2.5 pr-14 leading-[normal]">
             <h1 className="text-[24px] font-medium tracking-[-0.02em] break-words text-text-strong sm:text-[28px]">Welcome back, {user.fullName}</h1>
             <p className="truncate text-base text-text-muted">{user.email}</p>
           </div>

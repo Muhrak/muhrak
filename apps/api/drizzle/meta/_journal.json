@@ -281,6 +281,13 @@
       "when": 1796883290506,
       "tag": "0039_common_maginty",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796884754933,
+      "tag": "0040_oval_lightspeed",
+      "breakpoints": true
     }
   ]
 }

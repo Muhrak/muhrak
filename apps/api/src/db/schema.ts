@@ -76,9 +76,9 @@ export const users = pgTable("users", {
 ]);
 
 /**
- * A buyer's saved delivery address (Account page, 10 Dec 2026), one per
- * buyer, owned by the auth module. Not a business record: orders keep their
- * own copy of the address, so the buyer may change or remove this freely.
+ * LEGACY (10 Dec 2026): the first, one-per-buyer saved address. Replaced the
+ * same day by `buyer_delivery_addresses` (up to 3, Oman format). No longer
+ * read or written; kept so no saved data is lost. Drop in a later cleanup.
  */
 export const buyerAddresses = pgTable(
   "buyer_addresses",
@@ -96,6 +96,43 @@ export const buyerAddresses = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check("buyer_addresses_country", sql`${table.country} IN ('OM','AE','SA','QA','KW','BH')`)],
+);
+
+/**
+ * A buyer's saved delivery addresses (Account page, 10 Dec 2026), owned by
+ * the auth module: up to 3 per buyer (checked in the service under a lock on
+ * the user row), at most one default (unique index). Oman only for now
+ * (country 'OM'). Not a business record: orders keep their own copy of the
+ * address, so the buyer may change or remove these freely.
+ */
+export const buyerDeliveryAddresses = pgTable(
+  "buyer_delivery_addresses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    label: text("label"),
+    recipientName: text("recipient_name").notNull(),
+    /** "+968" and 8 digits. */
+    phone: text("phone").notNull(),
+    governorate: text("governorate").notNull(),
+    wilayat: text("wilayat").notNull(),
+    area: text("area").notNull(),
+    way: text("way"),
+    building: text("building").notNull(),
+    landmark: text("landmark"),
+    country: text("country").notNull().default("OM"),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // The buyer's list (at most 3 rows each).
+    index("buyer_delivery_addresses_user_idx").on(table.userId, table.createdAt),
+    uniqueIndex("buyer_delivery_addresses_one_default").on(table.userId).where(sql`${table.isDefault}`),
+    check("buyer_delivery_addresses_country", sql`${table.country} IN ('OM','AE','SA','QA','KW','BH')`),
+  ],
 );
 
 /**
@@ -1312,7 +1349,7 @@ export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type PasswordResetTokenRow = typeof passwordResetTokens.$inferSelect;
-export type BuyerAddressRow = typeof buyerAddresses.$inferSelect;
+export type BuyerDeliveryAddressRow = typeof buyerDeliveryAddresses.$inferSelect;
 export type EmailVerificationTokenRow = typeof emailVerificationTokens.$inferSelect;
 export type JobRow = typeof jobs.$inferSelect;
 

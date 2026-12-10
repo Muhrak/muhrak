@@ -15,6 +15,7 @@ import { SellerSales } from "@/features/order/seller-sales";
 import { cn } from "@/lib/utils";
 import { EmptyPanel, ListPanel, ListRow, OutlinePillLink, PanelRow, SolidPillLink, StatCards } from "./parts";
 import { StatusIcon } from "@/components/ui/status-icon";
+import { NotificationBellButton } from "@/features/chat/notification-toggle";
 
 /**
  * Figma "Seller – Dashboard (Light)". Real data (developer report, 18 Nov
@@ -167,6 +168,8 @@ function AccountCard({ name, email, manufacturer, account }: { name: string; ema
           </span>
         </p>
       </div>
+      {/* Notifications on/off (developer request, 10 Dec 2026). */}
+      <NotificationBellButton className="self-start" />
     </section>
   );
 }

@@ -73,7 +73,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       ))}
       <div className="min-h-6 flex-1" />
       {/* The same account card as the Buyer and Seller Centres (2 Dec 2026): name, side, and the menu with Log out. */}
-      <AccountMenu user={session?.user ?? null} accountLabel="Admin account" cardClass="bg-sidebar-card" avatarClass="bg-admin-gradient" onSignOut={() => void signOut()} messageSound={false} />
+      <AccountMenu user={session?.user ?? null} accountLabel="Admin account" cardClass="bg-sidebar-card" avatarClass="bg-admin-gradient" onSignOut={() => void signOut()} />
     </nav>
   );
 }

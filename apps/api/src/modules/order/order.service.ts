@@ -27,7 +27,7 @@ import { env } from "../../config/env";
 import { badRequest, conflict, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { recordAudit } from "../audit";
-import { confirmPassword, getAdminContacts, getUsersByIds, isUserSuspended } from "../auth";
+import { confirmPassword, getAddressForOrder, getAdminContacts, getUsersByIds, isUserSuspended } from "../auth";
 import { sendOrderUpdateEmail } from "../notification";
 import { acceptQuoteForOrder, getQuoteForOrder, getQuoteReferences, releaseQuoteForOrder, withdrawQuoteForOrder } from "../quotation";
 import { lockRfqForOrder } from "../rfq";
@@ -349,6 +349,10 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
   const [buyer] = (await getUsersByIds([buyerUserId])).filter((user) => user.role === "buyer");
   if (!buyer) throw notFound(QUOTE_NOT_FOUND);
 
+  // One of the buyer's own saved addresses (10 Dec 2026); another buyer's id finds nothing.
+  const delivery = await getAddressForOrder(buyerUserId, input.addressId);
+  if (!delivery) throw badRequest("Choose one of your saved delivery addresses.");
+
   // Online payment is phase 2: refused while no gateway is switched on.
   const cash = input.paymentMethod === "cash_on_delivery";
   if (!cash && env.PAYMENT_PROVIDER === "none") throw conflict("Online payment is not available yet. Choose cash on delivery.");
@@ -395,10 +399,10 @@ export async function createOrder(buyerUserId: string, input: OrderCreateInput, 
         deliveryDays: quote.deliveryDays,
         sellerCompanyName: quote.sellerCompanyName,
         buyerName: buyer.fullName,
-        recipientName: input.delivery.recipientName,
-        recipientPhone: input.delivery.phone,
-        addressLine: input.delivery.addressLine,
-        deliveryNotes: input.delivery.notes,
+        recipientName: delivery.recipientName,
+        recipientPhone: delivery.phone,
+        addressLine: delivery.addressLine,
+        deliveryNotes: delivery.notes,
         deliveryCity: quote.deliveryCity,
         deliveryCountry: quote.deliveryCountry,
         paymentDueAt: cash ? null : new Date(now.getTime() + ORDER_LIMITS.paymentHours * HOUR_MS),

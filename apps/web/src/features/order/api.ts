@@ -3,7 +3,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
-  lastDeliveryResponseSchema,
   orderListResponseSchema,
   orderResponseSchema,
   payStartResponseSchema,
@@ -65,17 +64,6 @@ export function useOrder(side: PortalSide, id: string | null, options: { checkin
     enabled: Boolean(session && id),
     retry: false,
     refetchInterval: (query) => (options.checking && query.state.data?.status === "awaiting_payment" ? 2000 : false),
-  });
-}
-
-/** Buyer: the address of their last order, to fill in the next one. */
-export function useLastDelivery() {
-  const session = useSession("buyer");
-  return useQuery({
-    queryKey: [...ordersKey("buyer", session?.user.id), "last-delivery"],
-    queryFn: async () => (await authedRequest("buyer", "/v1/buyer/orders/last-delivery", lastDeliveryResponseSchema)).delivery,
-    enabled: Boolean(session),
-    staleTime: Infinity,
   });
 }
 

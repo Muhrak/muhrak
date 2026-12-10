@@ -11,6 +11,7 @@ export {
   changeAdminEmail,
   confirmAdminTwoFactorSetup,
   confirmPassword,
+  getAddressForOrder,
   getAdminContacts,
   getCurrentUser,
   getSellerKinds,

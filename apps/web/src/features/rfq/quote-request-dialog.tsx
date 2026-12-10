@@ -1,6 +1,6 @@
 "use client";
 
-import { countryOptions } from "@/lib/market";
+import { LockedCountryInput } from "@/components/forms/oman";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
@@ -11,7 +11,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import {
-  GCC_COUNTRY_NAMES,
   gccCountrySchema,
   RFQ_EXPIRY_DAYS,
   RFQ_LIMITS,
@@ -313,13 +312,9 @@ function FormView({
           <input id="rfq-city" maxLength={60} autoComplete="address-level2" placeholder="e.g. Muscat" aria-invalid={Boolean(errors.deliveryCity)} className={fieldClass} {...register("deliveryCity")} />
         </Field>
         <Field id="rfq-country" label="Country">
-          <SelectBox id="rfq-country" {...register("deliveryCountry")}>
-            {countryOptions().map((code) => (
-              <option key={code} value={code}>
-                {GCC_COUNTRY_NAMES[code]}
-              </option>
-            ))}
-          </SelectBox>
+          {/* Oman only for now (developer request, 10 Dec 2026): shown, not chosen. */}
+          <LockedCountryInput id="rfq-country" className={fieldClass} />
+          <input type="hidden" {...register("deliveryCountry")} />
         </Field>
       </div>
 

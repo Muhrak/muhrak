@@ -1,22 +1,20 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Banknote, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
-import type { z } from "zod";
-import { deliveryAddressInputSchema, formatMoney, GCC_COUNTRY_NAMES, ORDER_LIMITS, type Quote } from "@/schemas";
+import { useState, type FormEvent } from "react";
+import { formatMoney, ORDER_LIMITS, type Quote } from "@/schemas";
 import { useQuote } from "@/features/quotation/api";
-import { describedBy, FieldBlock, focusRing, inputClass } from "@/features/seller/parts";
+import { focusRing } from "@/features/seller/parts";
 import { WorkspacePanel } from "@/components/layout/workspace";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useCreateOrder, useLastDelivery } from "./api";
-import { useSavedAddress } from "@/features/account/api";
+import { useCreateOrder } from "./api";
+import { AddressPicker } from "@/features/account/addresses";
+import { useAddresses } from "@/features/account/api";
 
 /**
  * Confirm order: the buyer checks the quotation and says where to deliver.
@@ -26,10 +24,10 @@ import { useSavedAddress } from "@/features/account/api";
  *
  * The amounts shown are the quotation's; the server copies them again when
  * the order is made, so nothing typed here can change a price. City and
- * country are the quotation's (its shipping was priced for them).
+ * country are the quotation's (its shipping was priced for them). The
+ * delivery address is one of the buyer's saved addresses (10 Dec 2026): the
+ * page sends its id and the server copies the address into the order.
  */
-
-type DeliveryForm = z.input<typeof deliveryAddressInputSchema>;
 
 export function ConfirmOrderPage() {
   const params = useSearchParams();
@@ -91,78 +89,52 @@ function NotOrderable({ quote }: { quote: Quote }) {
 function ConfirmForm({ quote }: { quote: Quote }) {
   const router = useRouter();
   const toast = useToast();
-  const last = useLastDelivery();
-  const saved = useSavedAddress();
+  const addresses = useAddresses();
   const create = useCreateOrder();
   // Made when the page opens: confirming twice (double click, retry) returns the same order.
   const [orderKey] = useState(() => crypto.randomUUID());
   const [placing, setPlacing] = useState(false);
+  // The buyer's pick (10 Dec 2026); until they pick, the default address (listed first).
+  const [picked, setPicked] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+  const items = addresses.data?.items ?? [];
+  const addressId = picked && items.some((item) => item.id === picked) ? picked : (items[0]?.id ?? null);
 
-  const form = useForm<DeliveryForm>({
-    resolver: zodResolver(deliveryAddressInputSchema),
-    defaultValues: { recipientName: "", phone: "", addressLine: "", notes: "" },
-  });
-  const { register, handleSubmit, reset, formState } = form;
-  const errors = formState.errors;
-
-  // Fill in once, if the buyer has not typed yet (10 Dec 2026): the address saved on the Account
-  // page first; its street and notes only when it is in the quotation's city and country (the
-  // order goes there). With no saved address, the last order's address as before.
-  const prefill = useMemo(() => {
-    if (saved.isPending) return null;
-    const address = saved.data;
-    if (address) {
-      const sameCity =
-        address.city.trim().toLowerCase() === quote.buyer.deliveryCity.trim().toLowerCase() &&
-        GCC_COUNTRY_NAMES[address.country] === quote.buyer.deliveryCountryName;
-      return {
-        recipientName: address.recipientName,
-        phone: address.phone,
-        addressLine: sameCity ? address.addressLine : "",
-        notes: sameCity ? (address.notes ?? "") : "",
-      };
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!addressId) {
+      setMissing(true);
+      return;
     }
-    return last.data ? { ...last.data, notes: last.data.notes ?? "" } : null;
-  }, [saved.isPending, saved.data, last.data, quote.buyer.deliveryCity, quote.buyer.deliveryCountryName]);
-  useEffect(() => {
-    if (prefill && !formState.isDirty) reset(prefill);
-  }, [prefill, formState.isDirty, reset]);
-
-  const onSubmit = handleSubmit(async (values) => {
     setPlacing(true);
     try {
-      const delivery = deliveryAddressInputSchema.parse(values);
-      const order = await create.mutateAsync({ quotationId: quote.id, orderKey, delivery, paymentMethod: "cash_on_delivery" });
+      const order = await create.mutateAsync({ quotationId: quote.id, orderKey, addressId, paymentMethod: "cash_on_delivery" });
       toast.success(`Order ${order.reference} placed. ${quote.seller.companyName} will confirm it.`);
       router.replace(`/buyer/orders?id=${encodeURIComponent(order.id)}`);
     } catch (error) {
       setPlacing(false);
       toast.error(error instanceof ApiError ? error.message : "The order could not be placed. Please try again.");
     }
-  });
+  };
 
   const busy = placing;
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1fr_minmax(320px,400px)] lg:items-start">
       <section aria-label="Deliver to" className="flex flex-col gap-4">
-        <h2 className="text-[17px] font-medium text-text-strong">Deliver to</h2>
-        <div className="flex flex-col gap-4 sm:flex-row">
-          <FieldBlock id="recipientName" label="Recipient name" error={errors.recipientName?.message}>
-            <input id="recipientName" autoComplete="name" className={inputClass} aria-invalid={Boolean(errors.recipientName)} aria-describedby={describedBy("recipientName", errors.recipientName?.message)} {...register("recipientName")} />
-          </FieldBlock>
-          <FieldBlock id="phone" label="Phone" error={errors.phone?.message} hint="The seller sees it once they confirm your order.">
-            <input id="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="+968 9123 4567" className={inputClass} aria-invalid={Boolean(errors.phone)} aria-describedby={describedBy("phone", errors.phone?.message, "x")} {...register("phone")} />
-          </FieldBlock>
+        <div className="flex flex-col gap-1">
+          <h2 className="text-[17px] font-medium text-text-strong">Deliver to</h2>
+          <p className="text-[13px] text-text-muted">
+            Choose one of your addresses. The seller sees it once they confirm your order. The quotation&apos;s price and delivery time are for {quote.buyer.deliveryCity}, {quote.buyer.deliveryCountryName}.
+          </p>
         </div>
-        <FieldBlock id="addressLine" label="Address" error={errors.addressLine?.message} hint="Building, street and area.">
-          <input id="addressLine" autoComplete="street-address" className={inputClass} aria-invalid={Boolean(errors.addressLine)} aria-describedby={describedBy("addressLine", errors.addressLine?.message, "x")} {...register("addressLine")} />
-        </FieldBlock>
-        <FieldBlock id="city" label="City and country" hint="From the quotation: the shipping price is for this place.">
-          <input id="city" readOnly value={`${quote.buyer.deliveryCity}, ${quote.buyer.deliveryCountryName}`} className={inputClass} aria-describedby="city-hint" />
-        </FieldBlock>
-        <FieldBlock id="notes" label="Delivery notes" optional error={errors.notes?.message}>
-          <input id="notes" placeholder="Landmark, gate, best time to call" className={inputClass} aria-invalid={Boolean(errors.notes)} {...register("notes")} />
-        </FieldBlock>
+        <AddressPicker
+          value={addressId}
+          onChange={(id) => {
+            setPicked(id);
+            setMissing(false);
+          }}
+          error={missing ? "Add a delivery address to confirm the order." : undefined}
+        />
       </section>
 
       <aside aria-label="Order summary" className="flex flex-col gap-4 rounded-[20px] border border-line p-4 sm:p-5">

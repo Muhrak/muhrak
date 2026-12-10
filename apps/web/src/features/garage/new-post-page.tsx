@@ -1,6 +1,6 @@
 "use client";
 
-import { countryOptions } from "@/lib/market";
+import { LockedCountryInput } from "@/components/forms/oman";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ChevronDown, ImagePlus, Minus, Plus, X } from "lucide-react";
@@ -14,7 +14,6 @@ import {
   GARAGE_LIMITS,
   GARAGE_NO_CONTACT,
   GARAGE_POST_DAYS,
-  GCC_COUNTRY_NAMES,
   garageConditionSchema,
   gccCountrySchema,
   hasContactDetails,
@@ -341,13 +340,9 @@ function PostForm() {
           <input id="garage-city" maxLength={60} autoComplete="address-level2" placeholder="e.g. Muscat" aria-invalid={Boolean(errors.deliveryCity)} className={fieldClass} {...register("deliveryCity")} />
         </Field>
         <Field id="garage-country" label="Country">
-          <SelectBox id="garage-country" {...register("deliveryCountry")}>
-            {countryOptions().map((code) => (
-              <option key={code} value={code}>
-                {GCC_COUNTRY_NAMES[code]}
-              </option>
-            ))}
-          </SelectBox>
+          {/* Oman only for now (developer request, 10 Dec 2026): shown, not chosen. */}
+          <LockedCountryInput id="garage-country" className={fieldClass} />
+          <input type="hidden" {...register("deliveryCountry")} />
         </Field>
       </div>
 

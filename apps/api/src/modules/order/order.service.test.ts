@@ -31,7 +31,7 @@ vi.mock("./order.repository", () => ({
   latestForBuyer: vi.fn(),
   findMany: vi.fn(),
 }));
-vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), isUserSuspended: vi.fn(async () => false), getAdminContacts: vi.fn(async () => [{ email: "admin@example.test", fullName: "Muhrak Admin" }]) }));
+vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), getAddressForOrder: vi.fn(), isUserSuspended: vi.fn(async () => false), getAdminContacts: vi.fn(async () => [{ email: "admin@example.test", fullName: "Muhrak Admin" }]) }));
 vi.mock("../quotation", () => ({
   getQuoteForOrder: vi.fn(),
   getQuoteReferences: vi.fn(async () => new Map([["55555555-5555-4555-8555-555555555555", "QT-1001"]])),
@@ -43,7 +43,7 @@ vi.mock("../rfq", () => ({ lockRfqForOrder: vi.fn() }));
 vi.mock("../notification", () => ({ sendOrderUpdateEmail: vi.fn() }));
 
 const repo = await import("./order.repository");
-const { getUsersByIds, isUserSuspended } = await import("../auth");
+const { getAddressForOrder, getUsersByIds, isUserSuspended } = await import("../auth");
 const { getQuoteForOrder, acceptQuoteForOrder, releaseQuoteForOrder, withdrawQuoteForOrder } = await import("../quotation");
 const { lockRfqForOrder } = await import("../rfq");
 const { sendOrderUpdateEmail } = await import("../notification");
@@ -58,6 +58,8 @@ const OTHER_QUOTE = "66666666-6666-4666-8666-666666666666";
 const RFQ = "77777777-7777-4777-8777-777777777777";
 const KEY = "88888888-8888-4888-8888-888888888888";
 const ORDER = "99999999-9999-4999-8999-999999999999";
+const ADDRESS = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const SAVED = { recipientName: "Misfar", phone: "+968 9123 4567", addressLine: "Building 12, Way 3021, Al Khoud, As Seeb, Muscat", notes: null };
 const now = new Date("2026-11-22T08:00:00.000Z");
 
 function quote(overrides: Record<string, unknown> = {}) {
@@ -87,7 +89,7 @@ function input(overrides: Partial<OrderCreateInput> = {}): OrderCreateInput {
   return {
     quotationId: QUOTE,
     orderKey: KEY,
-    delivery: { recipientName: "Misfar", phone: "+968 9123 4567", addressLine: "Way 3021, Building 12, Al Khoud", notes: null },
+    addressId: ADDRESS,
     paymentMethod: "cash_on_delivery",
     ...overrides,
   };
@@ -166,6 +168,7 @@ beforeEach(() => {
   vi.mocked(getUsersByIds).mockImplementation(async (ids: string[]) => people.filter((person) => ids.includes(person.id)) as never);
   vi.mocked(lockRfqForOrder).mockResolvedValue("quoted");
   vi.mocked(acceptQuoteForOrder).mockResolvedValue(true);
+  vi.mocked(getAddressForOrder).mockImplementation(async (userId, id) => (userId === BUYER && id === ADDRESS ? SAVED : null));
   vi.mocked(repo.insertOrder).mockImplementation(async (_tx, values) =>
     orderRow({ status: values.status, paymentMethod: values.paymentMethod, paymentDueAt: values.paymentDueAt ?? null, sellerRespondBy: values.sellerRespondBy ?? null, platformFeeAmount: values.platformFeeAmount, sellerAmount: values.sellerAmount }),
   );
@@ -197,15 +200,33 @@ describe("orderCreateSchema", () => {
     expect(parsed).not.toHaveProperty("sellerUserId");
   });
 
-  it("refuses a missing or bad phone and control characters in the address", () => {
-    expect(orderCreateSchema.safeParse(input({ delivery: { ...input().delivery, phone: "call me" } })).success).toBe(false);
-    expect(orderCreateSchema.safeParse(input({ delivery: { ...input().delivery, addressLine: "Way 1\u0000<script>" } })).success).toBe(false);
+  it("needs a saved address id; address text sent by the client is dropped", () => {
+    expect(orderCreateSchema.safeParse({ ...input(), addressId: "not-a-uuid" }).success).toBe(false);
+    const { addressId: _drop, ...withoutAddress } = input();
+    expect(orderCreateSchema.safeParse(withoutAddress).success).toBe(false);
+    const parsed = orderCreateSchema.parse({ ...input(), delivery: { addressLine: "Somewhere else" } });
+    expect(parsed).not.toHaveProperty("delivery");
   });
 });
 
 // ---------------------------------------------------------------- create
 
 describe("createOrder", () => {
+  it("10 Dec 2026: the order copies the buyer's own saved address, looked up by the server", async () => {
+    await service.createOrder(BUYER, input(), now);
+    expect(getAddressForOrder).toHaveBeenCalledWith(BUYER, ADDRESS);
+    expect(repo.insertOrder).toHaveBeenCalledWith(
+      TX,
+      expect.objectContaining({ recipientName: "Misfar", recipientPhone: "+968 9123 4567", addressLine: SAVED.addressLine, deliveryNotes: null }),
+    );
+  });
+
+  it("10 Dec 2026: an address id that is not this buyer's is refused (400, nothing written)", async () => {
+    await expect(service.createOrder(BUYER, input({ addressId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }), now)).rejects.toMatchObject({ status: 400 });
+    expect(acceptQuoteForOrder).not.toHaveBeenCalled();
+    expect(repo.insertOrder).not.toHaveBeenCalled();
+  });
+
   it("Day 17: a suspended seller's quotation cannot be ordered (409, nothing written)", async () => {
     vi.mocked(isUserSuspended).mockImplementation(async (id) => id === SELLER);
     await expect(service.createOrder(BUYER, input(), now)).rejects.toMatchObject({ status: 409 });

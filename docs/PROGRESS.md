@@ -1970,6 +1970,43 @@ country), else from the last order as before. Orders keep their own copy,
 so changing or removing the saved address never changes a placed order.
 Tests: `auth/saved-address.test.ts` (wrong side, admin, validation).
 
+**Delivery addresses, Oman lock, notifications, favicon (10 Dec 2026, developer requests).**
+- **Up to 3 delivery addresses per buyer** (Account page), Oman format:
+  governorate (the 11) then wilayat (list per governorate, checked on the
+  server), area or village, way (optional), house or building, landmark
+  (optional), an optional name ("Home"), recipient and a +968 mobile (8
+  digits starting with 7 or 9, stored `+968XXXXXXXX`). One is the default
+  (the first one added; removing the default promotes the next). Table
+  `buyer_delivery_addresses` (migration 0040; unique index = one default;
+  the limit of 3 is checked under a lock on the user row, so parallel adds
+  cannot exceed it). API `GET/POST /v1/auth/account/addresses`,
+  `PUT/DELETE /v1/auth/account/addresses/:id`, `POST …/:id/default`
+  (buyers only, own rows, trusted origin on writes, rate-limited). Schemas
+  `schemas/account.ts`, `schemas/oman.ts`. The single-address table
+  `buyer_addresses` (migration 0039, same morning) is LEGACY: unused, kept
+  so no data is lost; drop it in a later cleanup.
+- **Checkout picks a saved address.** The order confirm page shows the
+  buyer's addresses as cards (default selected) and "Add new address" (up
+  to 3). `POST /v1/buyer/orders` now takes `addressId` instead of address
+  text; the server copies that buyer's own address into the order (another
+  buyer's id: 400). The order keeps its own copy. `GET
+  /v1/buyer/orders/last-delivery` is no longer used by the web app.
+- **Mobile verification: UI only.** "Not verified · Verify" next to each
+  address phone opens the verification screens (send code, 6-digit entry);
+  it says SMS is not switched on yet, sends nothing, and never marks a
+  number verified. Real verification waits for the SMS provider (Twilio
+  Verify recommended: WhatsApp first, SMS fallback; Oman sender ID needs
+  registration).
+- **Country locked to Oman** in every form (Garage post, quote request,
+  seller company profile, address): shown as a locked "Oman" field. The API
+  and database still accept the six GCC countries. `lib/market.ts` removed.
+  The seller company phone has a fixed +968 too (landline 2… or mobile).
+- **Notifications** moved out of the profile menu: a "Sound and pop-ups"
+  switch on Settings (both sides) and a bell button on the buyer and seller
+  dashboards (`features/chat/notification-toggle.tsx`).
+- **Favicon**: the Muhrak mark (white on ink, rounded) replaces the Next.js
+  icon: `app/icon.svg`, `app/favicon.ico` (16/32/48), `app/apple-icon.png`.
+
 ### Day 20: launch check (Tue 8 Dec)
 - Code side ready: no placeholder numbers left, legal pages (terms,
   privacy, cancellation) live, logos and covers re-encoded on upload.
