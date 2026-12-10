@@ -2004,7 +2004,7 @@ Tests: `auth/saved-address.test.ts` (wrong side, admin, validation).
 - **Notifications** moved out of the profile menu: a "Sound and pop-ups"
   switch on Settings (both sides) and a bell button on the buyer and seller
   dashboards (`features/chat/notification-toggle.tsx`).
-- **Favicon**: the Muhrak mark (white on ink, rounded) replaces the Next.js
+- **Favicon**: the Muhrak mark (black on white, rounded; developer request) replaces the Next.js
   icon: `app/icon.svg`, `app/favicon.ico` (16/32/48), `app/apple-icon.png`.
 
 ### Day 20: launch check (Tue 8 Dec)
