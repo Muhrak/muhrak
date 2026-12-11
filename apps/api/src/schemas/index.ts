@@ -23,3 +23,4 @@ export * from "./order";
 export * from "./garage";
 export * from "./admin-garage";
 export * from "./admin-ai";
+export * from "./admin-manufacturers";

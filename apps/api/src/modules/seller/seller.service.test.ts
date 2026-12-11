@@ -35,6 +35,8 @@ vi.mock("../upload", () => ({
 }));
 
 vi.mock("../auth", () => ({
+  isManagedSeller: vi.fn(async () => false),
+  getManagedSellerIds: vi.fn(async () => new Set()),
   getAdminContacts: vi.fn(async () => [
     { email: "admin1@muhrak.test", fullName: "Admin One" },
     { email: "admin2@muhrak.test", fullName: "Admin Two" },

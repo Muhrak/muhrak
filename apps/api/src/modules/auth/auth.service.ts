@@ -196,7 +196,8 @@ async function sendVerificationCode(user: UserRow, now: Date): Promise<void> {
 export async function resendVerificationEmail(email: string, now = new Date()): Promise<void> {
   if (!(await hit(SIGNUP_EMAIL_LIMIT, subjectHash(email))).allowed) return;
   const user = await repo.findUserByEmail(email);
-  if (!user || user.role === "admin" || user.emailVerifiedAt) return;
+  // A Muhrak-managed manufacturer has no inbox and never signs in.
+  if (!user || user.role === "admin" || user.emailVerifiedAt || user.managedAt) return;
   const latest = await repo.findLatestEmailVerificationToken(user.id);
   if (latest && !latest.usedAt && now.getTime() - latest.createdAt.getTime() < VERIFY_REQUEST_COOLDOWN_MS) return;
   await sendVerificationCode(user, now);
@@ -217,7 +218,7 @@ export async function verifyEmailCode(input: VerifyEmailCodeInput, now = new Dat
   await hit(VERIFY_CODE_EMAIL_LIMIT, emailKey);
 
   const user = await repo.findUserByEmail(input.email);
-  if (!user || user.role !== input.role || user.emailVerifiedAt) throw invalid;
+  if (!user || user.role !== input.role || user.emailVerifiedAt || user.managedAt) throw invalid;
   const latest = await repo.findLatestEmailVerificationToken(user.id);
   if (!latest || latest.usedAt || latest.expiresAt.getTime() <= now.getTime() || latest.attempts >= EMAIL_CODE_MAX_ATTEMPTS) {
     throw invalid;
@@ -270,7 +271,8 @@ export async function login(input: LoginInput, clientIp: string, now = new Date(
   const passwordOk = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
   // Same message for "no such user" and "wrong password", so an attacker
   // cannot use this endpoint to find out which emails are registered.
-  if (!user || !passwordOk) {
+  // A Muhrak-managed manufacturer never signs in (its hash matches nothing anyway): same answer.
+  if (!user || !passwordOk || user.managedAt) {
     for (const [limit, subject] of checks) await hit(limit, subject);
     throw unauthorized("Email or password is incorrect");
   }
@@ -717,7 +719,8 @@ export async function requestPasswordReset(email: string, now = new Date()): Pro
   const user = await repo.findUserByEmail(email);
   // Admin passwords are reset only from the command line (scripts/admin.ts),
   // so a stolen inbox is not enough to take over an admin account.
-  if (!user || user.role === "admin") {
+  // Nor a Muhrak-managed manufacturer (no inbox, no sign-in).
+  if (!user || user.role === "admin" || user.managedAt) {
     return;
   }
 

@@ -38,6 +38,8 @@ export class ApiError extends Error {
 export interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
+  /** Send these bytes as the body instead of JSON (an image for the admin console's manufacturers, 11 Dec 2026). */
+  rawBody?: { contentType: string; data: Blob };
   accessToken?: string;
 }
 
@@ -56,7 +58,8 @@ function isFieldErrorList(value: unknown): value is ApiFieldError[] {
 
 async function send(path: string, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.rawBody) headers["Content-Type"] = options.rawBody.contentType;
+  else if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;
 
   let response: Response;
@@ -66,7 +69,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
       credentials: "same-origin",
       cache: "no-store",
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.rawBody ? options.rawBody.data : options.body === undefined ? undefined : JSON.stringify(options.body),
     });
   } catch {
     throw new ApiError(0, "network_error", "Could not reach the server. Check your connection and try again.");

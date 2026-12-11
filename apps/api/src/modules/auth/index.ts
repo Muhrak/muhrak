@@ -23,6 +23,14 @@ export {
 } from "./auth.service";
 export { refuseOtherOrigins } from "./auth.cookies";
 export {
+  createManagedManufacturerAccount,
+  getManagedAccount,
+  getManagedSellerIds,
+  isManagedSeller,
+  renameManagedManufacturer,
+  setManagedManufacturerHidden,
+} from "./managed-manufacturers.service";
+export {
   getSuspendedUserIds,
   getUserAccountForAdmin,
   getUserStatsForAdmin,

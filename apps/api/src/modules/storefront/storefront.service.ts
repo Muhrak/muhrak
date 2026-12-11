@@ -15,7 +15,7 @@ import {
   type SellerProductsResponse,
 } from "../../schemas";
 import { notFound } from "../../shared/errors";
-import { getSellerKinds, listManufacturerIds } from "../auth";
+import { getManagedSellerIds, getSellerKinds, listManufacturerIds } from "../auth";
 import {
   countSellersPerCategory,
   getPublishedProduct,
@@ -45,6 +45,24 @@ const NOT_FOUND = "Seller not found";
 const PRODUCT_NOT_FOUND = "Product not found";
 
 const SUMMARY_CHARS = 160;
+
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+/**
+ * A country's English name: the GCC names we use everywhere, else the
+ * standard name (Muhrak-managed manufacturers are often outside the GCC).
+ * Empty when there is none ("Not available" on the page).
+ */
+export function countryName(code: string): string {
+  if (!code) return "";
+  const gcc = (GCC_COUNTRY_NAMES as Record<string, string>)[code];
+  if (gcc) return gcc;
+  try {
+    return /^[A-Z]{2}$/.test(code) ? (regionNames.of(code) ?? "") : "";
+  } catch {
+    return "";
+  }
+}
 
 /** The start of the "about" text on one line (the card shows two lines), cut at a word. */
 export function cardSummary(about: string): string {
@@ -78,10 +96,11 @@ export async function getDirectory(query: SellerDirectoryQuery, now = new Date()
     limit: STOREFRONT_PAGE_SIZE,
   });
   const ids = page.rows.map((row) => row.userId);
-  const [stats, logos, covers] = await Promise.all([
+  const [stats, logos, covers, managed] = await Promise.all([
     getSellerCatalogStats(ids),
     getPublicLogoUrls(page.rows.flatMap((row) => (row.logoUploadId ? [row.logoUploadId] : []))),
     getPublicCoverUrls(page.rows.flatMap((row) => (row.coverUploadId ? [row.coverUploadId] : []))),
+    getManagedSellerIds(ids),
   ]);
 
   return {
@@ -91,15 +110,16 @@ export async function getDirectory(query: SellerDirectoryQuery, now = new Date()
         id: row.userId,
         companyName: row.companyName,
         city: row.city,
-        countryName: GCC_COUNTRY_NAMES[row.country],
+        countryName: countryName(row.country),
         logoUrl: row.logoUploadId ? (logos.get(row.logoUploadId) ?? null) : null,
         productCount: stat?.productCount ?? 0,
         mainCategory: stat?.mainCategory ?? null,
         // The seller's own cover only (6 Dec 2026): a product photo is not cut for the card.
         coverPhotoUrl: row.coverUploadId ? (covers.get(row.coverUploadId) ?? null) : null,
         summary: cardSummary(row.about),
-        isNew: row.verifiedAt !== null && now.getTime() - row.verifiedAt.getTime() < NEW_SELLER_DAYS * 86_400_000,
+        isNew: !managed.has(row.userId) && row.verifiedAt !== null && now.getTime() - row.verifiedAt.getTime() < NEW_SELLER_DAYS * 86_400_000,
         isManufacturer: manufacturers.has(row.userId),
+        isManaged: managed.has(row.userId),
       };
     }),
     total: page.total,
@@ -113,13 +133,15 @@ export async function getDirectory(query: SellerDirectoryQuery, now = new Date()
 export async function getSeller(sellerId: string): Promise<PublicSeller> {
   const profile = await getVerifiedSellerProfile(sellerId);
   if (!profile) throw notFound(NOT_FOUND);
-  const [stats, logos, kinds] = await Promise.all([
+  const [stats, logos, kinds, managedIds] = await Promise.all([
     getSellerCatalogStats([sellerId]),
     getPublicLogoUrls(profile.logoUploadId ? [profile.logoUploadId] : []),
     getSellerKinds([sellerId]),
+    getManagedSellerIds([sellerId]),
   ]);
   const stat = stats.get(sellerId);
   const isManufacturer = kinds.get(sellerId) === "manufacturer";
+  const isManaged = managedIds.has(sellerId);
   return {
     id: profile.userId,
     companyName: profile.companyName,
@@ -128,21 +150,23 @@ export async function getSeller(sellerId: string): Promise<PublicSeller> {
     mapUrl: profile.mapUrl,
     mapPin: profile.mapPin,
     city: profile.city,
-    countryName: GCC_COUNTRY_NAMES[profile.country],
+    countryName: countryName(profile.country),
     brands: profile.brands,
     distributors: profile.distributors,
     logoUrl: profile.logoUploadId ? (logos.get(profile.logoUploadId) ?? null) : null,
-    verifiedSince: profile.verifiedAt?.toISOString() ?? null,
+    // Muhrak lists a managed manufacturer itself; it was never verified as a company (11 Dec 2026).
+    verifiedSince: isManaged ? null : (profile.verifiedAt?.toISOString() ?? null),
     memberSince: profile.createdAt.toISOString(),
     productCount: stat?.productCount ?? 0,
     categories: stat?.categories ?? [],
     isManufacturer,
+    isManaged,
     // The company website shows on every store page (developer request, 11 Dec 2026);
     // the phone for manufacturers only: a parts seller is reached through quote requests.
     website: profile.website,
-    phone: isManufacturer ? profile.phone : null,
-    // Every store here has a Muhrak account (admin-managed manufacturers without one come later).
-    canChat: true,
+    phone: isManufacturer ? profile.phone || null : null,
+    // A Muhrak-managed manufacturer has no account to answer (11 Dec 2026).
+    canChat: !isManaged,
   };
 }
 
@@ -176,16 +200,21 @@ export async function getSellerProduct(sellerId: string, productId: string): Pro
   if (!profile) throw notFound(PRODUCT_NOT_FOUND);
   const product = await getPublishedProduct(sellerId, productId);
   if (!product) throw notFound(PRODUCT_NOT_FOUND);
-  const [logos, kinds] = await Promise.all([getPublicLogoUrls(profile.logoUploadId ? [profile.logoUploadId] : []), getSellerKinds([sellerId])]);
+  const [logos, kinds, managed] = await Promise.all([
+    getPublicLogoUrls(profile.logoUploadId ? [profile.logoUploadId] : []),
+    getSellerKinds([sellerId]),
+    getManagedSellerIds([sellerId]),
+  ]);
   return {
     product,
     seller: {
       id: profile.userId,
       companyName: profile.companyName,
       city: profile.city,
-      countryName: GCC_COUNTRY_NAMES[profile.country],
+      countryName: countryName(profile.country),
       logoUrl: profile.logoUploadId ? (logos.get(profile.logoUploadId) ?? null) : null,
       isManufacturer: kinds.get(sellerId) === "manufacturer",
+      isManaged: managed.has(sellerId),
     },
   };
 }
@@ -220,7 +249,7 @@ export async function searchParts(query: PartSearchQuery): Promise<PartSearchRes
                 id: profile.userId,
                 companyName: profile.companyName,
                 city: profile.city,
-                countryName: GCC_COUNTRY_NAMES[profile.country],
+                countryName: countryName(profile.country),
                 isManufacturer: kinds.get(sellerUserId) === "manufacturer",
               },
             },

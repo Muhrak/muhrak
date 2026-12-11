@@ -21,6 +21,8 @@ export function navGroups(pending: number | undefined, attention?: number): { la
       label: "Marketplace",
       items: [
         { label: "Sellers", href: "/admin/sellers", icon: "building", count: pending },
+        // Manufacturers Muhrak lists and manages itself, with no account (11 Dec 2026).
+        { label: "Manufacturers", href: "/admin/manufacturers", icon: "box" },
         { label: "Orders", href: "/admin/orders", icon: "truck", count: attention },
         { label: "Users", href: "/admin/users", icon: "users" },
         { label: "Garage", href: "/admin/garage", icon: "layers" },

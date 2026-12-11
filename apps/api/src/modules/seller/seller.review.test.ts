@@ -32,6 +32,8 @@ vi.mock("../upload", () => ({
 vi.mock("../audit", () => ({ recordAudit: vi.fn() }));
 vi.mock("../notification", () => ({ sendSellerVerifiedEmail: vi.fn(), sendSellerChangesNeededEmail: vi.fn(), sendSellerUpdateReviewedEmail: vi.fn() }));
 vi.mock("../auth", () => ({
+  isManagedSeller: vi.fn(async () => false),
+  getManagedSellerIds: vi.fn(async () => new Set()),
   getUsersByIds: vi.fn(async (ids: string[]) =>
     ids.map((id) => ({ id, email: "seller@najd.om", fullName: "Najd Equipment", role: id === ADMIN ? "admin" : "seller", createdAt: "2026-11-12T00:00:00.000Z" })),
   ),

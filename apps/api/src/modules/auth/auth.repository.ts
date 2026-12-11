@@ -259,7 +259,8 @@ export async function lockMarketUser(tx: Tx, userId: string): Promise<UserRow | 
   const rows = await tx
     .select()
     .from(users)
-    .where(and(eq(users.id, userId), inArray(users.role, ["buyer", "seller"])))
+    // Not a Muhrak-managed manufacturer: those have no inbox, sessions or suspension emails.
+    .where(and(eq(users.id, userId), inArray(users.role, ["buyer", "seller"]), isNull(users.managedAt)))
     .for("update");
   return rows[0];
 }
@@ -288,6 +289,8 @@ export interface UserListFilter {
 function userListWhere(filter: UserListFilter) {
   return and(
     filter.role ? eq(users.role, filter.role) : inArray(users.role, ["buyer", "seller"]),
+    // Muhrak-managed manufacturers are listed under Manufacturers, not Users (11 Dec 2026).
+    isNull(users.managedAt),
     filter.pattern ? or(ilike(users.email, filter.pattern), ilike(users.fullName, filter.pattern)) : undefined,
     filter.status === "suspended"
       ? isNotNull(users.suspendedAt)
@@ -325,7 +328,7 @@ export async function countUsersForAdmin(since: Date) {
       newThisWeek: sql<number>`count(*) filter (where ${users.createdAt} >= ${since})::int`,
     })
     .from(users)
-    .where(inArray(users.role, ["buyer", "seller"]));
+    .where(and(inArray(users.role, ["buyer", "seller"]), isNull(users.managedAt)));
   return rows[0]!;
 }
 
@@ -504,4 +507,44 @@ export async function insertPhoneSend(tx: Tx, values: { userId: string; phone: s
 
 export async function setPhoneSendOutcome(id: string, outcome: "sent" | "failed"): Promise<void> {
   await db.update(phoneVerificationSends).set({ outcome }).where(eq(phoneVerificationSends.id, id));
+}
+
+// ---------------------------------------------------------------- Muhrak-managed manufacturers (11 Dec 2026)
+
+/** A managed manufacturer account: no sign-in (see users.managed_at). */
+export async function insertManagedManufacturer(tx: Tx, values: { email: string; passwordHash: string; fullName: string; at: Date }): Promise<UserRow> {
+  const rows = await tx
+    .insert(users)
+    .values({ email: values.email, passwordHash: values.passwordHash, fullName: values.fullName, role: "seller", sellerKind: "manufacturer", managedAt: values.at, createdAt: values.at, updatedAt: values.at })
+    .returning();
+  return rows[0]!;
+}
+
+export async function findManagedIds(ids: string[] | null): Promise<string[]> {
+  if (ids && ids.length === 0) return [];
+  const rows = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(isNotNull(users.managedAt), ids ? inArray(users.id, ids) : undefined));
+  return rows.map((row) => row.id);
+}
+
+export async function findManaged(id: string): Promise<UserRow | undefined> {
+  const rows = await db.select().from(users).where(and(eq(users.id, id), isNotNull(users.managedAt))).limit(1);
+  return rows[0];
+}
+
+/** Hide (suspended_at set) or show a managed manufacturer; undefined when it is not one. */
+export async function setManagedHidden(id: string, hidden: { at: Date; by: string } | null): Promise<UserRow | undefined> {
+  const rows = await db
+    .update(users)
+    .set(hidden ? { suspendedAt: hidden.at, suspendedReason: "Hidden by Muhrak", suspendedBy: hidden.by, updatedAt: hidden.at } : { suspendedAt: null, suspendedReason: null, suspendedBy: null, updatedAt: new Date() })
+    .where(and(eq(users.id, id), isNotNull(users.managedAt)))
+    .returning();
+  return rows[0];
+}
+
+/** The display name kept on the account (the company name). */
+export async function renameManaged(tx: Tx, id: string, fullName: string): Promise<void> {
+  await tx.update(users).set({ fullName, updatedAt: new Date() }).where(and(eq(users.id, id), isNotNull(users.managedAt)));
 }

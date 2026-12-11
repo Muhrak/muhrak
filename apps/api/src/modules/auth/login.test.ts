@@ -45,6 +45,20 @@ function credentials() {
   return { email: `user${n}@email.com`, password: "correct horse battery", ip: `10.0.0.${n}` };
 }
 
+describe("login: Muhrak-managed manufacturers never sign in (11 Dec 2026)", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("refuses with the wrong-password answer even if the password were to match, and issues no tokens", async () => {
+    const { ip, ...c } = credentials();
+    vi.mocked(verifyPassword).mockResolvedValue(true);
+    vi.mocked(repo.findUserByEmail).mockResolvedValue({ ...user("seller"), sellerKind: "manufacturer", managedAt: new Date() } as UserRow);
+    await expect(login({ ...c, role: "seller" }, ip)).rejects.toMatchObject({ status: 401, message: "Email or password is incorrect" });
+    expect(repo.insertRefreshToken).not.toHaveBeenCalled();
+  });
+});
+
 describe("login: buyer and seller sides are separate", () => {
   beforeEach(() => {
     vi.resetAllMocks();

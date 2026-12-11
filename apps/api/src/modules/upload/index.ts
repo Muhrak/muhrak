@@ -13,6 +13,7 @@ export {
   getPublicCoverUrls,
   getPublicLogoUrls,
   getUploads,
+  importManagedImage,
   readPhotoForAi,
 } from "./upload.service";
 export type { AiPhotoPurpose } from "./upload.service";

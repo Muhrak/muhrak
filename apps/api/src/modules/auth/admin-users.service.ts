@@ -92,7 +92,7 @@ export async function getUserStatsForAdmin(now = new Date()): Promise<AdminUserS
 /** The account itself, for the admin detail page (other modules add the rest). */
 export async function getUserAccountForAdmin(userId: string, now = new Date()) {
   const user = await repo.findUserById(userId);
-  if (!user || (user.role !== "buyer" && user.role !== "seller")) throw notFound("User not found");
+  if (!user || (user.role !== "buyer" && user.role !== "seller") || user.managedAt) throw notFound("User not found");
   const sessions = await repo.findSessionSummary(userId, now);
   return { user, status: accountStatus(user), sessions };
 }
@@ -164,7 +164,7 @@ export async function signOutUserForAdmin(actor: AdminActor, userId: string): Pr
  */
 export async function sendPasswordResetForAdmin(actor: AdminActor, userId: string): Promise<void> {
   const user = await repo.findUserById(userId);
-  if (!user || (user.role !== "buyer" && user.role !== "seller")) throw notFound("User not found");
+  if (!user || (user.role !== "buyer" && user.role !== "seller") || user.managedAt) throw notFound("User not found");
   if (user.suspendedAt) throw conflict("Reinstate the account before sending a reset link.");
   await requestPasswordReset(user.email);
   await recordAudit({ actorUserId: actor.userId, action: "user.password_reset_sent", entityType: "user", entityId: userId, details: {}, ip: actor.ip });

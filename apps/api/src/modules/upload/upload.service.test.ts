@@ -18,6 +18,7 @@ vi.mock("./upload.repository", () => ({
 
 const repo = await import("./upload.repository");
 const { setStorage } = await import("./storage");
+const { importManagedImage } = await import("./upload.service");
 const { createUpload, completeUpload, attachUpload, getStoreDocumentLink, getOwnedPartPhotoLink, getOwnedPhotoForAi, readPhotoForAi, pendingKey, UPLOAD_COMPLETE_WINDOW_MS } =
   await import("./upload.service");
 
@@ -305,5 +306,29 @@ describe("store documents (public Data Room PDFs)", () => {
     const link = await getStoreDocumentLink(UPLOAD, "catalogue.pdf", 300, now);
     expect(link.url).toContain("sig");
     expect(storage.createDownloadUrl).toHaveBeenCalledWith(`files/store_document/${UPLOAD}.pdf`, { contentType: "application/pdf", fileName: "catalogue.pdf", disposition: "inline" }, 300);
+  });
+});
+
+describe("importManagedImage (admin console, Muhrak-managed manufacturers, 11 Dec 2026)", () => {
+  beforeEach(() => {
+    setStorage(storage as never);
+    vi.mocked(repo.insertUpload).mockImplementation(async (values) => row({ ...values, status: "ready" } as Partial<UploadRow>));
+  });
+
+  it("refuses what is not really an image (a renamed program, a PDF), stores nothing", async () => {
+    for (const bytes of [EXE, PDF]) {
+      await expect(importManagedImage(SELLER, "product_photo", bytes)).rejects.toMatchObject({ status: 400 });
+    }
+    expect(storage.put).not.toHaveBeenCalled();
+    expect(repo.insertUpload).not.toHaveBeenCalled();
+  });
+
+  it("re-encodes a real photo to WebP in the public folder and saves it ready, owned by the manufacturer", async () => {
+    const sharp = (await import("sharp")).default;
+    const jpeg = new Uint8Array(await sharp({ create: { width: 400, height: 300, channels: 3, background: "#888" } }).jpeg().toBuffer());
+    const upload = await importManagedImage(SELLER, "product_photo", jpeg);
+    expect(upload.status).toBe("ready");
+    expect(storage.put).toHaveBeenCalledWith(expect.stringMatching(/^public\/products\/[0-9a-f-]{36}-thumb\.webp$/), expect.any(Uint8Array), expect.objectContaining({ contentType: "image/webp" }));
+    expect(repo.insertUpload).toHaveBeenCalledWith(expect.objectContaining({ ownerUserId: SELLER, purpose: "product_photo", contentType: "image/jpeg", status: "ready" }));
   });
 });

@@ -155,13 +155,14 @@ function Profile({ seller }: { seller: PublicSeller }) {
               <div className="flex min-w-0 flex-col gap-2">
                 <h1 className="font-ai-serif text-[30px] leading-[1.2] tracking-[-0.01em] break-words text-ink sm:text-[36px]">
                   {seller.companyName}
-                  {/* Inline, so it stays next to the last word when the name wraps. */}
-                  <VerifiedMark className="ml-2 inline size-6 align-[-0.08em] sm:size-7" />
+                  {/* Inline, so it stays next to the last word when the name wraps. Not for a company Muhrak
+                      lists itself (11 Dec 2026): it was never verified. */}
+                  {seller.isManaged ? null : <VerifiedMark className="ml-2 inline size-6 align-[-0.08em] sm:size-7" />}
                 </h1>
                 <p className="text-base text-ink-tertiary">
                   {seller.isManufacturer ? <span className="text-ink-secondary">Manufacturer · </span> : null}
-                  {place}
-                  {seller.verifiedSince ? <span> · Verified by Muhrak</span> : null}
+                  {place || "Location not available"}
+                  {seller.verifiedSince ? <span> · Verified by Muhrak</span> : seller.isManaged ? <span> · Listed by Muhrak</span> : null}
                 </p>
                 {/* The manufacturer's "For bulk orders… send an inquiry" line moved into How to order (11 Dec 2026). */}
               </div>
@@ -360,7 +361,7 @@ function Overview({ seller, onCategory }: { seller: PublicSeller; onCategory: (i
         <div className={cn("flex flex-col gap-8 p-6 sm:p-8", softCard)}>
           <div className="flex flex-col gap-3">
             <h2 className="font-ai-serif text-[24px] leading-tight text-ink">Company overview</h2>
-            <p className="max-w-[680px] text-base leading-relaxed whitespace-pre-line text-ink-secondary">{seller.about || "This seller has not written an introduction yet."}</p>
+            <p className="max-w-[680px] text-base leading-relaxed whitespace-pre-line text-ink-secondary">{seller.about || (seller.isManaged ? "Not available." : "This seller has not written an introduction yet.")}</p>
           </div>
           {seller.brands.length > 0 ? (
             <div className="flex flex-col gap-3">
@@ -392,8 +393,11 @@ function Overview({ seller, onCategory }: { seller: PublicSeller; onCategory: (i
       <dl className={cn("flex h-fit flex-col divide-y divide-black/8 px-6", softCard)}>
         {[
           ...(seller.isManufacturer ? [{ label: "Type", value: "Manufacturer" }] : []),
-          { label: "Location", value: [seller.city, seller.countryName].filter(Boolean).join(", ") },
-          { label: "Verified by Muhrak", value: seller.verifiedSince ? `Since ${dateFormat.format(new Date(seller.verifiedSince))}` : "Yes" },
+          { label: "Location", value: [seller.city, seller.countryName].filter(Boolean).join(", ") || "Not available" },
+          // A Muhrak-managed manufacturer (11 Dec 2026) was listed by Muhrak, not verified.
+          seller.isManaged
+            ? { label: "Listed by", value: "Muhrak" }
+            : { label: "Verified by Muhrak", value: seller.verifiedSince ? `Since ${dateFormat.format(new Date(seller.verifiedSince))}` : "Yes" },
           { label: "On Muhrak since", value: dateFormat.format(new Date(seller.memberSince)) },
           { label: "Live products", value: seller.productCount.toLocaleString("en-US") },
         ].map((row) => (
@@ -472,8 +476,8 @@ function LocationCard({ seller }: { seller: PublicSeller }) {
         <p className="flex items-start gap-2.5 text-base leading-relaxed text-ink-tertiary">
           <MapPin aria-hidden className="mt-1 size-[18px] shrink-0" />
           <span>
-            {place}
-            <span className="block text-[14px]">No street address added yet.</span>
+            {place || "Not available"}
+            <span className="block text-[14px]">{seller.isManaged ? "No street address available." : "No street address added yet."}</span>
           </span>
         </p>
       )}

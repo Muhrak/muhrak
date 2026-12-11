@@ -63,6 +63,14 @@ export const users = pgTable("users", {
   sessionsValidAfter: timestamp("sessions_valid_after", { withTimezone: true }),
   suspendedReason: text("suspended_reason"),
   suspendedBy: uuid("suspended_by"),
+  /**
+   * A manufacturer Muhrak adds and manages from the admin console (11 Dec
+   * 2026, the old muhrak.com data): no sign-in ever (a placeholder email no
+   * one receives, a password hash nothing matches, refused by login, reset
+   * and verification anyway), no emails, no chat, no inquiries. Hidden from
+   * buyers with suspended_at.
+   */
+  managedAt: timestamp("managed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -73,6 +81,9 @@ export const users = pgTable("users", {
   // Manufacturers (few): the Sellers directory filter.
   index("users_manufacturer_idx").on(table.id).where(sql`${table.sellerKind} = 'manufacturer'`),
   check("users_seller_kind", sql`(${table.role} = 'seller') = (${table.sellerKind} IS NOT NULL)`),
+  check("users_managed_manufacturer", sql`${table.managedAt} IS NULL OR ${table.sellerKind} = 'manufacturer'`),
+  // Managed manufacturers (few): left out of the admin Users and Sellers lists, listed under Manufacturers.
+  index("users_managed_idx").on(table.createdAt, table.id).where(sql`${table.managedAt} is not null`),
 ]);
 
 /**
@@ -1565,3 +1576,35 @@ export const storeDocumentProducts = pgTable(
   (table) => [primaryKey({ columns: [table.documentId, table.productId] }), index("store_document_products_product_idx").on(table.productId)],
 );
 export type StoreDocumentProductRow = typeof storeDocumentProducts.$inferSelect;
+
+// ---------------------------------------------------------------- manufacturers (admin-managed)
+
+/**
+ * What an import already created (11 Dec 2026): one row per imported
+ * manufacturer or product, keyed by its id in the source (e.g.
+ * "muhrak.com:brand:48", "muhrak.com:product:812"). Running an import
+ * again skips what is here, so nothing is created twice. Never deleted.
+ */
+export const manufacturerImportKind = pgEnum("manufacturer_import_kind", ["manufacturer", "product"]);
+export const manufacturerImports = pgTable(
+  "manufacturer_imports",
+  {
+    importKey: text("import_key").primaryKey(),
+    kind: manufacturerImportKind("kind").notNull(),
+    /** The manufacturer's user id, or the product id. */
+    targetId: uuid("target_id").notNull(),
+    /** The manufacturer the row belongs to (itself for a manufacturer). */
+    manufacturerUserId: uuid("manufacturer_user_id")
+      .notNull()
+      .references(() => users.id),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("manufacturer_imports_manufacturer_idx").on(table.manufacturerUserId, table.kind),
+    check("manufacturer_imports_key", sql`char_length(${table.importKey}) BETWEEN 1 AND 120`),
+  ],
+);
+export type ManufacturerImportRow = typeof manufacturerImports.$inferSelect;

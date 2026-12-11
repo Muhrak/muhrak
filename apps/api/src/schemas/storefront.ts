@@ -46,6 +46,7 @@ export type SellerDirectoryQuery = z.infer<typeof sellerDirectoryQuerySchema>;
 export const sellerCardSchema = z.object({
   id: z.string().uuid(),
   companyName: z.string(),
+  /** Empty when not available (a Muhrak-managed manufacturer may have no place). */
   city: z.string(),
   countryName: z.string(),
   logoUrl: z.string().url().nullable(),
@@ -60,6 +61,8 @@ export const sellerCardSchema = z.object({
   isNew: z.boolean(),
   /** A manufacturer (6 Dec 2026): buyers send an inquiry and talk in chat; no quotations or orders. */
   isManufacturer: z.boolean().default(false),
+  /** Listed and managed by Muhrak (11 Dec 2026): no account, so no chat or inquiries; not "verified". */
+  isManaged: z.boolean().default(false),
 });
 export type SellerCard = z.infer<typeof sellerCardSchema>;
 
@@ -95,6 +98,8 @@ export const publicSellerSchema = z.object({
   categories: z.array(storefrontCategoryCountSchema),
   /** A manufacturer (6 Dec 2026): buyers send an inquiry and talk in chat; no quotations or orders. */
   isManufacturer: z.boolean().default(false),
+  /** Listed and managed by Muhrak (11 Dec 2026): no account, so no chat or inquiries; not "verified". */
+  isManaged: z.boolean().default(false),
   /**
    * Contact buttons on a manufacturer's page (11 Dec 2026): the company
    * website and phone, null when not added. Always null for a parts seller
@@ -264,6 +269,8 @@ export const publicProductResponseSchema = z.object({
     logoUrl: z.string().url().nullable(),
     /** A manufacturer (6 Dec 2026): buyers send an inquiry and talk in chat; no quotations or orders. */
     isManufacturer: z.boolean().default(false),
+    /** Listed and managed by Muhrak (11 Dec 2026): no account, so no chat or inquiries; not "verified". */
+    isManaged: z.boolean().default(false),
   }),
 });
 export type PublicProductResponse = z.infer<typeof publicProductResponseSchema>;

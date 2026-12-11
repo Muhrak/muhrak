@@ -127,13 +127,26 @@ function Product({ data }: { data: PublicProductResponse }) {
             </>
           }
         />
-        <button type="button" onClick={requestQuote} className={detailActionClass}>
-          {seller.isManufacturer ? "Send inquiry" : "Request quote"}
-          <ActionArrow />
-        </button>
-        {seller.isManufacturer ? (
-          <p className="-mt-3 text-[14px] leading-[1.5] text-ink-tertiary">From the manufacturer. Message them about bulk orders, prices or a meeting.</p>
-        ) : null}
+        {seller.isManaged ? (
+          // Listed by Muhrak (11 Dec 2026): no account to answer an inquiry; their store page has the contacts.
+          <>
+            <Link href={`/sellers/${seller.id}`} className={detailActionClass}>
+              Contact the manufacturer
+              <ActionArrow />
+            </Link>
+            <p className="-mt-3 text-[14px] leading-[1.5] text-ink-tertiary">Listed by Muhrak. Their store page has their website and how to order.</p>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={requestQuote} className={detailActionClass}>
+              {seller.isManufacturer ? "Send inquiry" : "Request quote"}
+              <ActionArrow />
+            </button>
+            {seller.isManufacturer ? (
+              <p className="-mt-3 text-[14px] leading-[1.5] text-ink-tertiary">From the manufacturer. Message them about bulk orders, prices or a meeting.</p>
+            ) : null}
+          </>
+        )}
       </div>
 
       {product.description ? <DetailText>{product.description}</DetailText> : null}
@@ -149,9 +162,9 @@ function Product({ data }: { data: PublicProductResponse }) {
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="flex items-center gap-1.5 text-[15px] font-medium text-ink group-hover:underline">
               <span className="truncate">{seller.companyName}</span>
-              <VerifiedMark className="size-[17px] shrink-0" />
+              {seller.isManaged ? null : <VerifiedMark className="size-[17px] shrink-0" />}
             </span>
-            <span className="truncate text-[13px] text-ink-tertiary">{place}</span>
+            <span className="truncate text-[13px] text-ink-tertiary">{place || (seller.isManaged ? "Listed by Muhrak" : "")}</span>
           </span>
         </Link>
       </section>

@@ -23,6 +23,8 @@ vi.mock("../upload", () => ({}));
 vi.mock("../audit", () => ({ recordAudit: vi.fn() }));
 vi.mock("../notification", () => ({}));
 vi.mock("../auth", () => ({
+  isManagedSeller: vi.fn(async () => false),
+  getManagedSellerIds: vi.fn(async () => new Set()),
   getUsersByIds: vi.fn(),
   isUserSuspended: vi.fn(async (id: string) => id === SUSPENDED),
   getSuspendedUserIds: vi.fn(async (ids: string[] | null = null) => new Set((ids ?? [SUSPENDED]).filter((id) => id === SUSPENDED))),

@@ -3,6 +3,7 @@ import express, { Router } from "express";
 import helmet from "helmet";
 import { env } from "./config/env";
 import { adminRouter } from "./modules/admin";
+import { manufacturersAdminRouter } from "./modules/manufacturers";
 import { buyerAiRouter, sellerAiRouter } from "./modules/ai";
 import { buyerChatRouter, sellerChatRouter } from "./modules/chat";
 import { authRouter } from "./modules/auth";
@@ -74,6 +75,8 @@ export function createApp() {
   v1.use("/buyer/chat", buyerChatRouter);
   v1.use("/seller/chat", sellerChatRouter);
   v1.use("/seller", sellerRouter);
+  // Before /admin: Muhrak-managed manufacturers (11 Dec 2026), with their own admin guard and limits.
+  v1.use("/admin/manufacturers", manufacturersAdminRouter);
   v1.use("/admin", adminRouter);
   app.use("/v1", v1);
 

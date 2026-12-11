@@ -100,6 +100,7 @@ function admin(overrides: Partial<UserRow> = {}): UserRow {
     googleSub: null,
     suspendedAt: null,
     sessionsValidAfter: null,
+    managedAt: null,
     suspendedReason: null,
     suspendedBy: null,
     createdAt: new Date("2026-11-10T08:00:00Z"),

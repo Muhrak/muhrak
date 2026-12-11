@@ -24,7 +24,7 @@ vi.mock("../catalog", () => ({
   sellersPublishingInCategory: vi.fn(),
 }));
 vi.mock("../upload", () => ({ getPublicLogoUrls: vi.fn(), getPublicCoverUrls: vi.fn() }));
-vi.mock("../auth", () => ({ getSellerKinds: vi.fn(), listManufacturerIds: vi.fn() }));
+vi.mock("../auth", () => ({ getSellerKinds: vi.fn(), listManufacturerIds: vi.fn(), getManagedSellerIds: vi.fn(async () => new Set()) }));
 
 const seller = await import("../seller");
 const catalog = await import("../catalog");
@@ -100,6 +100,7 @@ describe("getDirectory", () => {
       summary: "Breaker parts",
       isNew: true,
       isManufacturer: false,
+      isManaged: false,
     });
     expect(page.items[1]).toMatchObject({ id: B, productCount: 0, isNew: false, logoUrl: null, coverPhotoUrl: null, isManufacturer: true });
   });
@@ -148,7 +149,7 @@ describe("getSeller / getSellerProducts", () => {
     const result = await getSeller(A);
     expect(result).toMatchObject({ id: A, companyName: "Gulf Breaker Parts", countryName: "Oman", productCount: 3 });
     expect(Object.keys(result).sort()).toEqual(
-      ["about", "address", "brands", "canChat", "categories", "distributors", "city", "companyName", "countryName", "id", "isManufacturer", "logoUrl", "mapPin", "mapUrl", "memberSince", "phone", "productCount", "verifiedSince", "website"].sort(),
+      ["about", "address", "brands", "canChat", "categories", "distributors", "city", "companyName", "countryName", "id", "isManaged", "isManufacturer", "logoUrl", "mapPin", "mapUrl", "memberSince", "phone", "productCount", "verifiedSince", "website"].sort(),
     );
     // A parts seller's phone stays private (11 Dec 2026); the website shows, and buyers can chat.
     expect(result).toMatchObject({ phone: null, website: "https://gulfbreaker.om", canChat: true });
@@ -162,6 +163,15 @@ describe("getSeller / getSellerProducts", () => {
   it("a manufacturer's page shows its phone and website, and buyers can chat (11 Dec 2026)", async () => {
     vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue({ ...profile(B, 3), website: "https://najd.om" });
     expect(await getSeller(B)).toMatchObject({ isManufacturer: true, phone: "+96824123456", website: "https://najd.om", canChat: true });
+  });
+
+  it("a Muhrak-managed manufacturer (11 Dec 2026): no chat, not called verified, missing details empty, any country by name", async () => {
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue({ ...profile(B, 3), phone: "", city: "", country: "" } as never);
+    vi.mocked(auth.getManagedSellerIds).mockResolvedValueOnce(new Set([B]));
+    expect(await getSeller(B)).toMatchObject({ isManaged: true, canChat: false, verifiedSince: null, phone: null, city: "", countryName: "" });
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue({ ...profile(B, 3), country: "KR" } as never);
+    vi.mocked(auth.getManagedSellerIds).mockResolvedValueOnce(new Set([B]));
+    expect(await getSeller(B)).toMatchObject({ isManaged: true, countryName: "South Korea" });
   });
 
   it("a manufacturer without a website shows none", async () => {
@@ -270,7 +280,7 @@ describe("getSellerProduct (public product page)", () => {
     const result = await getSellerProduct(A, PRODUCT);
     expect(catalog.getPublishedProduct).toHaveBeenCalledWith(A, PRODUCT);
     expect(result.product.name).toBe("Breather Filter");
-    expect(result.seller).toEqual({ id: A, companyName: "Gulf Breaker Parts", city: "Muscat", countryName: "Oman", logoUrl: "https://b/public/logos/a.webp", isManufacturer: false });
+    expect(result.seller).toEqual({ id: A, companyName: "Gulf Breaker Parts", city: "Muscat", countryName: "Oman", logoUrl: "https://b/public/logos/a.webp", isManufacturer: false, isManaged: false });
     expect(JSON.stringify(result)).not.toMatch(/phone|email|vat|website/i);
   });
 

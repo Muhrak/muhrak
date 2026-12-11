@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { fileTypeFromBuffer } from "file-type";
 import {
+  MANAGED_IMAGE_MAX_BYTES,
+  MANAGED_IMAGE_TYPES,
   UPLOAD_RULES,
   type CreateUploadInput,
   type CreateUploadResponse,
@@ -418,4 +420,49 @@ export async function getDownloadLink(uploadId: string, expiresInSeconds: number
     expiresInSeconds,
   );
   return { url, expiresAt: new Date(now.getTime() + expiresInSeconds * 1000).toISOString() };
+}
+
+// ---------------------------------------------------------------- admin-managed manufacturers (11 Dec 2026)
+
+/**
+ * An image an ADMIN sent for a Muhrak-managed manufacturer (logo or product
+ * photo, admin console). Same checks as a browser upload: the real type from
+ * the bytes, the size, then re-encoded (metadata gone, safe pixels only; a
+ * plain product background becomes white) into the public folder. Saved as
+ * a ready upload owned by the manufacturer's account, so the seller and
+ * catalog modules attach it exactly like a seller's own.
+ */
+export async function importManagedImage(ownerUserId: string, purpose: "seller_logo" | "product_photo", bytes: Uint8Array): Promise<Upload> {
+  if (bytes.length === 0) throw badRequest("The image is empty.");
+  if (bytes.length > MANAGED_IMAGE_MAX_BYTES) throw badRequest(`The image is too large. The limit is ${MANAGED_IMAGE_MAX_BYTES / (1024 * 1024)} MB.`);
+  const detected = await fileTypeFromBuffer(bytes.subarray(0, SNIFF_BYTES));
+  const contentType = MANAGED_IMAGE_TYPES.find((type) => type === detected?.mime);
+  if (!contentType) throw badRequest("This file is not a valid JPG, PNG or WebP image.");
+
+  const id = randomUUID();
+  const storage = getStorage();
+  try {
+    if (purpose === "seller_logo") {
+      await storage.put(logoKey(id), await processLogo(bytes), { contentType: "image/webp", cacheControl: PUBLIC_PHOTO_CACHE });
+    } else {
+      const photo = await processProductPhoto(bytes, { whiteBackground: true });
+      const keys = productPhotoKeys(id);
+      await storage.put(keys.thumb, photo.thumb, { contentType: "image/webp", cacheControl: PUBLIC_PHOTO_CACHE });
+      await storage.put(keys.large, photo.large, { contentType: "image/webp", cacheControl: PUBLIC_PHOTO_CACHE });
+    }
+  } catch (error) {
+    if (error instanceof PhotoRejected) throw badRequest(error.userMessage);
+    throw error;
+  }
+  const row = await repo.insertUpload({
+    id,
+    ownerUserId,
+    purpose,
+    contentType,
+    sizeBytes: bytes.length,
+    storageKey: purpose === "seller_logo" ? logoKey(id) : productPhotoKeys(id).large,
+    status: "ready",
+    completedAt: new Date(),
+  });
+  return toUpload(row);
 }

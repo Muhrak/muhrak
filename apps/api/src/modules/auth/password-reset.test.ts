@@ -48,6 +48,7 @@ const seller: UserRow = {
   googleSub: null,
   suspendedAt: null,
   sessionsValidAfter: null,
+  managedAt: null,
   suspendedReason: null,
   suspendedBy: null,
 };
@@ -73,6 +74,13 @@ describe("requestPasswordReset", () => {
   it("does nothing, silently, for an unknown email", async () => {
     vi.mocked(repo.findUserByEmail).mockResolvedValue(undefined);
     await expect(requestPasswordReset("nobody@example.com", now)).resolves.toBeUndefined();
+    expect(repo.insertPasswordResetToken).not.toHaveBeenCalled();
+    expect(sendPasswordResetEmail).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for a Muhrak-managed manufacturer (no inbox, no sign-in; 11 Dec 2026)", async () => {
+    vi.mocked(repo.findUserByEmail).mockResolvedValue({ ...seller, sellerKind: "manufacturer", managedAt: now });
+    await requestPasswordReset("managed-x@managed.muhrak.invalid", now);
     expect(repo.insertPasswordResetToken).not.toHaveBeenCalled();
     expect(sendPasswordResetEmail).not.toHaveBeenCalled();
   });

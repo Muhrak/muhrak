@@ -270,16 +270,19 @@ export async function listProfiles(input: {
   queue?: "updates";
   cursor: ListCursor | null;
   limit: number;
+  /** Never these (Muhrak-managed manufacturers, listed under Manufacturers). */
+  excludeIds?: string[];
 }): Promise<SellerProfileRow[]> {
   const { status, cursor, limit } = input;
   const id = sellerProfiles.userId;
+  const exclude = input.excludeIds && input.excludeIds.length > 0 ? notInArray(id, input.excludeIds) : undefined;
   if (input.queue === "updates") {
     // Verified sellers with an update waiting, oldest first (seller_profiles_update_queue_idx).
     const at = sellerProfiles.updateSubmittedAt;
     return db
       .select()
       .from(sellerProfiles)
-      .where(and(sql`${at} is not null`, cursor ? sql`(${at}, ${id}) > (${cursor.at}, ${cursor.userId})` : undefined))
+      .where(and(sql`${at} is not null`, exclude, cursor ? sql`(${at}, ${id}) > (${cursor.at}, ${cursor.userId})` : undefined))
       .orderBy(asc(at), asc(id))
       .limit(limit);
   }
@@ -288,7 +291,7 @@ export async function listProfiles(input: {
     return db
       .select()
       .from(sellerProfiles)
-      .where(and(eq(sellerProfiles.verificationStatus, "pending"), cursor ? sql`(${at}, ${id}) > (${cursor.at}, ${cursor.userId})` : undefined))
+      .where(and(eq(sellerProfiles.verificationStatus, "pending"), exclude, cursor ? sql`(${at}, ${id}) > (${cursor.at}, ${cursor.userId})` : undefined))
       .orderBy(asc(at), asc(id))
       .limit(limit);
   }
@@ -299,6 +302,7 @@ export async function listProfiles(input: {
     .where(
       and(
         status ? eq(sellerProfiles.verificationStatus, status) : undefined,
+        exclude,
         cursor ? sql`(${at}, ${id}) < (${cursor.at}, ${cursor.userId})` : undefined,
       ),
     )
@@ -306,10 +310,11 @@ export async function listProfiles(input: {
     .limit(limit);
 }
 
-export async function countProfilesByStatus(): Promise<{ status: SellerProfileRow["verificationStatus"]; count: number }[]> {
+export async function countProfilesByStatus(excludeIds: string[] = []): Promise<{ status: SellerProfileRow["verificationStatus"]; count: number }[]> {
   return db
     .select({ status: sellerProfiles.verificationStatus, count: sql<number>`count(*)::int` })
     .from(sellerProfiles)
+    .where(excludeIds.length > 0 ? notInArray(sellerProfiles.userId, excludeIds) : undefined)
     .groupBy(sellerProfiles.verificationStatus);
 }
 
@@ -440,4 +445,22 @@ export async function countUpdateQueue(): Promise<{ count: number; oldest: Date 
     .where(sql`${sellerProfiles.updateSubmittedAt} is not null`);
   const row = rows[0];
   return { count: row?.count ?? 0, oldest: row?.oldest ? new Date(row.oldest) : null };
+}
+
+// ---------------------------------------------------------------- Muhrak-managed manufacturers (11 Dec 2026)
+
+/** One page of the given (managed) profiles by name, for the admin console; also the total. */
+export async function listProfilesAmong(input: { ids: string[]; pattern: string | null; offset: number; limit: number }): Promise<{ rows: SellerProfileRow[]; total: number }> {
+  if (input.ids.length === 0) return { rows: [], total: 0 };
+  const where = and(
+    inArray(sellerProfiles.userId, input.ids),
+    input.pattern
+      ? or(ilike(sellerProfiles.companyName, input.pattern), sql`exists (select 1 from unnest(${sellerProfiles.brands}) as brand where brand ilike ${input.pattern})`)
+      : undefined,
+  );
+  const [rows, count] = await Promise.all([
+    db.select().from(sellerProfiles).where(where).orderBy(asc(sellerProfiles.companyName), asc(sellerProfiles.userId)).offset(input.offset).limit(input.limit),
+    db.select({ count: sql<number>`count(*)::int` }).from(sellerProfiles).where(where),
+  ]);
+  return { rows, total: count[0]?.count ?? 0 };
 }

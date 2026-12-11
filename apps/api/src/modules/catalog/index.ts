@@ -3,6 +3,11 @@
  */
 export { catalogRouter, sellerProductsRouter } from "./catalog.routes";
 export {
+  // For the manufacturers module (Muhrak-managed manufacturers, 11 Dec 2026): the same rules as a seller's own.
+  changeProductStatus,
+  createProduct,
+  getProduct,
+  listProducts,
   countSellersPerCategory,
   getLiveProductForRfq,
   getOwnedProductNames,

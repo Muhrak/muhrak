@@ -2008,6 +2008,44 @@ sellers" = /sellers?q=<name>, which matches product brands; cash on
 delivery). The manufacturer's "For bulk orders…" line under the name moved
 into this dialog.
 
+**Admin-managed manufacturers and the muhrak.com import (11 Dec 2026,
+developer request).** The ~630 brands of the old muhrak.com site come in as
+manufacturers that Muhrak manages; first batch = 10 brands for the developer
+to check before the rest.
+- *Data model:* a managed manufacturer is a normal seller account
+  (`seller_kind` manufacturer) with `users.managed_at` set (migration 0042,
+  additive): placeholder email `managed-<uuid>@managed.muhrak.invalid`, no
+  usable password. Login, verification, password reset and admin Users /
+  Sellers lists and actions refuse or skip it. Its profile is `approved`,
+  reviewed by the admin who added it. Hiding it uses `suspended_at`.
+  `manufacturer_imports` maps each legacy key (`muhrak.com:brand:<id>`,
+  `muhrak.com:product:<id>`) to what it created, so an import can be run
+  again safely (advisory lock per key; already imported = skipped).
+- *API:* new module `manufacturers`, `/v1/admin/manufacturers` (admin only,
+  audited): list, add, edit, hide/show, logo and product photos (raw image
+  bytes, checked and re-encoded like any upload), products (through the
+  catalog, published when they have a photo) and their status. Managed
+  manufacturers get no inquiries (RFQ 403) and no chat.
+- *Admin console:* "Manufacturers" in the sidebar: list with search, Add,
+  a page per manufacturer (details, logo, visibility, products), and
+  Import (pick a batch folder with `manifest.json` + images; runs step by
+  step with a log, can be stopped and run again).
+- *Buyer side:* missing data shows "Location not available" / "Not
+  available"; "Listed by Muhrak" instead of the verified tick; product page
+  has "Contact the manufacturer" (store page: website, How to order)
+  instead of Send inquiry.
+- *Batch 01* (outside the repo: `Muhrak root/import-batches/batch-01`): HPS
+  International, SIMEX, AUSTEM, Graco, Habaek, Liming, UNICO GLOBAL,
+  NARADRIVE, PowerHandling, Samjin Special Steel: 178 products, all with
+  photos, prices "on request". Left out: 4 CCTV cameras/NVR under
+  NARADRIVE (not parts), 4 exact duplicates. NARADRIVE's old "website" was a
+  parts-shop listing (faparts.net), so it shows Not available. Text cleaned
+  from the old HTML (spec table → "Key: value" lines; junk values such as
+  "not detailed" dropped); photos under 240 px placed on a white canvas.
+  Tested locally end to end (178/178, second run skipped all).
+- **Next:** developer runs Import on staging with batch-01 and checks it;
+  then the remaining brands in batches.
+
 **Buyer landing hero text (10 Dec 2026, developer request).** Only the
 words and the button changed; the soft blue glow stays. An italic Albert
 Sans line in the buyer blues ("AI-powered spare parts marketplace"),

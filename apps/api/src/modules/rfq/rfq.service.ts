@@ -21,7 +21,7 @@ import { badRequest, conflict, forbidden, notFound } from "../../shared/errors";
 import { enqueueJob, wakeWorker } from "../../shared/jobs";
 import { logger } from "../../shared/logger";
 import { getIdentificationPhotoUploads } from "../ai";
-import { getSellerKinds, getUsersByIds, isManufacturer } from "../auth";
+import { getSellerKinds, getUsersByIds, isManagedSeller, isManufacturer } from "../auth";
 import { getLiveProductForRfq, getProductSnapshots } from "../catalog";
 import { getPostForReply, getPostReferences } from "../garage";
 import { sendGarageReplyEmail, sendNewRfqEmail } from "../notification";
@@ -160,6 +160,10 @@ export async function createRfq(buyerUserId: string, input: RfqCreateInput, now 
   const product = await getLiveProductForRfq(input.productId);
   if (!product || product.sellerUserId === buyerUserId) throw notFound(PRODUCT_GONE);
   if (!(await isSellerVerified(product.sellerUserId))) throw notFound(PRODUCT_GONE);
+  // A Muhrak-managed manufacturer (11 Dec 2026) has no account to answer: buyers use its website or phone.
+  if (await isManagedSeller(product.sellerUserId)) {
+    throw forbidden("This manufacturer is listed by Muhrak and cannot get inquiries here. Contact them through their website or phone.");
+  }
   // The seller's minimum order quantity (8 Dec 2026), checked here, not only in the form.
   if (input.quantity < product.minOrderQuantity) {
     throw badRequest(`The minimum order for this product is ${product.minOrderQuantity}.`, [

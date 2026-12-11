@@ -188,8 +188,10 @@ function SellerCardView({ seller }: { seller: SellerCard }) {
         logoUrl={seller.logoUrl}
         coverUrl={seller.coverPhotoUrl}
         summary=""
-        place={[seller.city, seller.countryName].filter(Boolean).join(", ")}
+        place={[seller.city, seller.countryName].filter(Boolean).join(", ") || "Location not available"}
         productCount={seller.productCount}
+        // Listed by Muhrak itself, never verified as a company (11 Dec 2026): no blue tick.
+        verified={!seller.isManaged}
       />
     </Link>
   );

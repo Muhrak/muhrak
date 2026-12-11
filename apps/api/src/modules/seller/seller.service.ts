@@ -29,7 +29,7 @@ import { enqueueJob, wakeWorker } from "../../shared/jobs";
 import { AppError, badRequest, conflict, notFound } from "../../shared/errors";
 import { logger } from "../../shared/logger";
 import { recordAudit } from "../audit";
-import { getAdminContacts, getSuspendedUserIds, getUsersByIds, isUserSuspended } from "../auth";
+import { getAdminContacts, getManagedSellerIds, getSuspendedUserIds, getUsersByIds, isManagedSeller, isUserSuspended } from "../auth";
 import { sendSellerChangesNeededEmail, sendSellerReviewRequestedEmail, sendSellerUpdateReviewedEmail, sendSellerVerifiedEmail } from "../notification";
 import { attachUpload, getDownloadLink, getUploads } from "../upload";
 import { isShortMapLink, pinFromMapUrl } from "./map-link";
@@ -506,7 +506,9 @@ function decodeCursor(cursor: string | undefined): repo.ListCursor | null {
 }
 
 export async function listSellersForAdmin(query: AdminSellerListQuery): Promise<AdminSellerList> {
-  const rows = await repo.listProfiles({ status: query.status, queue: query.queue, cursor: decodeCursor(query.cursor), limit: query.limit + 1 });
+  // Muhrak-managed manufacturers are not reviewed: they are listed under Manufacturers (11 Dec 2026).
+  const managed = [...(await getManagedSellerIds())];
+  const rows = await repo.listProfiles({ status: query.status, queue: query.queue, cursor: decodeCursor(query.cursor), limit: query.limit + 1, excludeIds: managed });
   const page = rows.slice(0, query.limit);
   const ids = page.map((row) => row.userId);
   const [users, documents] = await Promise.all([getUsersByIds(ids), repo.findCurrentDocumentsForSellers(ids)]);
@@ -536,7 +538,8 @@ export async function listSellersForAdmin(query: AdminSellerListQuery): Promise<
 }
 
 export async function getSellerStatsForAdmin(): Promise<AdminSellerStats> {
-  const [counts, oldest, updates] = await Promise.all([repo.countProfilesByStatus(), repo.findOldestPendingSubmission(), repo.countUpdateQueue()]);
+  const managed = [...(await getManagedSellerIds())];
+  const [counts, oldest, updates] = await Promise.all([repo.countProfilesByStatus(managed), repo.findOldestPendingSubmission(), repo.countUpdateQueue()]);
   const by = (status: VerificationStatus) => counts.find((row) => row.status === status)?.count ?? 0;
   return {
     total: counts.reduce((sum, row) => sum + row.count, 0),
@@ -559,7 +562,7 @@ export async function getSellerForAdmin(sellerUserId: string): Promise<AdminSell
     openUpdates(sellerUserId),
   ]);
   const user = users[0];
-  if (!profile || !user || user.role !== "seller") throw notFound("Seller not found");
+  if (!profile || !user || user.role !== "seller" || (await isManagedSeller(sellerUserId))) throw notFound("Seller not found");
   const actors = new Map((await getUsersByIds(events.map((event) => event.actorUserId))).map((actor) => [actor.id, actor]));
   return {
     user,
@@ -614,6 +617,7 @@ export async function reviewSeller(
   input: ReviewSellerData,
   now = new Date(),
 ): Promise<AdminSellerDetail> {
+  if (await isManagedSeller(sellerUserId)) throw notFound("Seller not found");
   if (input.decision === "reject" && !input.reason) throw badRequest("Write the reason the seller will see.");
   for (const doc of input.documents) {
     if (doc.status === "rejected" && !doc.reason) throw badRequest("Give a reason for every rejected document.");
@@ -713,6 +717,7 @@ export async function reviewSellerUpdate(
   input: ReviewSellerUpdateData,
   now = new Date(),
 ): Promise<AdminSellerDetail> {
+  if (await isManagedSeller(sellerUserId)) throw notFound("Seller not found");
   const decisions = [...input.documents, ...(input.profileUpdate ? [input.profileUpdate] : [])];
   if (decisions.length === 0) throw badRequest("There is nothing to decide.");
   if (decisions.some((item) => item.status === "rejected" && !item.reason)) throw badRequest("Give a reason for every rejected update.");

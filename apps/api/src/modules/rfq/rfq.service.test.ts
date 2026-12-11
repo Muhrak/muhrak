@@ -30,7 +30,7 @@ vi.mock("./rfq.repository", () => ({
   markIntroSent: vi.fn(),
 }));
 vi.mock("../garage", () => ({ getPostForReply: vi.fn(), getPostReferences: vi.fn(async () => new Map()) }));
-vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), isManufacturer: vi.fn(async () => false), getSellerKinds: vi.fn(async () => new Map()) }));
+vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), isManagedSeller: vi.fn(async () => false), isManufacturer: vi.fn(async () => false), getSellerKinds: vi.fn(async () => new Map()) }));
 vi.mock("../catalog", () => ({ getLiveProductForRfq: vi.fn(), getProductSnapshots: vi.fn() }));
 vi.mock("../notification", () => ({ sendNewRfqEmail: vi.fn(), sendGarageReplyEmail: vi.fn() }));
 vi.mock("../seller", () => ({ getSellerCompanies: vi.fn(), isSellerVerified: vi.fn() }));
@@ -39,7 +39,7 @@ vi.mock("../ai", () => ({ getIdentificationPhotoUploads: vi.fn() }));
 vi.mock("../upload", () => ({ getDownloadLink: vi.fn() }));
 
 const repo = await import("./rfq.repository");
-const { getUsersByIds, isManufacturer } = await import("../auth");
+const { getUsersByIds, isManagedSeller, isManufacturer } = await import("../auth");
 const { getLiveProductForRfq, getProductSnapshots } = await import("../catalog");
 const { sendGarageReplyEmail, sendNewRfqEmail } = await import("../notification");
 const { getPostForReply, getPostReferences } = await import("../garage");
@@ -174,6 +174,13 @@ describe("createRfq", () => {
     vi.mocked(getUsersByIds).mockResolvedValue([user(SELLER, "seller", "Najd"), user(BUYER, "seller", "Not a buyer")]);
     await expect(service.createRfq(BUYER, input(), now)).rejects.toMatchObject({ status: 404 });
     expect(repo.insertRfq).not.toHaveBeenCalled();
+  });
+
+  it("refuses a Muhrak-managed manufacturer's product: nobody would answer (11 Dec 2026)", async () => {
+    vi.mocked(isManagedSeller).mockResolvedValueOnce(true);
+    await expect(service.createRfq(BUYER, input(), now)).rejects.toMatchObject({ status: 403 });
+    expect(repo.insertRfq).not.toHaveBeenCalled();
+    expect(sendNewRfqEmail).not.toHaveBeenCalled();
   });
 
   it("refuses fewer than the product's minimum order quantity (server side)", async () => {

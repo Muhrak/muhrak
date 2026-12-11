@@ -22,3 +22,4 @@ export {
   PermanentMapJobError,
   runMapJob,
 } from "./seller.service";
+export { createManagedProfile, getManagedProfile, listManagedProfiles, setManagedLogo, updateManagedProfile, type ManagedProfile } from "./managed.service";

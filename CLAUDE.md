@@ -60,6 +60,10 @@ the web app for the start). Do not propose further merges or splits.
   type"): `seller` (parts seller: quotations, orders) or `manufacturer` (a
   catalogue and chat with buyers; no quotations, Garage replies or orders,
   refused by the API). Stored in `users.seller_kind`. No further sub-types.
+  Muhrak can also list manufacturers itself (developer request, 10-11 Dec
+  2026: the muhrak.com import): `users.managed_at` set, no login, added and
+  edited only from the admin console (`/admin/manufacturers`), shown to
+  buyers as "Listed by Muhrak", no chat or inquiries.
 - Admin is part of the web app (`apps/web`, pages under `/admin`), not a
   separate app (developer decision, 14 Nov 2026; replaces the separate
   `apps/admin` of 12 Nov). It is a third, fully isolated side: own login,
