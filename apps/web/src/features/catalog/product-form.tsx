@@ -469,11 +469,45 @@ export function ProductForm({ product }: { product: Product | null }) {
       : null;
   const statusError = status.error instanceof ApiError ? status.error.message : status.error ? "Something went wrong. Please try again." : undefined;
 
+  // Save / Publish (or Save changes, Restore). `bar`: the phone bar at the bottom, where the main
+  // action takes the free width.
+  const actions = (bar: boolean) =>
+    !product ? (
+      <>
+        <button type="submit" form={FORM_ID} disabled={busy || uploading} className={cn(outlineButton, bar && "h-12 px-5 text-[15px]")}>
+          Save draft
+        </button>
+        <button
+          type="button"
+          onClick={submit(true)}
+          disabled={busy || uploading || !verified}
+          title={publishNote ?? undefined}
+          className={cn(primaryButton, bar && "h-12 flex-1 px-5 text-[15px]")}
+        >
+          {busy ? "Saving…" : "Publish product"}
+        </button>
+      </>
+    ) : archived ? (
+      <button type="button" onClick={() => changeStatus("restore")} disabled={busy} className={cn(primaryButton, bar && "h-12 flex-1 text-[15px]")}>
+        Restore as draft
+      </button>
+    ) : (
+      <button type="submit" form={FORM_ID} disabled={busy || uploading} className={cn(primaryButton, bar && "h-12 flex-1 text-[15px]")}>
+        {update.isPending ? "Saving…" : "Save changes"}
+      </button>
+    );
+
   // Wide screens (developer rule, 2 Dec 2026): the page fits the sheet like the tool screens. The title bar with
   // Save / Publish stays put; two columns below (photos and basics | description and search details) scroll on
   // their own when needed. Seller Centre: main is zoomed to 85% and padded 30 + 28 px; the sheet is the window less 24 px and the pile.
   return (
-    <div className="flex flex-col gap-5 xl:h-[calc((100dvh-24px-var(--pile,0px))/0.85-58px)] xl:min-h-0">
+    // Phones: room at the end for the action bar fixed to the bottom of the screen.
+    <div className="flex flex-col gap-5 pb-24 md:pb-0 xl:h-[calc((100dvh-24px-var(--pile,0px))/0.85-58px)] xl:min-h-0">
+      {/* Phones (developer request, 11 Dec 2026): the actions in a bar fixed to the bottom, in thumb reach, the main
+          one widest; "Products" in the breadcrumb is the way back (Cancel). */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2.5 border-t border-line bg-panel/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+        {actions(true)}
+      </div>
       <div className="flex shrink-0 flex-col gap-4 xl:flex-row xl:items-end xl:gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-[normal]">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px]">
@@ -484,6 +518,10 @@ export function ProductForm({ product }: { product: Product | null }) {
               /
             </span>
             <span className="font-medium text-text-strong">{product ? "Edit product" : "Add product"}</span>
+            {/* Phones: Cancel at the top right, out of the way of the save actions at the bottom. */}
+            <Link href="/seller/products" className={cn("ml-auto rounded-sm px-1 text-sm font-medium text-text-muted hover:text-text-strong md:hidden", focusRing)}>
+              Cancel
+            </Link>
           </nav>
           <PageTitle
             icon="box"
@@ -491,34 +529,12 @@ export function ProductForm({ product }: { product: Product | null }) {
             aside={product ? <ProductStatusChip status={product.status} stock={product.stockQuantity} /> : null}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Tablet and desktop: the actions next to the title. Phones use the bar at the bottom (below). */}
+        <div className="hidden flex-wrap items-center gap-3 md:flex">
           <Link href="/seller/products" className={outlineButton}>
             Cancel
           </Link>
-          {!product ? (
-            <>
-              <button type="submit" form={FORM_ID} disabled={busy || uploading} className={outlineButton}>
-                Save draft
-              </button>
-              <button
-                type="button"
-                onClick={submit(true)}
-                disabled={busy || uploading || !verified}
-                title={publishNote ?? undefined}
-                className={primaryButton}
-              >
-                {busy ? "Saving…" : "Publish product"}
-              </button>
-            </>
-          ) : archived ? (
-            <button type="button" onClick={() => changeStatus("restore")} disabled={busy} className={primaryButton}>
-              Restore as draft
-            </button>
-          ) : (
-            <button type="submit" form={FORM_ID} disabled={busy || uploading} className={primaryButton}>
-              {update.isPending ? "Saving…" : "Save changes"}
-            </button>
-          )}
+          {actions(false)}
         </div>
       </div>
 

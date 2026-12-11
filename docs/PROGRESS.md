@@ -1963,6 +1963,13 @@ store's Product list the category chips and the Filters button share one
 row (button at the end). Same URL keys as before. Checked on desktop and
 phone.
 
+**Add / Edit product on phones (11 Dec 2026, developer request).** Below 768 px
+the actions sit in a bar fixed to the bottom of the screen (safe-area aware,
+frosted): "Save draft" and a wide "Publish product" (Edit: one wide "Save
+changes" or "Restore as draft"); "Cancel" moved to the top right of the
+breadcrumb row. Tablet and desktop unchanged (actions next to the title).
+Checked at 390 px with a temporary local seller (deleted afterwards).
+
 **Manufacturer contact buttons (11 Dec 2026, developer request).** On a
 manufacturer's store page, under the name: **Website**, **Phone** (+968 xxxx
 xxxx, a `tel:` link) and **Chat**, outlined in the buyer blue
