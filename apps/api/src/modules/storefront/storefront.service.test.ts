@@ -150,8 +150,13 @@ describe("getSeller / getSellerProducts", () => {
     expect(Object.keys(result).sort()).toEqual(
       ["about", "address", "brands", "canChat", "categories", "distributors", "city", "companyName", "countryName", "id", "isManufacturer", "logoUrl", "mapPin", "mapUrl", "memberSince", "phone", "productCount", "verifiedSince", "website"].sort(),
     );
-    // A parts seller's phone and website stay private (11 Dec 2026), and there is no store chat.
-    expect(result).toMatchObject({ phone: null, website: null, canChat: false });
+    // A parts seller's phone stays private (11 Dec 2026); the website shows, and buyers can chat.
+    expect(result).toMatchObject({ phone: null, website: "https://gulfbreaker.om", canChat: true });
+  });
+
+  it("a parts seller without a website shows none", async () => {
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue({ ...profile(A, 3), website: null });
+    expect(await getSeller(A)).toMatchObject({ website: null, phone: null });
   });
 
   it("a manufacturer's page shows its phone and website, and buyers can chat (11 Dec 2026)", async () => {

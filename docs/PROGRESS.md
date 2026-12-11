@@ -1989,6 +1989,18 @@ page." 3 storefront tests (manufacturer shows, parts seller private, no
 website). **Open:** a direct company chat with no product needs a new API;
 admin-managed manufacturers (legacy import) will have `canChat: false`.
 
+**Store page contact row for every store (11 Dec 2026, developer request).**
+The identity card no longer has the three key-fact boxes (Live products,
+Verified since, On Muhrak since; the Overview tab already lists them). In
+their place the contact row, in the buyer blue: manufacturer = Website,
+Phone, Chat; parts seller = Website, Chat and a filled "How to order"
+(dialog: find the part and Request quote, get a quotation, Place order,
+pay in cash on delivery; "See products"). A parts seller's website is now
+public (API `getSeller`); its phone stays private. `canChat` is true for
+every store (each has an account); Chat opens the Product list with a hint
+("press Request quote" for parts sellers). Website without one is greyed.
+Checked at 1440 px and 390 px.
+
 **Buyer landing hero text (10 Dec 2026, developer request).** Only the
 words and the button changed; the soft blue glow stays. An italic Albert
 Sans line in the buyer blues ("AI-powered spare parts marketplace"),

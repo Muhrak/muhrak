@@ -36,7 +36,8 @@ import { getPublicCoverUrls, getPublicLogoUrls } from "../upload";
  *
  * Only VERIFIED sellers appear, and only their PUBLISHED products. A seller
  * who is not (or no longer) verified is a 404, products included. Nothing
- * private is returned (no email, phone, website, CR or VAT).
+ * private is returned (no email, CR or VAT; a parts seller's phone stays
+ * private, and the website shows on the store page only).
  */
 
 const NEW_SELLER_DAYS = 30;
@@ -136,11 +137,12 @@ export async function getSeller(sellerId: string): Promise<PublicSeller> {
     productCount: stat?.productCount ?? 0,
     categories: stat?.categories ?? [],
     isManufacturer,
-    // Published for manufacturers only (11 Dec 2026); a parts seller's contact stays private.
-    website: isManufacturer ? profile.website : null,
+    // The company website shows on every store page (developer request, 11 Dec 2026);
+    // the phone for manufacturers only: a parts seller is reached through quote requests.
+    website: profile.website,
     phone: isManufacturer ? profile.phone : null,
-    // Every manufacturer here has a Muhrak account (admin-managed ones without one come later).
-    canChat: isManufacturer,
+    // Every store here has a Muhrak account (admin-managed manufacturers without one come later).
+    canChat: true,
   };
 }
 

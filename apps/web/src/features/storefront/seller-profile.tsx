@@ -15,6 +15,7 @@ import { usePublicSeller, useSellerProducts } from "./api";
 import { Pagination } from "./parts";
 import { Chip, ChipRow, LogoTile, softCard, softFocus, SoftHero, VerifiedMark } from "./soft";
 import { ContactButtons } from "./contact-buttons";
+import { HowToOrderDialog } from "./how-to-order";
 import { StaticMap } from "./static-map";
 import { PartTypeBadge, priceWithUnit } from "./part-type";
 import { hasProductFilters, ProductFilterBar, readProductFilters, writeProductFilters, type ProductFilterValues } from "./product-filters";
@@ -100,6 +101,7 @@ function Profile({ seller }: { seller: PublicSeller }) {
   const params = useSearchParams();
   // "Chat" opens the Product list with a hint: a chat starts from a product's inquiry (11 Dec 2026).
   const [chatHint, setChatHint] = useState(false);
+  const [howToOrder, setHowToOrder] = useState(false);
   const documentsQuery = useStoreDocuments(seller.id, null);
   const documents = documentsQuery.data?.items ?? [];
   const requested = parseTab(params.get("tab"));
@@ -131,11 +133,11 @@ function Profile({ seller }: { seller: PublicSeller }) {
   }
 
   const place = [seller.city, seller.countryName].filter(Boolean).join(", ");
-  const facts: { label: string; value: string }[] = [
-    { label: "Live products", value: seller.productCount.toLocaleString("en-US") },
-    { label: "Verified since", value: seller.verifiedSince ? dateFormat.format(new Date(seller.verifiedSince)) : "Verified" },
-    { label: "On Muhrak since", value: dateFormat.format(new Date(seller.memberSince)) },
-  ];
+
+  function openProducts() {
+    go({ tab: "products" });
+    document.getElementById("store-sections")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   return (
     <main className="flex flex-1 flex-col bg-white text-ink">
@@ -169,28 +171,20 @@ function Profile({ seller }: { seller: PublicSeller }) {
                 ) : null}
               </div>
             </div>
-            {/* Manufacturers only (11 Dec 2026): a parts seller is reached through quote requests. */}
-            {seller.isManufacturer ? (
-              <ContactButtons
-                website={seller.website}
-                phone={seller.phone}
-                canChat={seller.canChat && seller.productCount > 0}
-                onChat={() => {
-                  setChatHint(true);
-                  go({ tab: "products" });
-                  document.getElementById("store-sections")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                className="max-w-[720px]"
-              />
-            ) : null}
-            <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-              {facts.map((fact) => (
-                <div key={fact.label} className="flex min-w-0 flex-col gap-1 rounded-[16px] bg-[#f5f8fc] px-3 py-3 sm:rounded-[20px] sm:px-5 sm:py-4">
-                  <dt className="text-[10px] tracking-[0.06em] text-ink-tertiary uppercase sm:text-[12px]">{fact.label}</dt>
-                  <dd className="text-[14px] text-ink sm:text-lg">{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
+            {/* Contact row (11 Dec 2026) in place of the key-fact boxes, which the Overview already
+                lists (developer request). Manufacturer: Website, Phone, Chat. Parts seller: Website,
+                Chat, How to order (its phone stays private). A chat starts from a product. */}
+            <ContactButtons
+              website={seller.website}
+              phone={seller.phone}
+              canChat={seller.canChat && seller.productCount > 0}
+              onChat={() => {
+                setChatHint(true);
+                openProducts();
+              }}
+              onHowToOrder={seller.isManufacturer ? undefined : () => setHowToOrder(true)}
+              className="max-w-[720px]"
+            />
           </section>
         </div>
       </SoftHero>
@@ -241,6 +235,7 @@ function Profile({ seller }: { seller: PublicSeller }) {
       </section>
 
       <Footer side="buyer" soft />
+      {howToOrder ? <HowToOrderDialog sellerName={seller.companyName} onClose={() => setHowToOrder(false)} onProducts={openProducts} /> : null}
     </main>
   );
 }
@@ -286,7 +281,8 @@ function Products({
         <p role="status" className="flex items-start gap-2.5 rounded-[16px] bg-[#2c6db3]/[0.07] px-4 py-3 text-[14px] leading-relaxed text-ink-secondary">
           <MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-[#2c6db3]" strokeWidth={2} />
           <span>
-            To chat with {seller.companyName}, open a product and press <span className="font-medium text-ink">Send inquiry</span>. The chat opens in your messenger.
+            To chat with {seller.companyName}, open a product and press{" "}
+            <span className="font-medium text-ink">{seller.isManufacturer ? "Send inquiry" : "Request quote"}</span>. The chat opens in your messenger.
           </span>
         </p>
       ) : null}

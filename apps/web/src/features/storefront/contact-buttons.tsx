@@ -1,27 +1,32 @@
 "use client";
 
-import { Globe, MessageCircle, Phone } from "lucide-react";
+import { Globe, ListOrdered, MessageCircle, Phone } from "lucide-react";
 import type { ReactNode } from "react";
+import { buyerFill } from "@/components/landing/buttons";
 import { cn } from "@/lib/utils";
 import { softFocus } from "./soft";
 
 /**
- * Contact buttons on a manufacturer's page (developer request, 11 Dec 2026):
- * Website, Phone and Chat side by side. One the company has not added (or
- * chat for a manufacturer without a Muhrak account) shows as a greyed,
- * disabled button with a short reason, so the row always has the same shape.
+ * Contact buttons on a store page (developer request, 11 Dec 2026), in the
+ * buyer blue. Manufacturer: Website, Phone and Chat. Parts seller (its phone
+ * stays private): Website, Chat and a filled "How to order". One the company
+ * has not added (or chat for a store without a Muhrak account) shows as a
+ * greyed, disabled button with a short reason, so the row keeps its shape.
  */
 export function ContactButtons({
   website,
   phone,
   canChat,
   onChat,
+  onHowToOrder,
   className,
 }: {
   website: string | null;
   phone: string | null;
   canChat: boolean;
   onChat: () => void;
+  /** Parts sellers: shown in place of Phone, after Chat. */
+  onHowToOrder?: () => void;
   className?: string;
 }) {
   return (
@@ -35,7 +40,7 @@ export function ContactButtons({
       ) : (
         <Off icon={<Globe aria-hidden className={icon} strokeWidth={1.9} />} label="Website" reason="No website added" />
       )}
-      {phone ? (
+      {onHowToOrder ? null : phone ? (
         <a href={`tel:${phone}`} className={cn(base, on)}>
           <Phone aria-hidden className={icon} strokeWidth={1.9} />
           <span dir="ltr" className="truncate">
@@ -53,6 +58,12 @@ export function ContactButtons({
       ) : (
         <Off icon={<MessageCircle aria-hidden className={icon} strokeWidth={1.9} />} label="Chat" reason="Not on Muhrak chat" />
       )}
+      {onHowToOrder ? (
+        <button type="button" onClick={onHowToOrder} aria-haspopup="dialog" className={cn(base, buyerFill, softFocus)}>
+          <ListOrdered aria-hidden className={icon} strokeWidth={1.9} />
+          How to order
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -100,8 +100,9 @@ export function CompanyProfile() {
 }
 
 function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccount; fallbackName: string; userId: string }) {
-  // A manufacturer's phone and website are shown to buyers on its store page (11 Dec 2026).
-  const publicContact = useIsManufacturer() ? "Shown to buyers on your store page." : undefined;
+  // Shown to buyers on the store page (11 Dec 2026): every store's website, a manufacturer's phone.
+  const publicContact = "Shown to buyers on your store page.";
+  const publicPhone = useIsManufacturer() ? publicContact : undefined;
   const save = useSaveProfile();
   const setCover = useSetCover();
   const toast = useToast();
@@ -358,12 +359,12 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
                 {...register("companyName")}
               />
             </FieldBlock>
-            <FieldBlock id="phone" label="Phone" error={errors.phone?.message} hint={publicContact}>
+            <FieldBlock id="phone" label="Phone" error={errors.phone?.message} hint={publicPhone}>
               <OmanPhoneInput
                 id="phone"
                 autoComplete="tel-national"
                 aria-invalid={errors.phone ? true : undefined}
-                aria-describedby={describedBy("phone", errors.phone?.message, publicContact)}
+                aria-describedby={describedBy("phone", errors.phone?.message, publicPhone)}
                 className={inputClass}
                 {...register("phone")}
               />
