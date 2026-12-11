@@ -2053,8 +2053,14 @@ to check before the rest.
   closing or reloading gets the browser's "Leave site?"; a Web Lock keeps
   Chrome from freezing or discarding the tab; if a run is cut off anyway,
   the page says so on the next visit (start the same folder again to go on).
+- Missing data (website, phone, country, city) filled from the web in
+  rounds of 100, all done 11 Dec. Result: `Muhrak root/manufacturers-enriched.csv`
+  (586 to import: website 85%, country 81%, phone 49%, city 34%; duplicates
+  and non-manufacturers marked). Details, rules and files:
+  **`docs/MANUFACTURER-MIGRATION.md`** (the migration's own status file).
 - **Next:** developer re-runs batch-01 on staging and checks it; then the
-  remaining brands (583 brands, 14,122 products) in batches.
+  remaining brands in batches built from the enriched file (see
+  `docs/MANUFACTURER-MIGRATION.md`, Next steps).
 
 **Buyer landing hero text (10 Dec 2026, developer request).** Only the
 words and the button changed; the soft blue glow stays. An italic Albert
