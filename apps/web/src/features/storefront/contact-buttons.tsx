@@ -8,8 +8,8 @@ import { softFocus } from "./soft";
 
 /**
  * Contact buttons on a store page (developer request, 11 Dec 2026), in the
- * buyer blue. Manufacturer: Website, Phone and Chat. Parts seller (its phone
- * stays private): Website, Chat and a filled "How to order". One the company
+ * buyer blue. Manufacturer: Website, Phone, Chat and a filled "How to order".
+ * Parts seller (its phone stays private): Website, Chat, How to order. One the company
  * has not added (or chat for a store without a Muhrak account) shows as a
  * greyed, disabled button with a short reason, so the row keeps its shape.
  */
@@ -19,18 +19,24 @@ export function ContactButtons({
   canChat,
   onChat,
   onHowToOrder,
+  hidePhone = false,
   className,
 }: {
   website: string | null;
   phone: string | null;
   canChat: boolean;
   onChat: () => void;
-  /** Parts sellers: shown in place of Phone, after Chat. */
   onHowToOrder?: () => void;
+  /** Parts sellers: no Phone button (their phone stays private). */
+  hidePhone?: boolean;
   className?: string;
 }) {
   return (
-    <div role="group" aria-label="Contact" className={cn("grid grid-cols-1 gap-2.5 min-[480px]:grid-cols-3", className)}>
+    <div
+      role="group"
+      aria-label="Contact"
+      className={cn("grid grid-cols-1 gap-2.5", !hidePhone && onHowToOrder ? "min-[480px]:grid-cols-2 lg:grid-cols-4" : "min-[480px]:grid-cols-3", className)}
+    >
       {website ? (
         // The API accepts only http(s) websites; nofollow + noopener for an outside link.
         <a href={website} target="_blank" rel="noopener noreferrer nofollow" title={hostOf(website)} className={cn(base, on)}>
@@ -40,7 +46,7 @@ export function ContactButtons({
       ) : (
         <Off icon={<Globe aria-hidden className={icon} strokeWidth={1.9} />} label="Website" reason="No website added" />
       )}
-      {onHowToOrder ? null : phone ? (
+      {hidePhone ? null : phone ? (
         <a href={`tel:${phone}`} className={cn(base, on)}>
           <Phone aria-hidden className={icon} strokeWidth={1.9} />
           <span dir="ltr" className="truncate">

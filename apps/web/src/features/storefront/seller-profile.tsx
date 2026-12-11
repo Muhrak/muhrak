@@ -163,17 +163,12 @@ function Profile({ seller }: { seller: PublicSeller }) {
                   {place}
                   {seller.verifiedSince ? <span> · Verified by Muhrak</span> : null}
                 </p>
-                {/* A manufacturer (6 Dec 2026): a catalogue; buyers reach them in chat from a product. */}
-                {seller.isManufacturer ? (
-                  <p className="mt-1 max-w-[680px] text-[14px] leading-relaxed text-ink-tertiary">
-                    For bulk orders, prices or a meeting, open a product and send an inquiry. You talk with them in your messenger.
-                  </p>
-                ) : null}
+                {/* The manufacturer's "For bulk orders… send an inquiry" line moved into How to order (11 Dec 2026). */}
               </div>
             </div>
             {/* Contact row (11 Dec 2026) in place of the key-fact boxes, which the Overview already
-                lists (developer request). Manufacturer: Website, Phone, Chat. Parts seller: Website,
-                Chat, How to order (its phone stays private). A chat starts from a product. */}
+                lists (developer request). Manufacturer: Website, Phone, Chat, How to order. Parts
+                seller: Website, Chat, How to order (its phone stays private). A chat starts from a product. */}
             <ContactButtons
               website={seller.website}
               phone={seller.phone}
@@ -182,8 +177,9 @@ function Profile({ seller }: { seller: PublicSeller }) {
                 setChatHint(true);
                 openProducts();
               }}
-              onHowToOrder={seller.isManufacturer ? undefined : () => setHowToOrder(true)}
-              className="max-w-[720px]"
+              onHowToOrder={() => setHowToOrder(true)}
+              hidePhone={!seller.isManufacturer}
+              className={seller.isManufacturer ? "max-w-[960px]" : "max-w-[720px]"}
             />
           </section>
         </div>
@@ -235,7 +231,17 @@ function Profile({ seller }: { seller: PublicSeller }) {
       </section>
 
       <Footer side="buyer" soft />
-      {howToOrder ? <HowToOrderDialog sellerName={seller.companyName} onClose={() => setHowToOrder(false)} onProducts={openProducts} /> : null}
+      {howToOrder ? (
+        <HowToOrderDialog
+          seller={seller}
+          onClose={() => setHowToOrder(false)}
+          onProducts={() => {
+            // A manufacturer's "Send an inquiry": the Product list with the chat hint.
+            if (seller.isManufacturer) setChatHint(true);
+            openProducts();
+          }}
+        />
+      ) : null}
     </main>
   );
 }

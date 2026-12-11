@@ -2000,6 +2000,13 @@ public (API `getSeller`); its phone stays private. `canChat` is true for
 every store (each has an account); Chat opens the Product list with a hint
 ("press Request quote" for parts sellers). Website without one is greyed.
 Checked at 1440 px and 390 px.
+Manufacturers got "How to order" too (developer request, same day), as a
+4th button: two ways, "Contact <name> directly" (bulk orders, prices; lists
+only the ways they added; "Send an inquiry" opens the Product list with the
+chat hint) or "Buy through Muhrak" from sellers who stock the brand ("Find
+sellers" = /sellers?q=<name>, which matches product brands; cash on
+delivery). The manufacturer's "For bulk orders…" line under the name moved
+into this dialog.
 
 **Buyer landing hero text (10 Dec 2026, developer request).** Only the
 words and the button changed; the soft blue glow stays. An italic Albert
