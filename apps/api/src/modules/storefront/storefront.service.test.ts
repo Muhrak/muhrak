@@ -52,6 +52,8 @@ const profile = (userId: string, verifiedDaysAgo: number) => ({
   coverUploadId: userId === A ? `${userId.slice(0, 8)}-cover` : null,
   verifiedAt: new Date(now.getTime() - verifiedDaysAgo * 86_400_000),
   createdAt: new Date("2026-11-01T00:00:00Z"),
+  phone: userId === A ? "+96891234567" : "+96824123456",
+  website: userId === A ? "https://gulfbreaker.om" : null,
 });
 
 beforeEach(() => {
@@ -146,8 +148,20 @@ describe("getSeller / getSellerProducts", () => {
     const result = await getSeller(A);
     expect(result).toMatchObject({ id: A, companyName: "Gulf Breaker Parts", countryName: "Oman", productCount: 3 });
     expect(Object.keys(result).sort()).toEqual(
-      ["about", "address", "brands", "categories", "distributors", "city", "companyName", "countryName", "id", "isManufacturer", "logoUrl", "mapPin", "mapUrl", "memberSince", "productCount", "verifiedSince"].sort(),
+      ["about", "address", "brands", "canChat", "categories", "distributors", "city", "companyName", "countryName", "id", "isManufacturer", "logoUrl", "mapPin", "mapUrl", "memberSince", "phone", "productCount", "verifiedSince", "website"].sort(),
     );
+    // A parts seller's phone and website stay private (11 Dec 2026), and there is no store chat.
+    expect(result).toMatchObject({ phone: null, website: null, canChat: false });
+  });
+
+  it("a manufacturer's page shows its phone and website, and buyers can chat (11 Dec 2026)", async () => {
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue({ ...profile(B, 3), website: "https://najd.om" });
+    expect(await getSeller(B)).toMatchObject({ isManufacturer: true, phone: "+96824123456", website: "https://najd.om", canChat: true });
+  });
+
+  it("a manufacturer without a website shows none", async () => {
+    vi.mocked(seller.getVerifiedSellerProfile).mockResolvedValue(profile(B, 3));
+    expect(await getSeller(B)).toMatchObject({ website: null, phone: "+96824123456" });
   });
 
   it("pages a verified seller's live products", async () => {

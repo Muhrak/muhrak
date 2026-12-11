@@ -22,6 +22,7 @@ import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { StoreCoverEditor } from "./cover-photo";
 import { DistributorsEditor } from "./distributors-editor";
+import { useIsManufacturer } from "./kind";
 import { VerifiedMark } from "@/features/storefront/soft";
 import { PageLoader } from "@/components/ui/logo-loader";
 import { PageTitle } from "@/components/layout/page-title";
@@ -99,6 +100,8 @@ export function CompanyProfile() {
 }
 
 function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccount; fallbackName: string; userId: string }) {
+  // A manufacturer's phone and website are shown to buyers on its store page (11 Dec 2026).
+  const publicContact = useIsManufacturer() ? "Shown to buyers on your store page." : undefined;
   const save = useSaveProfile();
   const setCover = useSetCover();
   const toast = useToast();
@@ -355,12 +358,12 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
                 {...register("companyName")}
               />
             </FieldBlock>
-            <FieldBlock id="phone" label="Phone" error={errors.phone?.message}>
+            <FieldBlock id="phone" label="Phone" error={errors.phone?.message} hint={publicContact}>
               <OmanPhoneInput
                 id="phone"
                 autoComplete="tel-national"
                 aria-invalid={errors.phone ? true : undefined}
-                aria-describedby={describedBy("phone", errors.phone?.message)}
+                aria-describedby={describedBy("phone", errors.phone?.message, publicContact)}
                 className={inputClass}
                 {...register("phone")}
               />
@@ -387,7 +390,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
           </div>
 
           <div className="flex flex-col gap-4 sm:flex-row">
-            <FieldBlock id="website" label="Website" optional error={errors.website?.message}>
+            <FieldBlock id="website" label="Website" optional error={errors.website?.message} hint={publicContact}>
               <input
                 id="website"
                 type="text"
@@ -395,7 +398,7 @@ function ProfileEditor({ account, fallbackName, userId }: { account: SellerAccou
                 autoComplete="url"
                 placeholder="alnoorparts.om"
                 aria-invalid={errors.website ? true : undefined}
-                aria-describedby={describedBy("website", errors.website?.message)}
+                aria-describedby={describedBy("website", errors.website?.message, publicContact)}
                 className={inputClass}
                 {...register("website")}
               />

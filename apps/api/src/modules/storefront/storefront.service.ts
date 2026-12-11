@@ -118,6 +118,7 @@ export async function getSeller(sellerId: string): Promise<PublicSeller> {
     getSellerKinds([sellerId]),
   ]);
   const stat = stats.get(sellerId);
+  const isManufacturer = kinds.get(sellerId) === "manufacturer";
   return {
     id: profile.userId,
     companyName: profile.companyName,
@@ -134,7 +135,12 @@ export async function getSeller(sellerId: string): Promise<PublicSeller> {
     memberSince: profile.createdAt.toISOString(),
     productCount: stat?.productCount ?? 0,
     categories: stat?.categories ?? [],
-    isManufacturer: kinds.get(sellerId) === "manufacturer",
+    isManufacturer,
+    // Published for manufacturers only (11 Dec 2026); a parts seller's contact stays private.
+    website: isManufacturer ? profile.website : null,
+    phone: isManufacturer ? profile.phone : null,
+    // Every manufacturer here has a Muhrak account (admin-managed ones without one come later).
+    canChat: isManufacturer,
   };
 }
 

@@ -1963,6 +1963,22 @@ store's Product list the category chips and the Filters button share one
 row (button at the end). Same URL keys as before. Checked on desktop and
 phone.
 
+**Manufacturer contact buttons (11 Dec 2026, developer request).** On a
+manufacturer's store page, under the name: **Website**, **Phone** (+968 xxxx
+xxxx, a `tel:` link) and **Chat**, outlined in the buyer blue
+(`features/storefront/contact-buttons.tsx`). One the company has not added
+shows greyed and dashed, not clickable, with the reason on hover ("No website
+added"); same row shape always. API: `PublicSeller.website`, `.phone` and
+`.canChat`, published for manufacturers only; a parts seller's stay null
+(their contact stays private; quote requests are the way in). Chat is on for
+every manufacturer with a Muhrak account and at least one live product; it
+opens the Product list with a hint ("open a product and press Send inquiry"),
+because a chat still starts from a product's inquiry. Company Profile: a
+manufacturer's Phone and Website fields say "Shown to buyers on your store
+page." 3 storefront tests (manufacturer shows, parts seller private, no
+website). **Open:** a direct company chat with no product needs a new API;
+admin-managed manufacturers (legacy import) will have `canChat: false`.
+
 **Buyer landing hero text (10 Dec 2026, developer request).** Only the
 words and the button changed; the soft blue glow stays. An italic Albert
 Sans line in the buyer blues ("AI-powered spare parts marketplace"),

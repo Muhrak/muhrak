@@ -95,6 +95,15 @@ export const publicSellerSchema = z.object({
   categories: z.array(storefrontCategoryCountSchema),
   /** A manufacturer (6 Dec 2026): buyers send an inquiry and talk in chat; no quotations or orders. */
   isManufacturer: z.boolean().default(false),
+  /**
+   * Contact buttons on a manufacturer's page (11 Dec 2026): the company
+   * website and phone, null when not added. Always null for a parts seller
+   * (their contact stays private). `canChat`: the manufacturer has a Muhrak
+   * account, so buyers can talk to them in the messenger.
+   */
+  website: z.string().url().nullable().default(null),
+  phone: z.string().nullable().default(null),
+  canChat: z.boolean().default(false),
 });
 export type PublicSeller = z.infer<typeof publicSellerSchema>;
 

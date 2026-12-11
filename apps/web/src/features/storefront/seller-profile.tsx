@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Copy, ExternalLink, MapPin } from "lucide-react";
+import { Check, Copy, ExternalLink, MapPin, MessageCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { type PublicProductCard, type PublicSeller } from "@/schemas";
 import { Footer, SiteNav } from "@/components/landing/sections";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { usePublicSeller, useSellerProducts } from "./api";
 import { Pagination } from "./parts";
 import { Chip, ChipRow, LogoTile, softCard, softFocus, SoftHero, VerifiedMark } from "./soft";
+import { ContactButtons } from "./contact-buttons";
 import { StaticMap } from "./static-map";
 import { PartTypeBadge, priceWithUnit } from "./part-type";
 import { hasProductFilters, ProductFilterBar, readProductFilters, writeProductFilters, type ProductFilterValues } from "./product-filters";
@@ -97,6 +98,8 @@ function Shell({ children }: { children: ReactNode }) {
 function Profile({ seller }: { seller: PublicSeller }) {
   const router = useRouter();
   const params = useSearchParams();
+  // "Chat" opens the Product list with a hint: a chat starts from a product's inquiry (11 Dec 2026).
+  const [chatHint, setChatHint] = useState(false);
   const documentsQuery = useStoreDocuments(seller.id, null);
   const documents = documentsQuery.data?.items ?? [];
   const requested = parseTab(params.get("tab"));
@@ -166,6 +169,20 @@ function Profile({ seller }: { seller: PublicSeller }) {
                 ) : null}
               </div>
             </div>
+            {/* Manufacturers only (11 Dec 2026): a parts seller is reached through quote requests. */}
+            {seller.isManufacturer ? (
+              <ContactButtons
+                website={seller.website}
+                phone={seller.phone}
+                canChat={seller.canChat && seller.productCount > 0}
+                onChat={() => {
+                  setChatHint(true);
+                  go({ tab: "products" });
+                  document.getElementById("store-sections")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                className="max-w-[720px]"
+              />
+            ) : null}
             <dl className="grid grid-cols-3 gap-2 sm:gap-3">
               {facts.map((fact) => (
                 <div key={fact.label} className="flex min-w-0 flex-col gap-1 rounded-[16px] bg-[#f5f8fc] px-3 py-3 sm:rounded-[20px] sm:px-5 sm:py-4">
@@ -178,7 +195,7 @@ function Profile({ seller }: { seller: PublicSeller }) {
         </div>
       </SoftHero>
 
-      <section className="mx-auto w-full max-w-[1100px] px-4 pt-8 pb-24 font-ai sm:px-8 lg:pb-[120px]">
+      <section id="store-sections" className="mx-auto w-full max-w-[1100px] scroll-mt-4 px-4 pt-8 pb-24 font-ai sm:px-8 lg:pb-[120px]">
         <nav aria-label="Seller sections">
           <ChipRow>
             {tabs.map((item) => (
@@ -211,6 +228,7 @@ function Profile({ seller }: { seller: PublicSeller }) {
           ) : (
             <Products
               seller={seller}
+              chatHint={chatHint}
               category={category}
               page={page}
               filters={filters}
@@ -229,6 +247,7 @@ function Profile({ seller }: { seller: PublicSeller }) {
 
 function Products({
   seller,
+  chatHint,
   category,
   page,
   filters,
@@ -237,6 +256,7 @@ function Products({
   onPage,
 }: {
   seller: PublicSeller;
+  chatHint: boolean;
   category: string;
   page: number;
   filters: ProductFilterValues;
@@ -262,6 +282,14 @@ function Products({
     ) : null;
   return (
     <div className="flex flex-col gap-6">
+      {chatHint ? (
+        <p role="status" className="flex items-start gap-2.5 rounded-[16px] bg-[#2c6db3]/[0.07] px-4 py-3 text-[14px] leading-relaxed text-ink-secondary">
+          <MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-[#2c6db3]" strokeWidth={2} />
+          <span>
+            To chat with {seller.companyName}, open a product and press <span className="font-medium text-ink">Send inquiry</span>. The chat opens in your messenger.
+          </span>
+        </p>
+      ) : null}
       {seller.productCount > 1 || hasProductFilters(filters) ? (
         <ProductFilterBar value={filters} onChange={onFilters} leading={categories} />
       ) : (

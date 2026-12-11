@@ -863,7 +863,12 @@ export async function isSellerVerified(userId: string): Promise<boolean> {
 
 // ---------------------------------------------------------------- public directory (for the storefront module)
 
-/** What a public page may show about a verified seller. Never email, phone, website, CR or VAT. */
+/**
+ * What a public page may show about a verified seller. Never email, CR or VAT.
+ * `phone` and `website` are here for the storefront module to decide on: it
+ * publishes them for manufacturers only (developer request, 11 Dec 2026);
+ * a parts seller's stay private.
+ */
 export interface PublicSellerProfile {
   userId: string;
   companyName: string;
@@ -881,6 +886,9 @@ export interface PublicSellerProfile {
   coverUploadId: string | null;
   verifiedAt: Date | null;
   createdAt: Date;
+  /** Company phone (+968…) and website, as saved on the company profile. */
+  phone: string;
+  website: string | null;
 }
 
 function toPublicProfile(row: SellerProfileRow): PublicSellerProfile {
@@ -899,6 +907,8 @@ function toPublicProfile(row: SellerProfileRow): PublicSellerProfile {
     coverUploadId: row.coverUploadId,
     verifiedAt: row.reviewedAt,
     createdAt: row.createdAt,
+    phone: row.phone,
+    website: row.website,
   };
 }
 
