@@ -504,7 +504,7 @@ export function ProductForm({ product }: { product: Product | null }) {
     // Phones: room at the end for the action bar fixed to the bottom of the screen.
     <div className="flex flex-col gap-5 pb-24 md:pb-0 xl:h-[calc((100dvh-24px-var(--pile,0px))/0.85-58px)] xl:min-h-0">
       {/* Phones (developer request, 11 Dec 2026): the actions in a bar fixed to the bottom, in thumb reach, the main
-          one widest; "Products" in the breadcrumb is the way back (Cancel). */}
+          one widest; "Products" in the breadcrumb is the way back. */}
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2.5 border-t border-line bg-panel/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
         {actions(true)}
       </div>
@@ -518,10 +518,6 @@ export function ProductForm({ product }: { product: Product | null }) {
               /
             </span>
             <span className="font-medium text-text-strong">{product ? "Edit product" : "Add product"}</span>
-            {/* Phones: Cancel at the top right, out of the way of the save actions at the bottom. */}
-            <Link href="/seller/products" className={cn("ml-auto rounded-sm px-1 text-sm font-medium text-text-muted hover:text-text-strong md:hidden", focusRing)}>
-              Cancel
-            </Link>
           </nav>
           <PageTitle
             icon="box"
@@ -529,13 +525,10 @@ export function ProductForm({ product }: { product: Product | null }) {
             aside={product ? <ProductStatusChip status={product.status} stock={product.stockQuantity} /> : null}
           />
         </div>
-        {/* Tablet and desktop: the actions next to the title. Phones use the bar at the bottom (below). */}
-        <div className="hidden flex-wrap items-center gap-3 md:flex">
-          <Link href="/seller/products" className={outlineButton}>
-            Cancel
-          </Link>
-          {actions(false)}
-        </div>
+        {/* Tablet and desktop: the actions next to the title. Phones use the bar at the bottom (below). No Cancel
+            (developer, 11 Dec 2026): "Products" in the breadcrumb goes back, and leaving with unsaved changes
+            already asks to save or discard (useLeaveGuard). */}
+        <div className="hidden flex-wrap items-center gap-3 md:flex">{actions(false)}</div>
       </div>
 
       {stale ? (

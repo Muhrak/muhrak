@@ -1966,9 +1966,12 @@ phone.
 **Add / Edit product on phones (11 Dec 2026, developer request).** Below 768 px
 the actions sit in a bar fixed to the bottom of the screen (safe-area aware,
 frosted): "Save draft" and a wide "Publish product" (Edit: one wide "Save
-changes" or "Restore as draft"); "Cancel" moved to the top right of the
-breadcrumb row. Tablet and desktop unchanged (actions next to the title).
-Checked at 390 px with a temporary local seller (deleted afterwards).
+changes" or "Restore as draft"). Tablet and desktop keep the actions next
+to the title. "Cancel" is removed on every screen size (developer decision,
+11 Dec 2026): "Products" in the breadcrumb goes back, and leaving with
+unsaved changes already asks to save or discard (useLeaveGuard; the
+browser Back button is not caught). Checked at 390 px and 1440 px with a
+temporary local seller (deleted afterwards).
 
 **Manufacturer contact buttons (11 Dec 2026, developer request).** On a
 manufacturer's store page, under the name: **Website**, **Phone** (+968 xxxx
