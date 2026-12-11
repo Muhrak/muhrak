@@ -2043,8 +2043,18 @@ to check before the rest.
   from the old HTML (spec table → "Key: value" lines; junk values such as
   "not detailed" dropped); photos under 240 px placed on a white canvas.
   Tested locally end to end (178/178, second run skipped all).
-- **Next:** developer runs Import on staging with batch-01 and checks it;
-  then the remaining brands in batches.
+- Same day: batch-01 was imported on staging, then removed again at the
+  developer's request (10 manufacturers, 178 products, 310 upload rows;
+  audit log rows kept; no RFQs, quotations or orders pointed at them). The
+  app's AWS key cannot delete files, so 610 image files stay in the bucket;
+  their keys are in `Muhrak root/import-batches/staging-orphan-files-batch-01.txt`.
+- Import page guard (developer report: switching pages or tabs lost the
+  import): while it runs, links to other pages ask "Stay" or "Cancel import";
+  closing or reloading gets the browser's "Leave site?"; a Web Lock keeps
+  Chrome from freezing or discarding the tab; if a run is cut off anyway,
+  the page says so on the next visit (start the same folder again to go on).
+- **Next:** developer re-runs batch-01 on staging and checks it; then the
+  remaining brands (583 brands, 14,122 products) in batches.
 
 **Buyer landing hero text (10 Dec 2026, developer request).** Only the
 words and the button changed; the soft blue glow stays. An italic Albert

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { AdminPageHeader } from "../page-header";
 import { focusRing, Panel } from "../sellers/parts";
 import { createManufacturer, createProduct, uploadImage } from "./api";
+import { useImportGuard } from "./import-guard";
 import { primaryButton, secondaryButton } from "./manufacturers-page";
 
 /**
@@ -84,6 +85,11 @@ export function ImportPage() {
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [totals, setTotals] = useState({ created: 0, skipped: 0, failed: 0 });
   const stop = useRef(false);
+  const guard = useImportGuard(
+    running,
+    manifest ? `${manifest.manufacturers.length} manufacturers from ${manifest.source}` : null,
+    () => (stop.current = true),
+  );
 
   const missing = useMemo(() => {
     if (!manifest || !files) return [];
@@ -219,6 +225,17 @@ export function ImportPage() {
         title="Import manufacturers"
         description="Choose a batch folder (manifest.json and its images). Each image is checked by Muhrak; what was imported before is skipped."
       />
+      {guard.dialog}
+      {guard.interrupted && !running ? (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-[16px] border border-line bg-panel px-4 py-3 text-sm text-text-body">
+          <span className="flex-1">
+            An import ({guard.interrupted}) was cut off before it finished. Choose the same folder and start again: what is already in is skipped.
+          </span>
+          <button type="button" onClick={guard.dismissInterrupted} className={cn("rounded-sm text-text-muted hover:text-text-strong", focusRing)}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
       <Panel label="Batch" className="gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <label className={cn(secondaryButton, "cursor-pointer", running && "pointer-events-none opacity-60")}>
