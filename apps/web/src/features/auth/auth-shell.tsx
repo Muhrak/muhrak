@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { MobileGlow } from "@/components/landing/mobile-glow";
 import { SellerHeroGlow } from "@/components/landing/seller-hero-glow";
 import { cn } from "@/lib/utils";
+import { LANDING_PATH, type PortalSide } from "./paths";
 
 interface AuthShellProps {
   /** Large heading on the left panel (the admin panel shows only the logo). */
@@ -40,7 +41,7 @@ export function AuthShell({ panelTitle, panelDescription, steps, title, descript
         {admin ? <AdminTexture /> : <HeroTexture side={side} />}
 
         <div className={cn("relative flex flex-col items-center px-6 text-center", admin ? "row-span-3 justify-center" : "row-start-2")}>
-          {admin ? <AdminMark tone="light" size="large" /> : <MuhrakLogo />}
+          {admin ? <AdminMark tone="light" size="large" /> : <MuhrakLogo side={side} />}
           {panelTitle ? <p className="mt-7 text-[40px] leading-[normal] tracking-[-0.02em] text-ink [@media(max-height:760px)]:mt-5 [@media(max-height:760px)]:text-[32px]">{panelTitle}</p> : null}
           {panelDescription ? <p className="mt-3.5 w-[330px] text-base leading-normal text-ink-secondary">{panelDescription}</p> : null}
           {steps ? (
@@ -78,7 +79,7 @@ export function AuthShell({ panelTitle, panelDescription, steps, title, descript
         {/* Seller: the seller hero's own glows (developer request, 7 Dec 2026). */}
         {admin ? <AdminMobileGlow /> : side === "seller" ? <SellerHeroGlow className="lg:hidden" /> : <MobileGlow edge="top" className="h-[300px]" palette={side} />}
         <div className="relative flex w-full max-w-[420px] flex-col items-center lg:my-auto">
-          <div className="mb-8 lg:hidden">{admin ? <AdminMark tone="light" /> : <MuhrakLogo large />}</div>
+          <div className="mb-8 lg:hidden">{admin ? <AdminMark tone="light" /> : <MuhrakLogo side={side} large />}</div>
           <h1 className={cn("text-center text-[32px] leading-[normal] tracking-[-0.02em]", admin ? "text-white" : "text-ink")}>{title}</h1>
           {description ? <p className="mt-2.5 text-center text-sm leading-[normal] text-ink-tertiary">{description}</p> : null}
           <div className="mt-7 w-full">{children}</div>
@@ -181,10 +182,14 @@ function AdminMark({ tone, size = "normal" }: { tone: "light" | "dark"; size?: "
   );
 }
 
-/** `large`: the phone header above the form (developer request, 8 Dec 2026: a little bigger, about 15%). */
-function MuhrakLogo({ large = false }: { large?: boolean }) {
+/**
+ * `large`: the phone header above the form (developer request, 8 Dec 2026: a little bigger, about 15%).
+ * Goes to the home of this side (developer report, 12 Dec 2026: the seller login and sign-up
+ * logo opened the buyer home): buyer `/`, seller `/sell`.
+ */
+function MuhrakLogo({ side, large = false }: { side: PortalSide; large?: boolean }) {
   return (
-    <Link href="/" aria-label="Muhrak home" className="flex rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+    <Link href={LANDING_PATH[side]} aria-label="Muhrak home" className="flex rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
       <Image src="/auth/muhrak-logo.svg" alt="Muhrak" width={156.357} height={29.8588} priority className={large ? "h-auto w-[180px]" : undefined} />
     </Link>
   );
