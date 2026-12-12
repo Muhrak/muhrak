@@ -2062,6 +2062,26 @@ post, icons not labels, how many sellers viewed it, how many replied").**
   have none. The API accepts a post without it.
 - **Staging:** migrations 0043 and 0044 must run on Railway with this deploy.
 
+**Quote request and Garage post: field rules (12 Dec 2026, developer
+request: "Deliver to" took numbers; close every loophole of this kind).**
+Shared in `schemas/text-rules.ts`, used by the API schemas
+(`rfqCreateSchema`, `garagePostCreateSchema`) and by both forms, so the
+form and the server say the same thing.
+- *Deliver to (city):* letters only (any script, Arabic too), spaces and
+  . ' ’ -, starting with a letter, at least 3 letters (the shortest
+  wilayats: Sur, Adam, Liwa), no digits, not one letter repeated. The field
+  suggests every Oman wilayat (`OmanCityList`, a browser list; other towns
+  can still be typed).
+- *Part name:* at least 2 letters (not only numbers or symbols). *Machine
+  (fits):* at least 2 letters when given. *Part number:* Latin letters,
+  digits and space . / - _ # ( ), starting with a letter or digit.
+  *Garage caption:* at least 2 letters when given.
+- *No contact details* (phone numbers, emails, links) in the quote
+  request's part name, machine and note, as the Garage post already had.
+- *Quantity:* the field no longer takes e, +, -, a decimal point or
+  scroll-wheel changes (whole numbers were already checked; the seller's
+  minimum order is checked on the server).
+
 **Admin-managed manufacturers and the muhrak.com import (11 Dec 2026,
 developer request).** The ~630 brands of the old muhrak.com site come in as
 manufacturers that Muhrak manages; first batch = 10 brands for the developer

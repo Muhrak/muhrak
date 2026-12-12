@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { productUnitSchema } from "./catalog";
 import { gccCountrySchema } from "./seller";
+import { hasContactDetails, hasLetters, isPartNumber, isPlaceName, NO_CONTACT_MESSAGE, PART_NUMBER_MESSAGE, PLACE_NAME_MESSAGE } from "./text-rules";
 
 /**
  * Quote requests (RFQs), Day 9. A buyer asks ONE seller for a price on one
@@ -87,15 +88,20 @@ export const rfqCreateSchema = z.object({
   productId: z.string().uuid(),
   requestKey: z.string().uuid(),
   /** What the buyer needs, in their words (prefilled from the product). */
-  partName: line(2, 120),
-  partNumber: optionalLine(40),
+  partName: line(2, 120)
+    .refine((value) => hasLetters(value, 2), "Describe the part in words, e.g. Hydraulic pump")
+    .refine((value) => !hasContactDetails(value), NO_CONTACT_MESSAGE),
+  partNumber: optionalLine(40).refine((value) => !value || isPartNumber(value), PART_NUMBER_MESSAGE),
   /** Machine it is for, e.g. "Kobelco SK380". */
-  fitment: optionalLine(100),
+  fitment: optionalLine(100)
+    .refine((value) => !value || hasLetters(value, 2), "Name the machine, e.g. Kobelco SK380")
+    .refine((value) => !value || !hasContactDetails(value), NO_CONTACT_MESSAGE),
   quantity: z.number().int().min(1, "At least 1").max(RFQ_LIMITS.maxQuantity, "Too many"),
   neededBy: rfqNeededBySchema,
   deliveryCountry: gccCountrySchema,
-  deliveryCity: line(2, 60),
-  note: optionalParagraph(1000),
+  /** A city or town in letters (12 Dec 2026: numbers were accepted). */
+  deliveryCity: line(2, 60).refine(isPlaceName, PLACE_NAME_MESSAGE),
+  note: optionalParagraph(1000).refine((value) => !value || !hasContactDetails(value), NO_CONTACT_MESSAGE),
   /**
    * The buyer's own finished Muhrak AI photo search, when the request starts
    * from it and the buyer shares the photo. The server checks it is theirs.

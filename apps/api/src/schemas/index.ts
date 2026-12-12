@@ -15,6 +15,7 @@ export * from "./storefront";
 export * from "./document";
 export * from "./maintenance";
 export * from "./search";
+export * from "./text-rules";
 export * from "./rfq";
 export * from "./ai";
 export * from "./chat";

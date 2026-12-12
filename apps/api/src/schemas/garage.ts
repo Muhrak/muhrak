@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { rfqNeededBySchema } from "./rfq";
 import { gccCountrySchema } from "./seller";
+import { hasContactDetails, hasLetters, isPartNumber, isPlaceName, PART_NUMBER_MESSAGE, PLACE_NAME_MESSAGE } from "./text-rules";
 
 /**
  * Garage (developer request, 30 Nov 2026): a buyer who cannot find a part on
@@ -48,25 +49,7 @@ export const GARAGE_CONDITION_LABELS: Record<GarageCondition, string> = {
   used: "Used is fine",
 };
 
-/**
- * Phone numbers, emails and links in a post's text. Buyers and sellers deal
- * through Muhrak, and a public post must not expose anyone's contact details.
- * International numbers (+968 / 00968 …), Gulf mobile numbers (8 digits, or
- * 05x xxx xxxx), emails and web or chat links.
- */
-const CONTACT_PATTERNS = [
-  /[^\s@]+@[^\s@]+\.[a-z]{2,}/i,
-  /(?:https?:\/\/|www\.|wa\.me|t\.me)/i,
-  /(?:\+|\b00)\s?\d(?:[\s-]?\d){7,}/,
-  /\b0?5\d(?:[\s-]?\d){7}\b/,
-  /\b[3-9]\d{3}[\s-]?\d{4}\b/,
-];
-
 export const GARAGE_NO_CONTACT = "Leave out phone numbers, emails and links. Sellers reply to you through Muhrak.";
-
-export function hasContactDetails(text: string): boolean {
-  return CONTACT_PATTERNS.some((pattern) => pattern.test(text));
-}
 
 const noContact = (value: string | null) => !value || !hasContactDetails(value);
 
@@ -109,16 +92,23 @@ export const garagePostCreateSchema = z.object({
     .max(GARAGE_LIMITS.maxPhotos, `Up to ${GARAGE_LIMITS.maxPhotos} photos`)
     .refine((ids) => new Set(ids).size === ids.length, "The same photo was added twice"),
   /** The buyer's own line shown above the photo, e.g. "Does anyone have this?" (12 Dec 2026). */
-  caption: optionalLine(GARAGE_LIMITS.maxCaption).refine(noContact, GARAGE_NO_CONTACT).default(null),
-  partName: line(2, 120).refine(noContact, GARAGE_NO_CONTACT),
-  partNumber: optionalLine(40),
+  caption: optionalLine(GARAGE_LIMITS.maxCaption)
+    .refine((value) => !value || hasLetters(value, 2), "Write the caption in words, e.g. Does anyone have this?")
+    .refine(noContact, GARAGE_NO_CONTACT)
+    .default(null),
+  partName: line(2, 120)
+    .refine((value) => hasLetters(value, 2), "Describe the part in words, e.g. Hydraulic pump")
+    .refine(noContact, GARAGE_NO_CONTACT),
+  partNumber: optionalLine(40).refine((value) => !value || isPartNumber(value), PART_NUMBER_MESSAGE),
   /** Machine it is for, e.g. "Kobelco SK380, 2015". */
-  fitment: optionalLine(100).refine(noContact, GARAGE_NO_CONTACT),
+  fitment: optionalLine(100)
+    .refine((value) => !value || hasLetters(value, 2), "Name the machine, e.g. Kobelco SK380")
+    .refine(noContact, GARAGE_NO_CONTACT),
   quantity: z.number().int().min(1, "At least 1").max(GARAGE_LIMITS.maxQuantity, "Too many"),
   condition: garageConditionSchema,
   neededBy: rfqNeededBySchema,
   deliveryCountry: gccCountrySchema,
-  deliveryCity: line(2, 60).refine(noContact, GARAGE_NO_CONTACT),
+  deliveryCity: line(2, 60).refine(isPlaceName, PLACE_NAME_MESSAGE),
   note: optionalParagraph(1000).refine(noContact, GARAGE_NO_CONTACT),
 });
 export type GaragePostCreateInput = z.infer<typeof garagePostCreateSchema>;

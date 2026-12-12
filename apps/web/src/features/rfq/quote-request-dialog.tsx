@@ -1,6 +1,6 @@
 "use client";
 
-import { LockedCountryInput } from "@/components/forms/oman";
+import { LockedCountryInput, OmanCityList } from "@/components/forms/oman";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
@@ -12,6 +12,13 @@ import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import {
   gccCountrySchema,
+  hasContactDetails,
+  hasLetters,
+  isPartNumber,
+  isPlaceName,
+  NO_CONTACT_MESSAGE,
+  PART_NUMBER_MESSAGE,
+  PLACE_NAME_MESSAGE,
   RFQ_EXPIRY_DAYS,
   RFQ_LIMITS,
   availabilityLabel,
@@ -49,15 +56,33 @@ const fieldClass = cn(
   focus,
 );
 
+/** The same rules as the API (schemas/text-rules.ts), so the form says it first (12 Dec 2026). */
+const noContact = (value: string) => !hasContactDetails(value);
+
 const formSchema = z.object({
-  partName: z.string().trim().min(2, "Describe the part in a few words").max(120),
-  partNumber: z.string().trim().max(40),
-  fitment: z.string().trim().max(100),
+  partName: z
+    .string()
+    .trim()
+    .min(2, "Describe the part in a few words")
+    .max(120)
+    .refine((value) => hasLetters(value, 2), "Describe the part in words, e.g. Hydraulic pump")
+    .refine(noContact, NO_CONTACT_MESSAGE),
+  partNumber: z
+    .string()
+    .trim()
+    .max(40)
+    .refine((value) => !value || isPartNumber(value), PART_NUMBER_MESSAGE),
+  fitment: z
+    .string()
+    .trim()
+    .max(100)
+    .refine((value) => !value || hasLetters(value, 2), "Name the machine, e.g. Kobelco SK380")
+    .refine(noContact, NO_CONTACT_MESSAGE),
   quantity: z.number({ error: "Enter a quantity" }).int("Whole numbers only").min(1, "At least 1").max(RFQ_LIMITS.maxQuantity, "Too many"),
   neededBy: rfqNeededBySchema,
   deliveryCountry: gccCountrySchema,
-  deliveryCity: z.string().trim().min(2, "Enter the city to deliver to").max(60),
-  note: z.string().trim().max(1000, "Keep the note under 1,000 characters"),
+  deliveryCity: z.string().trim().min(1, "Enter the city to deliver to").max(60).refine(isPlaceName, PLACE_NAME_MESSAGE),
+  note: z.string().trim().max(1000, "Keep the note under 1,000 characters").refine(noContact, NO_CONTACT_MESSAGE),
   checked: z.literal(true, { error: "Tick the box to confirm the details" }),
 });
 type FormValues = z.infer<typeof formSchema>;
@@ -285,6 +310,11 @@ function FormView({
               id="rfq-quantity"
               type="number"
               inputMode="numeric"
+              onKeyDown={(event) => {
+                // Whole numbers only: the browser's number field also takes e, +, - and a decimal point.
+                if (["e", "E", "+", "-", ".", ","].includes(event.key)) event.preventDefault();
+              }}
+              onWheel={(event) => event.currentTarget.blur()}
               min={minimum}
               max={RFQ_LIMITS.maxQuantity}
               aria-invalid={Boolean(errors.quantity)}
@@ -309,7 +339,8 @@ function FormView({
 
       <div className="flex flex-col gap-[18px] sm:flex-row sm:gap-4">
         <Field id="rfq-city" label="Deliver to (city)" error={errors.deliveryCity?.message}>
-          <input id="rfq-city" maxLength={60} autoComplete="address-level2" placeholder="e.g. Muscat" aria-invalid={Boolean(errors.deliveryCity)} className={fieldClass} {...register("deliveryCity")} />
+          <input id="rfq-city" list="rfq-city-list" maxLength={60} autoComplete="address-level2" placeholder="e.g. Muscat" aria-invalid={Boolean(errors.deliveryCity)} className={fieldClass} {...register("deliveryCity")} />
+          <OmanCityList id="rfq-city-list" />
         </Field>
         <Field id="rfq-country" label="Country">
           {/* Oman only for now (developer request, 10 Dec 2026): shown, not chosen. */}

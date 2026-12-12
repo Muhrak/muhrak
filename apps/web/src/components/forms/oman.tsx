@@ -2,7 +2,7 @@
 
 import { Lock } from "lucide-react";
 import { useEffect, useRef, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
-import { OMAN_DIAL_CODE } from "@/schemas";
+import { OMAN_DIAL_CODE, OMAN_GOVERNORATES } from "@/schemas";
 import { useBackdropClose } from "@/components/ui/use-backdrop-close";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +59,22 @@ export function isOmanMobileDigits(local: string): boolean {
 }
 
 /** Country, locked to Oman for now: shown, not chosen. Give it the form's input class. */
+/**
+ * Suggestions for a "Deliver to (city)" field: every wilayat of Oman, for
+ * the browser's own list under the input (`list={id}`). A suggestion only:
+ * a town that is not a wilayat can still be typed (12 Dec 2026).
+ */
+export function OmanCityList({ id }: { id: string }) {
+  const names = [...new Set(OMAN_GOVERNORATES.flatMap((item) => item.wilayats))].sort();
+  return (
+    <datalist id={id}>
+      {names.map((name) => (
+        <option key={name} value={name} />
+      ))}
+    </datalist>
+  );
+}
+
 export function LockedCountryInput({ id, className }: { id: string; className?: string }) {
   return (
     <div className="relative flex">

@@ -1,6 +1,6 @@
 "use client";
 
-import { LockedCountryInput } from "@/components/forms/oman";
+import { LockedCountryInput, OmanCityList } from "@/components/forms/oman";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ChevronDown, ImagePlus, Minus, Plus, X } from "lucide-react";
@@ -17,6 +17,11 @@ import {
   garageConditionSchema,
   gccCountrySchema,
   hasContactDetails,
+  hasLetters,
+  isPartNumber,
+  isPlaceName,
+  PART_NUMBER_MESSAGE,
+  PLACE_NAME_MESSAGE,
   RFQ_NEEDED_BY_LABELS,
   rfqNeededBySchema,
 } from "@/schemas";
@@ -52,15 +57,31 @@ const formSchema = z.object({
     .string()
     .trim()
     .max(GARAGE_LIMITS.maxCaption, `Keep the caption under ${GARAGE_LIMITS.maxCaption} characters`)
+    .refine((value) => !value || hasLetters(value, 2), "Write the caption in words, e.g. Does anyone have this?")
     .refine(noContact, GARAGE_NO_CONTACT),
-  partName: z.string().trim().min(2, "Describe the part in a few words").max(120).refine(noContact, GARAGE_NO_CONTACT),
-  partNumber: z.string().trim().max(40),
-  fitment: z.string().trim().max(100).refine(noContact, GARAGE_NO_CONTACT),
+  partName: z
+    .string()
+    .trim()
+    .min(2, "Describe the part in a few words")
+    .max(120)
+    .refine((value) => hasLetters(value, 2), "Describe the part in words, e.g. Hydraulic pump")
+    .refine(noContact, GARAGE_NO_CONTACT),
+  partNumber: z
+    .string()
+    .trim()
+    .max(40)
+    .refine((value) => !value || isPartNumber(value), PART_NUMBER_MESSAGE),
+  fitment: z
+    .string()
+    .trim()
+    .max(100)
+    .refine((value) => !value || hasLetters(value, 2), "Name the machine, e.g. Kobelco SK380")
+    .refine(noContact, GARAGE_NO_CONTACT),
   quantity: z.number({ error: "Enter a quantity" }).int("Whole numbers only").min(1, "At least 1").max(GARAGE_LIMITS.maxQuantity, "Too many"),
   condition: garageConditionSchema,
   neededBy: rfqNeededBySchema,
   deliveryCountry: gccCountrySchema,
-  deliveryCity: z.string().trim().min(2, "Enter the city to deliver to").max(60).refine(noContact, GARAGE_NO_CONTACT),
+  deliveryCity: z.string().trim().min(1, "Enter the city to deliver to").max(60).refine(isPlaceName, PLACE_NAME_MESSAGE),
   note: z.string().trim().max(1000, "Keep the note under 1,000 characters").refine(noContact, GARAGE_NO_CONTACT),
 });
 type FormValues = z.infer<typeof formSchema>;
@@ -315,6 +336,11 @@ function PostForm() {
               id="garage-quantity"
               type="number"
               inputMode="numeric"
+              onKeyDown={(event) => {
+                // Whole numbers only: the browser's number field also takes e, +, - and a decimal point.
+                if (["e", "E", "+", "-", ".", ","].includes(event.key)) event.preventDefault();
+              }}
+              onWheel={(event) => event.currentTarget.blur()}
               min={1}
               max={GARAGE_LIMITS.maxQuantity}
               aria-invalid={Boolean(errors.quantity)}
@@ -348,7 +374,8 @@ function PostForm() {
 
       <div className="flex flex-col gap-6 sm:flex-row sm:gap-4">
         <Field id="garage-city" label="Deliver to (city)" error={errors.deliveryCity?.message}>
-          <input id="garage-city" maxLength={60} autoComplete="address-level2" placeholder="e.g. Muscat" aria-invalid={Boolean(errors.deliveryCity)} className={fieldClass} {...register("deliveryCity")} />
+          <input id="garage-city" list="garage-city-list" maxLength={60} autoComplete="address-level2" placeholder="e.g. Muscat" aria-invalid={Boolean(errors.deliveryCity)} className={fieldClass} {...register("deliveryCity")} />
+          <OmanCityList id="garage-city-list" />
         </Field>
         <Field id="garage-country" label="Country">
           {/* Oman only for now (developer request, 10 Dec 2026): shown, not chosen. */}
