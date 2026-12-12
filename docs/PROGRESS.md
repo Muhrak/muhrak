@@ -2008,6 +2008,24 @@ sellers" = /sellers?q=<name>, which matches product brands; cash on
 delivery). The manufacturer's "For bulk orders…" line under the name moved
 into this dialog.
 
+**UI fixes (12 Dec 2026, developer requests).**
+- Buyer landing hero: the blue "AI-powered spare parts marketplace" line is
+  in the page font (upright, medium) instead of bold italic Albert Sans.
+- "Why buy / Why sell on Muhrak" labels: a shopping bag icon for buyers, a
+  store icon for sellers (the buyer one had a link icon).
+- Login, sign-up and reset pages: the Muhrak logo goes to the home of that
+  side (`/sell` for sellers, `/` for buyers).
+- Buyer sign-up panel: two steps (Sign up, Find your first part); adding
+  vehicles is not on the platform.
+- **No rows of filter chips anywhere; only the Filters button.** Store
+  product list: categories are the first section of the Filters panel.
+  Sellers / Manufacturers directory: a Filters button with Category. Data
+  Room: a Filters button with Document type. The choice in use shows as a
+  chip with an x (`ChoiceFilter`, `ProductFilterBar` in
+  `features/storefront/product-filters.tsx`).
+- Garage post card (buyer and seller boards share it) in the product card's
+  design: photo alone in a white frame, details below; same grid as products.
+
 **Admin-managed manufacturers and the muhrak.com import (11 Dec 2026,
 developer request).** The ~630 brands of the old muhrak.com site come in as
 manufacturers that Muhrak manages; first batch = 10 brands for the developer

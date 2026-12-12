@@ -5,7 +5,7 @@ import { GARAGE_CONDITION_LABELS, GARAGE_STATUS_LABELS, type GaragePostCard, typ
 import type { BadgeTone } from "@/components/ui/badge";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { shortAge } from "@/features/rfq/parts";
-import { softCard, softFocus } from "@/features/storefront/soft";
+import { softFocus } from "@/features/storefront/soft";
 import { cn } from "@/lib/utils";
 
 /** Pieces of the Garage pages (30 Nov 2026), in the Sellers pages' Muhrak AI style. */
@@ -57,34 +57,36 @@ export function PostPhoto({ src, alt, className }: { src: string | null; alt: st
   );
 }
 
-const pill = "rounded-full bg-black/[0.055] px-2.5 py-1 text-[12px] text-ink-secondary";
-
-/** A post on the board: photo, part, machine, quantity and condition, who and where. */
-/** `basePath`: "/garage" on the buyer side, "/sell/garage" on the seller side. */
+/**
+ * A post on the board, in the product card's design (developer request, 12 Dec 2026: the same card
+ * as the store's products, the same on the buyer and seller Garage): the photo alone in a plain
+ * white frame, the details below it, outside the frame.
+ * `basePath`: "/garage" on the buyer side, "/sell/garage" on the seller side.
+ */
 export function PostCardView({ post, showStatus = false, basePath = "/garage" }: { post: GaragePostCard; showStatus?: boolean; basePath?: string }) {
   return (
-    <Link
-      href={`${basePath}/${post.id}`}
-      className={cn("group flex h-full flex-col p-3 transition-shadow hover:shadow-[0_18px_44px_-22px_rgba(10,11,18,0.35),inset_0_0_0_1px_rgba(10,11,18,0.08)]", softCard, softFocus)}
-    >
-      <span className="relative block">
-        <PostPhoto src={post.photoUrl} alt={post.partName} className="aspect-[4/3] w-full rounded-[20px]" />
+    <Link href={`${basePath}/${post.id}`} className={cn("group flex h-full flex-col gap-3 rounded-[14px]", softFocus)}>
+      <div className="relative aspect-[5/4] overflow-hidden rounded-[14px] border border-black/[0.08] bg-white transition-colors group-hover:border-black/20">
+        <PostPhoto src={post.photoUrl} alt={post.partName} className="absolute inset-0 size-full" />
         {post.photoCount > 1 ? (
-          <span className="absolute right-3 bottom-3 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white">{post.photoCount} photos</span>
+          <span className="absolute right-2.5 bottom-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white">{post.photoCount} photos</span>
         ) : null}
-        {showStatus ? <StatusChip status={post.status} className="absolute top-3 left-3" /> : null}
-      </span>
-      <span className="flex flex-1 flex-col gap-1.5 px-2 pt-4 pb-2">
-        <span className="line-clamp-2 text-base leading-tight font-medium break-words text-ink group-hover:underline">{post.partName}</span>
-        <span className="truncate text-[13px] text-ink-tertiary">{post.fitment ?? post.partNumber ?? " "}</span>
-        <span className="flex flex-wrap gap-1.5 pt-2">
-          <span className={pill}>{quantityText(post.quantity)}</span>
-          <span className={pill}>{GARAGE_CONDITION_LABELS[post.condition]}</span>
+        {showStatus ? <StatusChip status={post.status} className="absolute top-2.5 left-2.5" /> : null}
+      </div>
+      <div className="flex flex-col gap-1 px-0.5">
+        <span className="mb-0.5 self-start rounded-full bg-black/[0.055] px-2.5 py-1 text-[12px] leading-none text-ink-secondary">
+          {GARAGE_CONDITION_LABELS[post.condition]}
         </span>
-        <span className="mt-auto truncate pt-3 text-[13px] text-ink-tertiary">
-          {post.buyerFirstName} · {post.deliveryCity}, {post.deliveryCountryName} · {postedAgo(post.createdAt)}
-        </span>
-      </span>
+        <h3 className="line-clamp-2 text-base leading-snug font-medium break-words text-ink group-hover:underline">{post.partName}</h3>
+        {post.fitment ?? post.partNumber ? <p className="line-clamp-2 text-[14px] leading-snug text-ink-tertiary">{post.fitment ?? post.partNumber}</p> : null}
+        <p className="text-[14px] text-ink-secondary">
+          {quantityText(post.quantity)}
+          <span className="text-ink-tertiary"> · {post.deliveryCity}, {post.deliveryCountryName}</span>
+        </p>
+        <p className="truncate text-[13px] text-ink-tertiary">
+          {post.buyerFirstName} · {postedAgo(post.createdAt)}
+        </p>
+      </div>
     </Link>
   );
 }
