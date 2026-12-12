@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { garagePostCreateSchema } from "./garage";
+import { quoteCreateSchema } from "./quotation";
 import { rfqCreateSchema } from "./rfq";
 import { hasLetters, isPartNumber, isPlaceName, OMAN_GOVERNORATES } from "./index";
 
@@ -110,5 +111,43 @@ describe("garage post form", () => {
     ["a machine of numbers only", { fitment: "210" }],
   ])("refuses %s", (_name, change) => {
     expect(garagePostCreateSchema.safeParse({ ...post, ...change }).success).toBe(false);
+  });
+});
+
+const quote = {
+  rfqId: "55555555-5555-4555-8555-555555555555",
+  quoteKey: "66666666-6666-4666-8666-666666666666",
+  items: [{ partNumber: "OIL-5W30-4L", description: "Engine oil 5W-30 fully synthetic, 4 L", details: null, quantity: 2, unitPrice: "12.500" }],
+  shipping: "0",
+  deliveryDays: 7,
+  validDays: 15,
+  terms: null,
+  notes: null,
+};
+const withItem = (change: Record<string, unknown>) => ({ ...quote, items: [{ ...quote.items[0], ...change }] });
+
+describe("quotation form", () => {
+  it("accepts a normal quotation", () => {
+    expect(quoteCreateSchema.safeParse(quote).success).toBe(true);
+    expect(quoteCreateSchema.safeParse(withItem({ partNumber: "007040/B3007040", details: "Set\n270801-00418 SIDE DAMPER-A 4pcs" })).success).toBe(true);
+  });
+
+  it.each([
+    ["symbols in the part number", withItem({ partNumber: "<b>1</b>" })],
+    ["a description of numbers only", withItem({ description: "12345" })],
+    ["an email in the description", withItem({ description: "Pump, mail sales@shop.com" })],
+    ["a phone number in the details", withItem({ details: "Call 9123 4567" })],
+    ["a zero rate", withItem({ unitPrice: "0.000" })],
+    ["a rate with letters", withItem({ unitPrice: "12a" })],
+    ["a rate with four decimals", withItem({ unitPrice: "1.2345" })],
+    ["a negative rate", withItem({ unitPrice: "-5" })],
+    ["a decimal quantity", withItem({ quantity: 1.5 })],
+    ["a link in the terms", { ...quote, terms: "Pay at https://pay.example.com" }],
+    ["a phone number in the notes", { ...quote, notes: "WhatsApp +968 9123 4567" }],
+    ["a negative shipping", { ...quote, shipping: "-1" }],
+    ["0 days delivery", { ...quote, deliveryDays: 0 }],
+    ["31 days valid", { ...quote, validDays: 31 }],
+  ])("refuses %s", (_name, value) => {
+    expect(quoteCreateSchema.safeParse(value).success).toBe(false);
   });
 });

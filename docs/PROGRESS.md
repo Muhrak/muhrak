@@ -2081,6 +2081,19 @@ form and the server say the same thing.
 - *Quantity:* the field no longer takes e, +, -, a decimal point or
   scroll-wheel changes (whole numbers were already checked; the seller's
   minimum order is checked on the server).
+- *Send a quotation (seller), same day:* part number (same characters as
+  above), item description needs at least 2 letters, and no phone numbers,
+  emails or links in the description, item lines, terms or notes (the PDF
+  and card show Muhrak's contact details only). Rate and shipping fields
+  take only digits and one decimal point (12 characters); quantity and
+  days fields only whole numbers; scrolling never changes them. The
+  "Delivery (days)" hint says "After the order is confirmed" (was "After
+  payment"; cash on delivery). Key guards in
+  `components/forms/number-keys.ts`, shared with the quote request and
+  Garage forms. Amounts, VAT and totals were already computed and capped
+  on the server.
+- Requests sent before these rules keep what was typed (e.g. "Deliver to
+  33"); only new ones are checked.
 
 **Admin-managed manufacturers and the muhrak.com import (11 Dec 2026,
 developer request).** The ~630 brands of the old muhrak.com site come in as

@@ -5,7 +5,21 @@ import { Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { z } from "zod";
-import { formatMoney, QUOTE_LIMITS, QUOTE_VAT_RATE_BP, toMinor, type Quote, type QuoteCreateInput, type SellerRfq } from "@/schemas";
+import {
+  formatMoney,
+  hasContactDetails,
+  hasLetters,
+  isPartNumber,
+  PART_NUMBER_MESSAGE,
+  QUOTE_LIMITS,
+  QUOTE_NO_CONTACT,
+  QUOTE_VAT_RATE_BP,
+  toMinor,
+  type Quote,
+  type QuoteCreateInput,
+  type SellerRfq,
+} from "@/schemas";
+import { amountKeys, blurOnWheel, wholeNumberKeys } from "@/components/forms/number-keys";
 import { applyApiError } from "@/features/auth/form-errors";
 import { describedBy, FieldBlock, focusRing, inputClass } from "@/features/seller/parts";
 import { useSellerAccount } from "@/features/seller/api";
@@ -32,13 +46,26 @@ const priceText = z
   .trim()
   .regex(/^\d{1,8}(\.\d{1,3})?$/, "Enter an amount such as 120.500");
 
+/** The same rules as the API (schemas/quotation.ts, text-rules.ts), so the form says it first (12 Dec 2026). */
+const noContact = (value: string) => !hasContactDetails(value);
+
 const formSchema = z.object({
   items: z
     .array(
       z.object({
-        partNumber: z.string().trim().max(60, "At most 60 characters"),
-        description: z.string().trim().min(2, "Describe the item").max(120, "At most 120 characters"),
-        details: z.string().trim().max(600, "At most 600 characters"),
+        partNumber: z
+          .string()
+          .trim()
+          .max(60, "At most 60 characters")
+          .refine((value) => !value || isPartNumber(value), PART_NUMBER_MESSAGE),
+        description: z
+          .string()
+          .trim()
+          .min(2, "Describe the item")
+          .max(120, "At most 120 characters")
+          .refine((value) => hasLetters(value, 2), "Describe the item in words, e.g. Piston")
+          .refine(noContact, QUOTE_NO_CONTACT),
+        details: z.string().trim().max(600, "At most 600 characters").refine(noContact, QUOTE_NO_CONTACT),
         quantity: z.number({ error: "Enter a quantity" }).int("Whole numbers only").min(1, "At least 1").max(QUOTE_LIMITS.maxQuantity, "Too many"),
         unitPrice: priceText.refine((value) => /[1-9]/.test(value), "Enter a price above 0"),
       }),
@@ -48,8 +75,8 @@ const formSchema = z.object({
   shipping: priceText,
   deliveryDays: z.number({ error: "Enter the days" }).int("Whole days only").min(1, "At least 1 day").max(QUOTE_LIMITS.maxDeliveryDays, "At most 365 days"),
   validDays: z.number({ error: "Enter the days" }).int("Whole days only").min(QUOTE_LIMITS.minValidDays, "At least 1 day").max(QUOTE_LIMITS.maxValidDays, `At most ${QUOTE_LIMITS.maxValidDays} days`),
-  terms: z.string().trim().max(1000, "Keep the terms under 1,000 characters"),
-  notes: z.string().trim().max(1000, "Keep the notes under 1,000 characters"),
+  terms: z.string().trim().max(1000, "Keep the terms under 1,000 characters").refine(noContact, QUOTE_NO_CONTACT),
+  notes: z.string().trim().max(1000, "Keep the notes under 1,000 characters").refine(noContact, QUOTE_NO_CONTACT),
 });
 type FormValues = z.infer<typeof formSchema>;
 
@@ -241,6 +268,8 @@ function QuoteForm({ rfq, revising, onDone }: { rfq: SellerRfq; revising?: Quote
                       max={QUOTE_LIMITS.maxQuantity}
                       step={1}
                       {...register(`items.${index}.quantity`, { valueAsNumber: true })}
+                      onKeyDown={wholeNumberKeys}
+                      onWheel={blurOnWheel}
                       aria-invalid={Boolean(error?.quantity)}
                       className={inputClass}
                     />
@@ -248,7 +277,7 @@ function QuoteForm({ rfq, revising, onDone }: { rfq: SellerRfq; revising?: Quote
                 </div>
                 <div>
                   <FieldBlock id={id("rate")} label="Rate (OMR)" error={error?.unitPrice?.message}>
-                    <input id={id("rate")} {...register(`items.${index}.unitPrice`)} inputMode="decimal" placeholder="0.000" aria-invalid={Boolean(error?.unitPrice)} className={inputClass} />
+                    <input id={id("rate")} {...register(`items.${index}.unitPrice`)} onKeyDown={amountKeys} maxLength={12} inputMode="decimal" placeholder="0.000" aria-invalid={Boolean(error?.unitPrice)} className={inputClass} />
                   </FieldBlock>
                 </div>
                 <div className="col-span-2 flex min-w-0 flex-col gap-2 leading-[normal] sm:col-span-1">
@@ -276,9 +305,9 @@ function QuoteForm({ rfq, revising, onDone }: { rfq: SellerRfq; revising?: Quote
 
       <div className="grid gap-3 sm:grid-cols-3">
         <FieldBlock id="quote-shipping" label="Shipping (OMR)" error={errors.shipping?.message} hint="0 for free shipping">
-          <input id="quote-shipping" {...register("shipping")} inputMode="decimal" aria-invalid={Boolean(errors.shipping)} aria-describedby={describedBy("quote-shipping", errors.shipping?.message, "hint")} className={inputClass} />
+          <input id="quote-shipping" {...register("shipping")} onKeyDown={amountKeys} maxLength={12} inputMode="decimal" aria-invalid={Boolean(errors.shipping)} aria-describedby={describedBy("quote-shipping", errors.shipping?.message, "hint")} className={inputClass} />
         </FieldBlock>
-        <FieldBlock id="quote-delivery" label="Delivery (days)" error={errors.deliveryDays?.message} hint="After payment">
+        <FieldBlock id="quote-delivery" label="Delivery (days)" error={errors.deliveryDays?.message} hint="After the order is confirmed">
           <input
             id="quote-delivery"
             type="number"
@@ -286,6 +315,8 @@ function QuoteForm({ rfq, revising, onDone }: { rfq: SellerRfq; revising?: Quote
             min={1}
             max={QUOTE_LIMITS.maxDeliveryDays}
             {...register("deliveryDays", { valueAsNumber: true })}
+            onKeyDown={wholeNumberKeys}
+            onWheel={blurOnWheel}
             aria-invalid={Boolean(errors.deliveryDays)}
             aria-describedby={describedBy("quote-delivery", errors.deliveryDays?.message, "hint")}
             className={inputClass}
@@ -299,6 +330,8 @@ function QuoteForm({ rfq, revising, onDone }: { rfq: SellerRfq; revising?: Quote
             min={QUOTE_LIMITS.minValidDays}
             max={QUOTE_LIMITS.maxValidDays}
             {...register("validDays", { valueAsNumber: true })}
+            onKeyDown={wholeNumberKeys}
+            onWheel={blurOnWheel}
             aria-invalid={Boolean(errors.validDays)}
             aria-describedby={describedBy("quote-valid", errors.validDays?.message, "hint")}
             className={inputClass}

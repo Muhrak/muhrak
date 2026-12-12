@@ -1,6 +1,7 @@
 "use client";
 
 import { LockedCountryInput, OmanCityList } from "@/components/forms/oman";
+import { blurOnWheel, wholeNumberKeys } from "@/components/forms/number-keys";
 import { InlineAlert } from "@/components/ui/alert";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
@@ -310,11 +311,8 @@ function FormView({
               id="rfq-quantity"
               type="number"
               inputMode="numeric"
-              onKeyDown={(event) => {
-                // Whole numbers only: the browser's number field also takes e, +, - and a decimal point.
-                if (["e", "E", "+", "-", ".", ","].includes(event.key)) event.preventDefault();
-              }}
-              onWheel={(event) => event.currentTarget.blur()}
+              onKeyDown={wholeNumberKeys}
+              onWheel={blurOnWheel}
               min={minimum}
               max={RFQ_LIMITS.maxQuantity}
               aria-invalid={Boolean(errors.quantity)}

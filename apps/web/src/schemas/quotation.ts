@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { priceInputSchema } from "./catalog";
 import { moneySchema } from "./money-schema";
+import { hasContactDetails, hasLetters, isPartNumber, PART_NUMBER_MESSAGE } from "./text-rules";
 
 /**
  * Quotations (Day 11, 21 Nov 2026). The seller of a quote request answers
@@ -87,13 +88,22 @@ const optionalParagraph = (max: number) =>
     .nullable()
     .transform((value) => (value ? value.replace(/\r\n?/g, "\n") : null));
 
+/**
+ * Quotation text must not carry email, phone numbers or links: the PDF and
+ * the card show Muhrak's contact details only (deals stay on Muhrak; 12 Dec 2026).
+ */
+export const QUOTE_NO_CONTACT = "Leave out phone numbers, emails and links. The buyer talks to you in Muhrak Messages.";
+const noContact = (value: string | null) => !value || !hasContactDetails(value);
+
 export const quoteItemInputSchema = z.object({
   /** e.g. "B3206050" or "007040/B3007040". */
-  partNumber: optionalLine(60),
+  partNumber: optionalLine(60).refine((value) => !value || isPartNumber(value), PART_NUMBER_MESSAGE),
   /** e.g. "PISTON". */
-  description: line(2, 120),
+  description: line(2, 120)
+    .refine((value) => hasLetters(value, 2), "Describe the item in words, e.g. Piston")
+    .refine(noContact, QUOTE_NO_CONTACT),
   /** Extra lines under the item, e.g. a kit's contents ("Set", "270801-00418 SIDE DAMPER-A 4pcs"). */
-  details: optionalParagraph(600),
+  details: optionalParagraph(600).refine(noContact, QUOTE_NO_CONTACT),
   quantity: z.number().int().min(1, "At least 1").max(QUOTE_LIMITS.maxQuantity, "Too many"),
   /** Rate per unit in OMR, as typed ("438.3"); converted to baisa on the server. */
   unitPrice: priceInputSchema.refine((value) => /[1-9]/.test(value), "Enter a price above 0"),
@@ -113,9 +123,9 @@ export const quoteCreateSchema = z.object({
   deliveryDays: z.number().int().min(1, "At least 1 day").max(QUOTE_LIMITS.maxDeliveryDays, "At most 365 days"),
   validDays: z.number().int().min(QUOTE_LIMITS.minValidDays).max(QUOTE_LIMITS.maxValidDays, `At most ${QUOTE_LIMITS.maxValidDays} days`),
   /** The seller's own terms, one per line (added after Muhrak's standard terms). */
-  terms: optionalParagraph(1000),
+  terms: optionalParagraph(1000).refine(noContact, QUOTE_NO_CONTACT),
   /** "Additional notes" on the quotation. */
-  notes: optionalParagraph(1000),
+  notes: optionalParagraph(1000).refine(noContact, QUOTE_NO_CONTACT),
 });
 export type QuoteCreateInput = z.infer<typeof quoteCreateSchema>;
 
