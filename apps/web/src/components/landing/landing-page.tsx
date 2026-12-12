@@ -92,11 +92,13 @@ function Hero() {
 
       <SiteNav side="buyer" />
 
-      {/* Hero text in the style of the seller reference (developer request, 10 Dec 2026): italic
-          Albert Sans line in the buyer blues, a large headline with "Muhrak" in bold, one short
-          line, one filled button. The soft glow behind it is unchanged. */}
+      {/* Hero text in the style of the seller reference (developer request, 10 Dec 2026): a line
+          in the buyer blues, a large headline, one short line, one filled button. The soft glow
+          behind it is unchanged. The blue line is in the page's own font, upright and medium
+          weight, so it blends with the headline and nav (developer request, 12 Dec 2026; was
+          an italic bold Albert Sans line). */}
       <div className="relative flex flex-1 flex-col items-center justify-center px-5 pb-[10svh] text-center lg:flex-none lg:justify-start lg:pt-[96px] lg:pb-0">
-        <p className="bg-linear-to-r from-sky-blue to-sky-periwinkle bg-clip-text pr-1 font-portal text-[17px] leading-[1.3] font-bold text-transparent italic sm:text-xl lg:text-2xl">
+        <p className="bg-linear-to-r from-sky-blue to-sky-periwinkle bg-clip-text text-[15px] leading-[1.3] font-medium tracking-[-0.01em] text-transparent sm:text-[17px] lg:text-xl">
           AI-powered spare parts marketplace
         </p>
         {/* Fonts as the "Are you a seller?" card (developer request, 10 Dec 2026): regular weight,
