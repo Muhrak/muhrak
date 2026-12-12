@@ -71,6 +71,7 @@ export function SellerLandingPage() {
           icon: <Store aria-hidden className="size-3.5 text-ink" strokeWidth={2} />,
           label: "Why sell on Muhrak",
         }}
+        title="Sell more, chase less."
         intro="Reach buyers who are already searching, and turn their requests into orders without cold calls."
         cards={[
           { title: "Get quote requests", text: "Muhrak AI sends you buyers who need the exact parts you stock." },

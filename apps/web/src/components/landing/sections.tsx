@@ -153,7 +153,7 @@ export function StatsStrip({ stats, soft = false }: { stats: { label: string; va
   );
 }
 
-// ---------------------------------------------------------------- "What's in it for you?"
+// ---------------------------------------------------------------- Benefits ("Why buy / Why sell on Muhrak")
 
 /** `phone`: another spot below `sm`, where the cards are wider and the part would sit on the text. */
 export type GlassObject = { src: string; x: number; y: number; size: number; phone?: { x: number; y: number } };
@@ -161,6 +161,8 @@ export type GlassObject = { src: string; x: number; y: number; size: number; pho
 export interface BenefitsContent {
   id: string;
   chip: { icon: ReactNode; label: string };
+  /** Section heading, one per side (developer request, 12 Dec 2026; was "What's in it for you?" on both). */
+  title: string;
   intro: string;
   cards: { title: string; text: string }[];
   /** Glass object per card index, positioned from the card's top-left in Figma pixels. */
@@ -173,7 +175,7 @@ export interface BenefitsContent {
   soft?: boolean;
 }
 
-export function Benefits({ id, chip, intro, cards, glass, aurora, dome, cardEdge, soft = false }: BenefitsContent) {
+export function Benefits({ id, chip, title, intro, cards, glass, aurora, dome, cardEdge, soft = false }: BenefitsContent) {
   return (
     <section
       id={id}
@@ -200,7 +202,7 @@ export function Benefits({ id, chip, intro, cards, glass, aurora, dome, cardEdge
           {chip.icon}
           {chip.label}
         </p>
-        <h2 className="mt-[22px] text-[44px] leading-[1.3] tracking-[-0.03em] sm:text-[64px] lg:text-[80px]">What’s in it for you?</h2>
+        <h2 className="mt-[22px] text-[44px] leading-[1.3] tracking-[-0.03em] sm:text-[64px] lg:text-[80px]">{title}</h2>
         <p className="mt-10 max-w-[440px] text-base leading-normal text-ink-secondary">{intro}</p>
       </div>
 

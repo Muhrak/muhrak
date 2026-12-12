@@ -33,6 +33,7 @@ export function LandingPage() {
         id="how-it-works"
         // Side icons (developer request, 12 Dec 2026): a shopping bag for buyers, a store for sellers.
         chip={{ icon: <ShoppingBag aria-hidden className="size-3.5 text-ink" strokeWidth={2} />, label: "Why buy on Muhrak" }}
+        title="The right part, faster."
         intro="Find the right part from the right seller at the right price, without calling around."
         cards={[
           { title: "Snap a photo", text: "Not sure what it’s called? Muhrak AI identifies the part from a single photo." },
