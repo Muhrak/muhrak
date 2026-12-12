@@ -16,9 +16,11 @@ import * as garage from "./garage.service";
  * Routes layer: HTTP only. The user id always comes from the token.
  * - /v1/garage:        public (no sign-in): the board and one open post. Rate limited per IP.
  * - /v1/buyer/garage:  the signed-in BUYER's own posts.
+ * - /v1/seller/garage: the signed-in SELLER's view of a post (counted on the board).
  */
 export const garageRouter = Router();
 export const buyerGarageRouter = Router();
+export const sellerGarageRouter = Router();
 
 const MINUTE = 60_000;
 const idParams = z.object({ id: z.string().uuid() });
@@ -69,4 +71,16 @@ buyerGarageRouter.get("/:id", buyerRead, validateParams(idParams), async (req, r
 buyerGarageRouter.post("/:id/close", buyerWrite, validateParams(idParams), async (req, res) => {
   const body: GaragePostResponse = { post: await garage.closePost(req.auth!.userId, idOf(req.params)) };
   res.json(body);
+});
+
+// ---------------------------------------------------------------- seller (12 Dec 2026)
+
+sellerGarageRouter.use(requireAuth, requireRole("seller"));
+
+const sellerView = limitByUser({ name: "garage-view:seller", max: 300, windowMs: 15 * MINUTE });
+
+/** The seller opened this post. Counted once per seller; answers 204. */
+sellerGarageRouter.post("/:id/view", sellerView, validateParams(idParams), async (req, res) => {
+  await garage.recordSellerView(req.auth!.userId, idOf(req.params));
+  res.status(204).end();
 });

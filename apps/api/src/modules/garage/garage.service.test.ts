@@ -24,6 +24,9 @@ vi.mock("./garage.repository", () => ({
   transition: vi.fn(),
   listForAdmin: vi.fn(async () => []),
   removeAsAdmin: vi.fn(),
+  insertSellerView: vi.fn(),
+  upsertSellerReply: vi.fn(),
+  countSellerActivity: vi.fn(async () => new Map()),
 }));
 vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), getSuspendedUserIds: vi.fn(), isUserSuspended: vi.fn(), confirmPassword: vi.fn() }));
 vi.mock("../audit", () => ({ recordAudit: vi.fn() }));
@@ -99,6 +102,7 @@ beforeEach(() => {
   vi.mocked(getDownloadLink).mockImplementation(async (uploadId) => ({ url: `https://files.example/${uploadId}`, expiresAt: now.toISOString() }));
   vi.mocked(repo.countOpenForBuyer).mockResolvedValue(0);
   vi.mocked(repo.findByPostKey).mockResolvedValue(undefined);
+  vi.mocked(repo.countSellerActivity).mockResolvedValue(new Map());
 });
 
 describe("createPost", () => {
@@ -346,5 +350,46 @@ describe("admin: remove a post (2 Dec 2026)", () => {
     expect(vi.mocked(repo.listForAdmin).mock.calls[0]![0]).toMatchObject({ number: 1001, words: null, view: "all" });
     await service.listPostsForAdmin({ q: "seal kit", view: "open", limit: 20 }, now);
     expect(vi.mocked(repo.listForAdmin).mock.calls[1]![0]).toMatchObject({ number: null, words: "seal kit", view: "open" });
+  });
+});
+
+describe("sellers' views and replies (12 Dec 2026)", () => {
+  const SELLER = "33333333-3333-4333-8333-333333333333";
+
+  it("records a seller's view of an open post (the repository keeps only the first)", async () => {
+    vi.mocked(repo.findPost).mockResolvedValue(row());
+    await service.recordSellerView(SELLER, POST, now);
+    expect(repo.insertSellerView).toHaveBeenCalledWith({ postId: POST, sellerUserId: SELLER, at: now });
+  });
+
+  it.each([
+    ["unknown", undefined],
+    ["closed", row({ status: "closed", closedAt: now })],
+    ["expired", row({ expiresAt: now })],
+    ["removed", row({ status: "removed", closedAt: now })],
+  ])("an %s post: 404 and nothing recorded", async (_name, post) => {
+    vi.mocked(repo.findPost).mockResolvedValue(post);
+    await expect(service.recordSellerView(SELLER, POST, now)).rejects.toMatchObject({ status: 404 });
+    expect(repo.insertSellerView).not.toHaveBeenCalled();
+  });
+
+  it("a suspended buyer's post: 404 and nothing recorded", async () => {
+    vi.mocked(repo.findPost).mockResolvedValue(row());
+    vi.mocked(isUserSuspended).mockResolvedValue(true);
+    await expect(service.recordSellerView(SELLER, POST, now)).rejects.toMatchObject({ status: 404 });
+    expect(repo.insertSellerView).not.toHaveBeenCalled();
+  });
+
+  it("a reply is recorded in the caller's transaction", async () => {
+    await service.recordGarageReply(TX as never, { postId: POST, sellerUserId: SELLER, at: now });
+    expect(repo.upsertSellerReply).toHaveBeenCalledWith(TX, { postId: POST, sellerUserId: SELLER, at: now });
+  });
+
+  it("cards carry the counts (0 when no seller has opened the post)", async () => {
+    vi.mocked(repo.listOpen).mockResolvedValue([row(), row({ id: "77777777-7777-4777-8777-777777777778" })]);
+    vi.mocked(repo.countSellerActivity).mockResolvedValue(new Map([[POST, { views: 5, replies: 2 }]]));
+    const list = await service.listOpenPosts({ limit: 24 }, now);
+    expect(list.items[0]).toMatchObject({ sellerViewCount: 5, replyCount: 2 });
+    expect(list.items[1]).toMatchObject({ sellerViewCount: 0, replyCount: 0 });
   });
 });

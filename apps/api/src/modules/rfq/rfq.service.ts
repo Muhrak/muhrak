@@ -23,7 +23,7 @@ import { logger } from "../../shared/logger";
 import { getIdentificationPhotoUploads } from "../ai";
 import { getSellerKinds, getUsersByIds, isManagedSeller, isManufacturer } from "../auth";
 import { getLiveProductForRfq, getProductSnapshots } from "../catalog";
-import { getPostForReply, getPostReferences } from "../garage";
+import { getPostForReply, getPostReferences, recordGarageReply } from "../garage";
 import { sendGarageReplyEmail, sendNewRfqEmail } from "../notification";
 import { getSellerCompanies, isSellerVerified } from "../seller";
 import { getDownloadLink } from "../upload";
@@ -419,6 +419,8 @@ export async function sendGarageIntro(sellerUserId: string, id: string, message:
   const row = await repo.inTransaction(async (tx) => {
     const sent = await repo.markIntroSent(tx, { id, sellerUserId, message, at: now });
     if (!sent) return undefined;
+    // The post's reply count on the board (12 Dec 2026): once per seller, with the message.
+    await recordGarageReply(tx, { postId: post.id, sellerUserId, at: now });
     await sendGarageReplyEmail(
       {
         to: buyer.email,

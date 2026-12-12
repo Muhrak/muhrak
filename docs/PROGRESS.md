@@ -2012,7 +2012,9 @@ into this dialog.
 - Buyer landing hero: the blue "AI-powered spare parts marketplace" line is
   in the page font (upright, medium) instead of bold italic Albert Sans.
 - "Why buy / Why sell on Muhrak" labels: a shopping bag icon for buyers, a
-  store icon for sellers (the buyer one had a link icon).
+  store icon for sellers (the buyer one had a link icon). The Benefits
+  heading is per side: buyers "The right part, faster.", sellers "Sell
+  more, chase less." (was "What's in it for you?" on both).
 - Login, sign-up and reset pages: the Muhrak logo goes to the home of that
   side (`/sell` for sellers, `/` for buyers).
 - Buyer sign-up panel: two steps (Sign up, Find your first part); adding
@@ -2023,8 +2025,35 @@ into this dialog.
   Room: a Filters button with Document type. The choice in use shows as a
   chip with an x (`ChoiceFilter`, `ProductFilterBar` in
   `features/storefront/product-filters.tsx`).
-- Garage post card (buyer and seller boards share it) in the product card's
-  design: photo alone in a white frame, details below; same grid as products.
+- ~~Garage post card in the product card's design~~ replaced the same day by
+  the Garage feed below.
+
+**Garage as a feed of posts (12 Dec 2026, developer request: "feel of a
+post, icons not labels, how many sellers viewed it, how many replied").**
+- *Board (buyer `/garage`, seller `/sell/garage`):* one column of posts
+  (divider lines, no cards) plus a right rail on desktop ("About the
+  Garage", icon legend, Post a part button; on phones the button stays in
+  the hero). Each post: avatar initial, buyer name · city, country · time
+  (and a status icon on my posts), title, fitment · part number, icon facts
+  (quantity, condition, needed by), the photo, then pills: eye = sellers
+  who viewed, speech bubble = sellers who replied, photos count, Share
+  (system share sheet or copy link). Words only on hover and for screen
+  readers. Shared pieces in `features/garage/parts.tsx` (`PostCardView`,
+  `PostFacts`, `PostStats`), rail `GarageRail` in `garage-board.tsx`.
+- *Post page:* "Posted by X · city · time", the same icon facts and pills
+  under the heading.
+- *Counts (API):* new table `garage_post_seller_activity` (one row per post
+  and seller: `viewed_at`, `replied_at`), owned by the garage module;
+  migration 0043 (additive; backfills replies from existing garage RFQs).
+  A seller opening an open post records a view: `POST
+  /v1/seller/garage/:id/view` (seller role only, 204, 300 per 15 min per
+  user, 404 for closed / expired / removed / suspended-buyer posts; the web
+  app sends it once per post per session). The seller's first garage
+  message records the reply inside the same transaction
+  (`recordGarageReply`, called by `rfq.sendGarageIntro`). Cards return
+  `sellerViewCount` and `replyCount` (distinct sellers; no names, so a buyer
+  never learns who looked). Buyer views are not counted.
+- **Staging:** migration 0043 must run on Railway with this deploy.
 
 **Admin-managed manufacturers and the muhrak.com import (11 Dec 2026,
 developer request).** The ~630 brands of the old muhrak.com site come in as

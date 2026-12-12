@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Eye, MessageCircle, Package, Plus } from "lucide-react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GARAGE_LIMITS, GARAGE_POST_DAYS, type GaragePostCard } from "@/schemas";
@@ -34,6 +35,7 @@ export function GarageBoard() {
   const params = useSearchParams();
   const buyer = useSession("buyer");
   const mine = params.get("tab") === "mine" && Boolean(buyer);
+  const newPostHref = buyer ? NEW_POST_PATH : `${LOGIN_PATH.buyer}?next=${encodeURIComponent(NEW_POST_PATH)}`;
 
   return (
     <main className="flex flex-1 flex-col bg-white text-ink">
@@ -44,28 +46,41 @@ export function GarageBoard() {
           <p className="mt-3 max-w-[520px] text-base leading-normal text-ink-tertiary">
             Can’t find a part on Muhrak? Post a photo and the details here. Sellers who have it will reply to you through Muhrak.
           </p>
-          <Link
-            href={buyer ? NEW_POST_PATH : `${LOGIN_PATH.buyer}?next=${encodeURIComponent(NEW_POST_PATH)}`}
-            className={cn(postButton, "mt-8")}
-          >
+          {/* Phones: the button here (the side panel sits under the feed); wide screens: in the side panel. */}
+          <Link href={newPostHref} className={cn(postButton, "mt-8 lg:hidden")}>
             <Plus aria-hidden className="size-[18px]" />
             Post a part
           </Link>
         </div>
       </SoftHero>
 
-      <section aria-label="Garage posts" className="mx-auto flex w-full max-w-[1320px] flex-col px-4 pt-10 pb-24 font-ai sm:px-8 lg:pb-[120px]">
-        {buyer ? (
-          <nav aria-label="Posts" className="flex gap-2">
-            <Chip active={!mine} onClick={() => router.push("/garage", { scroll: false })}>
-              All posts
-            </Chip>
-            <Chip active={mine} onClick={() => router.push("/garage?tab=mine", { scroll: false })}>
-              My posts
-            </Chip>
-          </nav>
-        ) : null}
-        <div className={buyer ? "mt-8" : undefined}>{mine ? <MyPosts /> : <AllPosts />}</div>
+      {/* A forum-style feed with a side panel on wide screens (developer request, 12 Dec 2026). */}
+      <section aria-label="Garage posts" className="mx-auto w-full max-w-[1120px] px-4 pt-10 pb-24 font-ai sm:px-8 lg:pb-[120px]">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="min-w-0">
+            {buyer ? (
+              <nav aria-label="Posts" className="flex gap-2">
+                <Chip active={!mine} onClick={() => router.push("/garage", { scroll: false })}>
+                  All posts
+                </Chip>
+                <Chip active={mine} onClick={() => router.push("/garage?tab=mine", { scroll: false })}>
+                  My posts
+                </Chip>
+              </nav>
+            ) : null}
+            <div className={buyer ? "mt-6" : undefined}>{mine ? <MyPosts /> : <AllPosts />}</div>
+          </div>
+          <GarageRail>
+            <p>
+              Posts stay open for {GARAGE_POST_DAYS} days, or until the buyer closes them. Only the buyer’s first name and city are shown; sellers reply in
+              Muhrak Messages.
+            </p>
+            <Link href={newPostHref} className={cn(postButton, "mt-1 hidden h-11 justify-center lg:inline-flex")}>
+              <Plus aria-hidden className="size-[18px]" />
+              Post a part
+            </Link>
+          </GarageRail>
+        </div>
       </section>
 
       <Footer side="buyer" soft />
@@ -104,6 +119,30 @@ function MyPosts() {
   );
 }
 
+/**
+ * The side panel (12 Dec 2026): what the Garage is and how the counts work;
+ * under the feed on phones. `children`: the side's own text and action.
+ */
+export function GarageRail({ children }: { children: ReactNode }) {
+  return (
+    <aside className="flex flex-col gap-4 self-start rounded-[20px] bg-black/[0.035] p-5 text-[14px] leading-relaxed text-ink-secondary lg:sticky lg:top-6">
+      <h2 className="text-[13px] font-semibold tracking-[0.06em] text-ink-tertiary uppercase">About the Garage</h2>
+      {children}
+      <ul className="flex flex-col gap-2 border-t border-black/[0.07] pt-4 text-[13px]">
+        <li className="flex items-center gap-2">
+          <Eye aria-hidden className="size-4 text-ink-tertiary" strokeWidth={1.9} /> Sellers who viewed the post
+        </li>
+        <li className="flex items-center gap-2">
+          <MessageCircle aria-hidden className="size-4 text-ink-tertiary" strokeWidth={1.9} /> Sellers who replied in Messages
+        </li>
+        <li className="flex items-center gap-2">
+          <Package aria-hidden className="size-4 text-ink-tertiary" strokeWidth={1.9} /> Pieces needed
+        </li>
+      </ul>
+    </aside>
+  );
+}
+
 function Grid({
   items,
   basePath = "/garage",
@@ -121,9 +160,9 @@ function Grid({
 }) {
   return (
     <>
-      <ul className="grid grid-cols-1 gap-x-4 gap-y-8 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+      <ul className="-mx-4 flex flex-col divide-y divide-black/[0.07] sm:-mx-5">
         {items.map((post) => (
-          <li key={post.id}>
+          <li key={post.id} className="py-1.5">
             <PostCardView post={post} showStatus={showStatus} basePath={basePath} />
           </li>
         ))}

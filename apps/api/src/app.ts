@@ -7,7 +7,7 @@ import { manufacturersAdminRouter } from "./modules/manufacturers";
 import { buyerAiRouter, sellerAiRouter } from "./modules/ai";
 import { buyerChatRouter, sellerChatRouter } from "./modules/chat";
 import { authRouter } from "./modules/auth";
-import { buyerGarageRouter, garageRouter } from "./modules/garage";
+import { buyerGarageRouter, garageRouter, sellerGarageRouter } from "./modules/garage";
 import { catalogRouter, sellerProductsRouter } from "./modules/catalog";
 import { publicStoreDocumentRouter, sellerStoreDocumentRouter } from "./modules/document";
 import { healthRouter } from "./modules/health/health.routes";
@@ -60,6 +60,7 @@ export function createApp() {
   // The signed-in buyer's own data.
   v1.use("/buyer/rfqs", buyerRfqRouter);
   v1.use("/buyer/garage", buyerGarageRouter);
+  v1.use("/seller/garage", sellerGarageRouter);
   v1.use("/buyer/quotes", buyerQuoteRouter);
   v1.use("/buyer/orders", buyerOrderPayRouter);
   v1.use("/buyer/orders", buyerOrderRouter);

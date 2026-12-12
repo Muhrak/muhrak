@@ -148,6 +148,9 @@ export const garagePostCardSchema = z.object({
   createdAt: z.string(),
   expiresAt: z.string(),
   closedAt: z.string().nullable(),
+  /** Sellers who opened the post, and sellers who replied (sent a message), each counted once (12 Dec 2026). Counts only, never who. */
+  sellerViewCount: z.number().int(),
+  replyCount: z.number().int(),
 });
 export type GaragePostCard = z.infer<typeof garagePostCardSchema>;
 

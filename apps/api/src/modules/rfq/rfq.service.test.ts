@@ -29,7 +29,7 @@ vi.mock("./rfq.repository", () => ({
   countGarageReplies: vi.fn(async () => 0),
   markIntroSent: vi.fn(),
 }));
-vi.mock("../garage", () => ({ getPostForReply: vi.fn(), getPostReferences: vi.fn(async () => new Map()) }));
+vi.mock("../garage", () => ({ getPostForReply: vi.fn(), getPostReferences: vi.fn(async () => new Map()), recordGarageReply: vi.fn() }));
 vi.mock("../auth", () => ({ getUsersByIds: vi.fn(), isManagedSeller: vi.fn(async () => false), isManufacturer: vi.fn(async () => false), getSellerKinds: vi.fn(async () => new Map()) }));
 vi.mock("../catalog", () => ({ getLiveProductForRfq: vi.fn(), getProductSnapshots: vi.fn() }));
 vi.mock("../notification", () => ({ sendNewRfqEmail: vi.fn(), sendGarageReplyEmail: vi.fn() }));
@@ -42,7 +42,7 @@ const repo = await import("./rfq.repository");
 const { getUsersByIds, isManagedSeller, isManufacturer } = await import("../auth");
 const { getLiveProductForRfq, getProductSnapshots } = await import("../catalog");
 const { sendGarageReplyEmail, sendNewRfqEmail } = await import("../notification");
-const { getPostForReply, getPostReferences } = await import("../garage");
+const { getPostForReply, getPostReferences, recordGarageReply } = await import("../garage");
 const { enqueueJob } = await import("../../shared/jobs");
 const { getSellerCompanies, isSellerVerified } = await import("../seller");
 const { getIdentificationPhotoUploads } = await import("../ai");
@@ -516,6 +516,8 @@ describe("Garage replies (30 Nov 2026)", () => {
       const job = vi.mocked(enqueueJob).mock.calls.find((call) => call[1] === "open-rfq-chat");
       expect(job?.[2]).toEqual({ rfqId: RFQ });
       expect(job?.[3]).toMatchObject({ tx: TX });
+      // The post's reply count, in the same transaction (12 Dec 2026).
+      expect(recordGarageReply).toHaveBeenCalledWith(TX, { postId: expect.any(String), sellerUserId: SELLER, at: now });
     });
 
     it("sending again (or a double click) changes nothing and emails nobody", async () => {
@@ -531,6 +533,7 @@ describe("Garage replies (30 Nov 2026)", () => {
       const raced = await service.sendGarageIntro(SELLER, RFQ, MESSAGE, now);
       expect(raced.awaitingIntro).toBe(false);
       expect(enqueueJob).not.toHaveBeenCalled();
+      expect(recordGarageReply).not.toHaveBeenCalled();
     });
 
     it("refuses another seller's reply and a request that is not a Garage reply (404)", async () => {

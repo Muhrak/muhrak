@@ -1519,6 +1519,28 @@ export const garagePostPhotos = pgTable(
 );
 export type GaragePostPhotoRow = typeof garagePostPhotos.$inferSelect;
 
+/**
+ * Sellers' activity on a post (12 Dec 2026), for the counts on the board:
+ * one row per seller and post. `viewed_at`: the first time a signed-in
+ * seller opened the post; `replied_at`: when that seller sent their first
+ * message on it (set by the rfq module through `recordGarageReply`). Only
+ * counts are shown, never who.
+ */
+export const garagePostSellerActivity = pgTable(
+  "garage_post_seller_activity",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => garagePosts.id),
+    sellerUserId: uuid("seller_user_id")
+      .notNull()
+      .references(() => users.id),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }).notNull(),
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.postId, table.sellerUserId] })],
+);
+
 // ---------------------------------------------------------------- store documents
 
 export const storeDocumentType = pgEnum("store_document_type", ["catalogue", "manual", "certificate", "warranty", "other"]);

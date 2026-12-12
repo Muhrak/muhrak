@@ -14,8 +14,8 @@ import { ActionArrow, DetailGallery, DetailHeading, DetailPage, DetailText, deta
 import { softFocus } from "@/features/storefront/soft";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useCloseGaragePost, useGaragePost, useMyGaragePost, useReplyToGaragePost } from "./api";
-import { daysLeft, postedAgo, StatusChip } from "./parts";
+import { useCloseGaragePost, useGaragePost, useMyGaragePost, useRecordGarageView, useReplyToGaragePost } from "./api";
+import { daysLeft, PostFacts, postedAgo, PostStats, StatusChip } from "./parts";
 
 type Side = "buyer" | "seller";
 
@@ -57,6 +57,8 @@ export function SellerGaragePostPage({ id }: { id: string }) {
   const open = useGaragePost(id);
   const missing = open.error instanceof ApiError && open.error.status === 404;
   const back = { href: GARAGE_HOME.seller, label: "Garage" };
+  // A signed-in seller's view counts on the board (once per seller, 12 Dec 2026).
+  useRecordGarageView(id, open.isSuccess);
   return (
     <main className="flex flex-1 flex-col bg-canvas text-ink">
       <SiteNav side="seller" current="Garage" />
@@ -123,9 +125,13 @@ function PostView({ post, side, owner, back }: { post: GaragePost; side: Side; o
             </>
           }
           title={post.partName}
-          meta={`Posted by ${post.buyerFirstName} ${postedAgo(post.createdAt)}`}
-          keyLine={`${post.quantity.toLocaleString("en-US")} ${post.quantity === 1 ? "piece" : "pieces"} · ${post.deliveryCity}`}
+          meta={`Posted by ${post.buyerFirstName} · ${post.deliveryCity}, ${post.deliveryCountryName} · ${postedAgo(post.createdAt)}`}
         />
+        {/* Facts and activity as icons, as on the board (developer request, 12 Dec 2026). */}
+        <div className="flex flex-col gap-4">
+          <PostFacts post={post} />
+          <PostStats post={post} link={`${GARAGE_HOME[side]}/${post.id}`} />
+        </div>
         {action}
       </div>
 

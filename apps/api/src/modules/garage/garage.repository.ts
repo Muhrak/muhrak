@@ -1,9 +1,9 @@
 import { and, desc, eq, gt, ilike, inArray, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/client";
-import { garagePostPhotos, garagePosts, type GaragePostRow } from "../../db/schema";
+import { garagePostPhotos, garagePosts, garagePostSellerActivity, type GaragePostRow } from "../../db/schema";
 import type { GaragePostStatus } from "../../schemas";
 
-/** Repository layer: database queries only (the garage_posts and garage_post_photos tables). No business rules. */
+/** Repository layer: database queries only (the garage_posts, garage_post_photos and garage_post_seller_activity tables). No business rules. */
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -177,4 +177,42 @@ export async function transition(input: {
     )
     .returning();
   return rows[0];
+}
+
+// ---------------------------------------------------------------- sellers' activity (12 Dec 2026)
+
+/** A seller's first view of a post; later views change nothing. */
+export async function insertSellerView(input: { postId: string; sellerUserId: string; at: Date }): Promise<void> {
+  await db
+    .insert(garagePostSellerActivity)
+    .values({ postId: input.postId, sellerUserId: input.sellerUserId, viewedAt: input.at })
+    .onConflictDoNothing();
+}
+
+/** A seller's first reply message on a post (counts as a view too); a later one keeps the first time. */
+export async function upsertSellerReply(tx: Tx, input: { postId: string; sellerUserId: string; at: Date }): Promise<void> {
+  await tx
+    .insert(garagePostSellerActivity)
+    .values({ postId: input.postId, sellerUserId: input.sellerUserId, viewedAt: input.at, repliedAt: input.at })
+    .onConflictDoUpdate({
+      target: [garagePostSellerActivity.postId, garagePostSellerActivity.sellerUserId],
+      set: { repliedAt: sql`coalesce(${garagePostSellerActivity.repliedAt}, excluded.replied_at)` },
+    });
+}
+
+/** Sellers who viewed, and who replied, per post (uses the (post_id, seller_user_id) primary key). */
+export async function countSellerActivity(postIds: string[]): Promise<Map<string, { views: number; replies: number }>> {
+  const result = new Map<string, { views: number; replies: number }>();
+  if (postIds.length === 0) return result;
+  const rows = await db
+    .select({
+      postId: garagePostSellerActivity.postId,
+      views: sql<number>`count(*)::int`,
+      replies: sql<number>`count(${garagePostSellerActivity.repliedAt})::int`,
+    })
+    .from(garagePostSellerActivity)
+    .where(inArray(garagePostSellerActivity.postId, postIds))
+    .groupBy(garagePostSellerActivity.postId);
+  for (const row of rows) result.set(row.postId, { views: row.views, replies: row.replies });
+  return result;
 }

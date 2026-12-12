@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import {
   sellerRfqResponseSchema,
   buyerGarageListResponseSchema,
@@ -8,7 +9,7 @@ import {
   garagePostResponseSchema,
   type GaragePostCreateInput,
 } from "@/schemas";
-import { authedRequest } from "@/features/auth/authed-request";
+import { authedRequest, authedRequestNoContent } from "@/features/auth/authed-request";
 import { useSession } from "@/features/auth/session";
 import { apiRequest, ApiError } from "@/lib/api";
 
@@ -119,4 +120,25 @@ export function useReplyToGaragePost() {
       (await authedRequest("seller", `/v1/seller/rfqs/garage/${encodeURIComponent(postId)}/reply`, sellerRfqResponseSchema, { method: "POST" })).rfq,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["seller", "rfqs", session?.user.id] }),
   });
+}
+
+/**
+ * A signed-in SELLER opened a post (12 Dec 2026): counted once per seller on
+ * the server (seller session and endpoint only). Sent once per post per page
+ * visit; a failure is ignored (only a count).
+ */
+export function useRecordGarageView(postId: string, enabled: boolean) {
+  const session = useSession("seller");
+  const sellerId = session?.user.id;
+  useEffect(() => {
+    if (!enabled || !sellerId) return;
+    const key = `muhrak.garage.viewed.${sellerId}.${postId}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      // storage blocked: send anyway, the server counts once
+    }
+    authedRequestNoContent("seller", `/v1/seller/garage/${encodeURIComponent(postId)}/view`, { method: "POST" }).catch(() => undefined);
+  }, [enabled, postId, sellerId]);
 }

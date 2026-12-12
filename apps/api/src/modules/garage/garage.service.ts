@@ -84,7 +84,8 @@ async function link(uploadId: string, now: Date): Promise<string | null> {
 /** Cards for rows the caller may already see. Links only the first photo of each. */
 async function toCards(rows: GaragePostRow[], now: Date): Promise<GaragePostCard[]> {
   if (rows.length === 0) return [];
-  const [photos, users] = await Promise.all([repo.listPhotos(rows.map((row) => row.id)), getUsersByIds(rows.map((row) => row.buyerUserId))]);
+  const ids = rows.map((row) => row.id);
+  const [photos, users, activity] = await Promise.all([repo.listPhotos(ids), getUsersByIds(rows.map((row) => row.buyerUserId)), repo.countSellerActivity(ids)]);
   const names = new Map(users.map((user) => [user.id, user.fullName]));
   return Promise.all(
     rows.map(async (row) => {
@@ -108,6 +109,8 @@ async function toCards(rows: GaragePostRow[], now: Date): Promise<GaragePostCard
         createdAt: row.createdAt.toISOString(),
         expiresAt: row.expiresAt.toISOString(),
         closedAt: state.closedAt?.toISOString() ?? null,
+        sellerViewCount: activity.get(row.id)?.views ?? 0,
+        replyCount: activity.get(row.id)?.replies ?? 0,
       };
     }),
   );
@@ -138,6 +141,27 @@ export async function getOpenPost(id: string, now = new Date()): Promise<GarageP
   const row = await repo.findPost(id);
   if (!row || effective(row, now).status !== "open" || (await isUserSuspended(row.buyerUserId))) throw notFound(NOT_FOUND);
   return toPost(row, now);
+}
+
+// ---------------------------------------------------------------- sellers' activity (12 Dec 2026)
+
+/**
+ * A signed-in seller opened a post (the seller Garage's post page): counted
+ * once per seller. Only an open post of a buyer who is not suspended, as on
+ * the board; anything else is "not found" and records nothing.
+ */
+export async function recordSellerView(sellerUserId: string, id: string, now = new Date()): Promise<void> {
+  const row = await repo.findPost(id);
+  if (!row || effective(row, now).status !== "open" || (await isUserSuspended(row.buyerUserId))) throw notFound(NOT_FOUND);
+  await repo.insertSellerView({ postId: id, sellerUserId, at: now });
+}
+
+/**
+ * The rfq module, inside its own transaction, when a seller sends their first
+ * message on a Garage reply: the post counts one more reply (once per seller).
+ */
+export async function recordGarageReply(tx: repo.Tx, input: { postId: string; sellerUserId: string; at: Date }): Promise<void> {
+  await repo.upsertSellerReply(tx, input);
 }
 
 // ---------------------------------------------------------------- buyer
