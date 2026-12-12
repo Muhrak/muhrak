@@ -1,5 +1,6 @@
 import { Bricolage_Grotesque, Familjen_Grotesk, Manrope, Onest, Schibsted_Grotesk } from "next/font/google";
 import Image from "next/image";
+import { Store } from "lucide-react";
 import type { CSSProperties } from "react";
 import { SIGNUP_PATH } from "@/features/auth/paths";
 import { cn } from "@/lib/utils";
@@ -67,13 +68,7 @@ export function SellerLandingPage() {
       <Benefits
         id="why-sell"
         chip={{
-          icon: (
-            <span
-              aria-hidden
-              className="icon-mask inline-block size-3.5 text-ink"
-              style={{ "--icon": "url(/sell/store.svg)" } as CSSProperties}
-            />
-          ),
+          icon: <Store aria-hidden className="size-3.5 text-ink" strokeWidth={2} />,
           label: "Why sell on Muhrak",
         }}
         intro="Reach buyers who are already searching, and turn their requests into orders without cold calls."

@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buyerFill } from "./buttons";
 import { BUYER_FAQ } from "./faq-accordion";
@@ -31,7 +31,8 @@ export function LandingPage() {
       />
       <Benefits
         id="how-it-works"
-        chip={{ icon: <Image src="/landing/link.svg" alt="" width={14} height={14} />, label: "Why buy on Muhrak" }}
+        // Side icons (developer request, 12 Dec 2026): a shopping bag for buyers, a store for sellers.
+        chip={{ icon: <ShoppingBag aria-hidden className="size-3.5 text-ink" strokeWidth={2} />, label: "Why buy on Muhrak" }}
         intro="Find the right part from the right seller at the right price, without calling around."
         cards={[
           { title: "Snap a photo", text: "Not sure what it’s called? Muhrak AI identifies the part from a single photo." },
