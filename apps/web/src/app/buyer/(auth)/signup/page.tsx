@@ -9,7 +9,7 @@ export default function SignupPage() {
     <AuthShell
       panelTitle="Get Started with Us"
       panelDescription="Complete these easy steps to start finding parts on Muhrak."
-      steps={["Sign up your account", "Add your vehicles", "Find your first part"]}
+      steps={["Sign up your account", "Find your first part"]}
       title="Sign Up Account"
       description="Enter your details to create your Muhrak account."
     >
