@@ -2053,7 +2053,14 @@ post, icons not labels, how many sellers viewed it, how many replied").**
   (`recordGarageReply`, called by `rfq.sendGarageIntro`). Cards return
   `sellerViewCount` and `replyCount` (distinct sellers; no names, so a buyer
   never learns who looked). Buyer views are not counted.
-- **Staging:** migration 0043 must run on Railway with this deploy.
+- *Caption (same day):* an optional line of the buyer's own ("e.g. Does
+  anyone have this?", up to 200 characters, one line, no contact details),
+  first field of the post form. On the board it sits above the photo and
+  the part (name, fits, part number, icon facts) moves under the photo. The
+  post page shows it under the heading; the admin post page shows it too.
+  `garage_posts.caption`, nullable (migration 0044, additive); older posts
+  have none. The API accepts a post without it.
+- **Staging:** migrations 0043 and 0044 must run on Railway with this deploy.
 
 **Admin-managed manufacturers and the muhrak.com import (11 Dec 2026,
 developer request).** The ~630 brands of the old muhrak.com site come in as

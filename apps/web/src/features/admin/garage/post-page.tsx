@@ -90,6 +90,12 @@ function PostView({ post }: { post: AdminGaragePost }) {
             </Fact>
             <Fact label="Open until">{formatDateTime(post.expiresAt)}</Fact>
           </div>
+          {post.caption ? (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-[13px] text-text-muted">Caption</p>
+              <p className="text-sm leading-[1.45] break-words text-text-body">{post.caption}</p>
+            </div>
+          ) : null}
           {post.note ? (
             <div className="flex flex-col gap-1.5">
               <p className="text-[13px] text-text-muted">Details from the buyer</p>

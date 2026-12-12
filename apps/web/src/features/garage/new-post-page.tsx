@@ -48,6 +48,11 @@ const fieldClass = cn(
 const noContact = (value: string) => !hasContactDetails(value);
 
 const formSchema = z.object({
+  caption: z
+    .string()
+    .trim()
+    .max(GARAGE_LIMITS.maxCaption, `Keep the caption under ${GARAGE_LIMITS.maxCaption} characters`)
+    .refine(noContact, GARAGE_NO_CONTACT),
   partName: z.string().trim().min(2, "Describe the part in a few words").max(120).refine(noContact, GARAGE_NO_CONTACT),
   partNumber: z.string().trim().max(40),
   fitment: z.string().trim().max(100).refine(noContact, GARAGE_NO_CONTACT),
@@ -61,7 +66,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 type FormInput = z.input<typeof formSchema>;
 
-const FIELDS = ["partName", "partNumber", "fitment", "quantity", "condition", "neededBy", "deliveryCountry", "deliveryCity", "note"] as const;
+const FIELDS = ["caption", "partName", "partNumber", "fitment", "quantity", "condition", "neededBy", "deliveryCountry", "deliveryCity", "note"] as const;
 
 interface Picked {
   key: string;
@@ -123,6 +128,7 @@ function PostForm() {
   } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      caption: "",
       partName: "",
       partNumber: "",
       fitment: "",
@@ -193,6 +199,7 @@ function PostForm() {
       const post = await create.mutateAsync({
         postKey,
         photoUploadIds: ids,
+        caption: values.caption || null,
         partName: values.partName,
         partNumber: values.partNumber || null,
         fitment: values.fitment || null,
@@ -227,6 +234,10 @@ function PostForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate className={cn("mt-8 flex flex-col gap-6 p-5 sm:p-7", softCard)}>
+      {/* A line of the buyer's own above the photo on the board (developer request, 12 Dec 2026). */}
+      <Field id="garage-caption" label="Caption" optional error={errors.caption?.message}>
+        <input id="garage-caption" maxLength={GARAGE_LIMITS.maxCaption} placeholder="e.g. Does anyone have this?" aria-invalid={Boolean(errors.caption)} className={fieldClass} {...register("caption")} />
+      </Field>
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium">
           Photos <span className="font-normal text-ink-tertiary">1 to {GARAGE_LIMITS.maxPhotos}</span>

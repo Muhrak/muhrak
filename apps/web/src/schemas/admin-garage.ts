@@ -50,6 +50,7 @@ export const adminGaragePostSchema = adminGaragePostSummarySchema.extend({
   fitment: z.string().nullable(),
   condition: garageConditionSchema,
   neededBy: rfqNeededBySchema,
+  caption: z.string().nullable(),
   note: z.string().nullable(),
   buyer: z.object({ id: z.string().uuid(), name: z.string(), email: z.string() }),
   photoUrls: z.array(z.string().url()),

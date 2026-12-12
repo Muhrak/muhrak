@@ -127,6 +127,7 @@ function PostView({ post, side, owner, back }: { post: GaragePost; side: Side; o
           title={post.partName}
           meta={`Posted by ${post.buyerFirstName} · ${post.deliveryCity}, ${post.deliveryCountryName} · ${postedAgo(post.createdAt)}`}
         />
+        {post.caption ? <p className="text-[17px] leading-snug break-words text-ink">{post.caption}</p> : null}
         {/* Facts and activity as icons, as on the board (developer request, 12 Dec 2026). */}
         <div className="flex flex-col gap-4">
           <PostFacts post={post} />

@@ -309,6 +309,13 @@
       "when": 1797062675273,
       "tag": "0043_panoramic_annihilus",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797065441899,
+      "tag": "0044_nervous_beast",
+      "breakpoints": true
     }
   ]
 }

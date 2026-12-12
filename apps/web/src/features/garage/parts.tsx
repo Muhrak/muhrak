@@ -166,8 +166,15 @@ export function PostCardView({ post, showStatus = false, basePath = "/garage" }:
         {showStatus ? <StatusChip status={post.status} onPhoto={false} className="relative z-10 ml-auto" /> : null}
       </header>
 
+      {post.caption ? <p className="text-[17px] leading-snug break-words text-ink">{post.caption}</p> : null}
+
+      {post.photoUrl ? (
+        <PostPhoto src={post.photoUrl} alt={post.partName} className="aspect-[16/10] w-full rounded-[16px] border border-black/[0.06]" />
+      ) : null}
+
+      {/* The part itself under the photo (developer request, 12 Dec 2026). */}
       <div className="flex flex-col gap-1">
-        <h3 className="text-[19px] leading-snug font-medium break-words text-ink">
+        <h3 className="text-[17px] leading-snug font-medium break-words text-ink">
           <Link href={href} className="rounded-sm outline-none after:absolute after:inset-0 after:rounded-[20px] focus-visible:after:ring-3 focus-visible:after:ring-ring/50 group-hover:underline">
             {post.partName}
           </Link>
@@ -178,10 +185,6 @@ export function PostCardView({ post, showStatus = false, basePath = "/garage" }:
       </div>
 
       <PostFacts post={post} />
-
-      {post.photoUrl ? (
-        <PostPhoto src={post.photoUrl} alt={post.partName} className="aspect-[16/10] w-full rounded-[16px] border border-black/[0.06]" />
-      ) : null}
 
       <PostStats post={post} link={href} />
     </article>

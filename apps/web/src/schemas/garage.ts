@@ -26,6 +26,7 @@ export const GARAGE_LIMITS = {
   minPhotos: 1,
   maxPhotos: 4,
   maxQuantity: 100_000,
+  maxCaption: 200,
 } as const;
 
 export const garagePostStatusSchema = z.enum(["open", "closed", "expired", "removed"]);
@@ -107,6 +108,8 @@ export const garagePostCreateSchema = z.object({
     .min(GARAGE_LIMITS.minPhotos, "Add at least one photo of the part")
     .max(GARAGE_LIMITS.maxPhotos, `Up to ${GARAGE_LIMITS.maxPhotos} photos`)
     .refine((ids) => new Set(ids).size === ids.length, "The same photo was added twice"),
+  /** The buyer's own line shown above the photo, e.g. "Does anyone have this?" (12 Dec 2026). */
+  caption: optionalLine(GARAGE_LIMITS.maxCaption).refine(noContact, GARAGE_NO_CONTACT).default(null),
   partName: line(2, 120).refine(noContact, GARAGE_NO_CONTACT),
   partNumber: optionalLine(40),
   /** Machine it is for, e.g. "Kobelco SK380, 2015". */
@@ -132,6 +135,8 @@ export const garagePostCardSchema = z.object({
   /** Human reference, e.g. "GP-1001". */
   reference: z.string(),
   status: garagePostStatusSchema,
+  /** The buyer's caption above the photo (null on posts without one). */
+  caption: z.string().nullable(),
   partName: z.string(),
   partNumber: z.string().nullable(),
   fitment: z.string().nullable(),

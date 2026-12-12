@@ -95,6 +95,7 @@ async function toCards(rows: GaragePostRow[], now: Date): Promise<GaragePostCard
         id: row.id,
         reference: reference(row.number),
         status: state.status,
+        caption: row.caption,
         partName: row.partName,
         partNumber: row.partNumber,
         fitment: row.fitment,
@@ -184,6 +185,7 @@ export async function createPost(buyerUserId: string, input: GaragePostCreateInp
     const created = await repo.insertPost(tx, {
       buyerUserId,
       postKey: input.postKey,
+      caption: input.caption,
       partName: input.partName,
       partNumber: input.partNumber,
       fitment: input.fitment,
@@ -359,6 +361,7 @@ export async function getPostForAdmin(id: string, now = new Date()): Promise<Adm
     fitment: row.fitment,
     condition: row.condition,
     neededBy: row.neededBy,
+    caption: row.caption,
     note: row.note,
     buyer: { id: row.buyerUserId, name: buyer?.fullName ?? "Buyer", email: buyer?.email ?? "" },
     photoUrls: (await Promise.all(uploads.map((uploadId) => link(uploadId, now)))).filter((url): url is string => url !== null),

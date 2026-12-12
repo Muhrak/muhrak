@@ -1,0 +1,1 @@
+ALTER TABLE "garage_posts" ADD COLUMN "caption" text;

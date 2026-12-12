@@ -1460,6 +1460,8 @@ export const garagePosts = pgTable(
       .notNull()
       .references(() => users.id),
     postKey: uuid("post_key").notNull(),
+    /** The buyer's own line above the photo, e.g. "Does anyone have this?" (12 Dec 2026). */
+    caption: text("caption"),
     partName: text("part_name").notNull(),
     partNumber: text("part_number"),
     fitment: text("fitment"),

@@ -54,6 +54,7 @@ function input(overrides: Partial<GaragePostCreateInput> = {}): GaragePostCreate
   return {
     postKey: KEY,
     photoUploadIds: [PHOTO_1, PHOTO_2],
+    caption: "Does anyone have this?",
     partName: "Swing motor seal kit",
     partNumber: "XKAH-00123",
     fitment: "Hyundai R210-9",
@@ -73,6 +74,7 @@ function row(overrides: Partial<GaragePostRow> = {}): GaragePostRow {
     number: 1001,
     buyerUserId: BUYER,
     postKey: KEY,
+    caption: "Does anyone have this?",
     partName: "Swing motor seal kit",
     partNumber: "XKAH-00123",
     fitment: "Hyundai R210-9",
@@ -113,7 +115,8 @@ describe("createPost", () => {
     expect(post.reference).toBe("GP-1001");
     expect(post.status).toBe("open");
     expect(post.photoUrls).toHaveLength(2);
-    expect(vi.mocked(repo.insertPost).mock.calls[0]![1]).toMatchObject({ buyerUserId: BUYER, expiresAt: new Date(now.getTime() + 14 * 86_400_000) });
+    expect(post.caption).toBe("Does anyone have this?");
+    expect(vi.mocked(repo.insertPost).mock.calls[0]![1]).toMatchObject({ buyerUserId: BUYER, caption: "Does anyone have this?", expiresAt: new Date(now.getTime() + 14 * 86_400_000) });
     expect(repo.lockBuyer).toHaveBeenCalledWith(TX, BUYER);
     expect(attachUploadsInTx).toHaveBeenCalledWith(TX, BUYER, [PHOTO_1, PHOTO_2], "part_photo", now);
     expect(repo.insertPhotos).toHaveBeenCalledWith(TX, POST, [PHOTO_1, PHOTO_2]);
@@ -259,6 +262,13 @@ describe("post form rules", () => {
     expect(garagePostCreateSchema.safeParse(valid).success).toBe(true);
   });
 
+  it("treats the caption as optional: missing or blank becomes null", () => {
+    const { caption: _caption, ...withoutCaption } = valid;
+    expect(garagePostCreateSchema.parse(withoutCaption).caption).toBeNull();
+    expect(garagePostCreateSchema.parse({ ...valid, caption: "   " }).caption).toBeNull();
+    expect(garagePostCreateSchema.parse({ ...valid, caption: "  Does anyone have this?  " }).caption).toBe("Does anyone have this?");
+  });
+
   it.each([
     ["no photo", { photoUploadIds: [] }],
     ["five photos", { photoUploadIds: [PHOTO_1, PHOTO_2, KEY, POST, OTHER_BUYER] }],
@@ -266,6 +276,9 @@ describe("post form rules", () => {
     ["quantity 0", { quantity: 0 }],
     ["a country outside the GCC", { deliveryCountry: "US" }],
     ["control characters", { partName: "Seal\u0000kit" }],
+    ["a caption over 200 characters", { caption: "a".repeat(201) }],
+    ["a caption on two lines", { caption: "Does anyone\nhave this?" }],
+    ["a phone number in the caption", { caption: "Anyone? Call +968 9123 4567" }],
   ])("refuses %s", (_name, change) => {
     expect(garagePostCreateSchema.safeParse({ ...valid, ...change }).success).toBe(false);
   });
