@@ -72,6 +72,13 @@ export function hasProductFilters(filters: ProductFilterValues): boolean {
   return Object.values(filters).some(Boolean);
 }
 
+/** A choice list for the Filters panel (a store's categories, document types, directory categories). */
+export interface FilterChoice {
+  /** "" = any. */
+  value: string;
+  options: { id: string; name: string }[];
+}
+
 /** The set filters as removable chips, in the panel's order. */
 function activeChips(value: ProductFilterValues): { field: keyof ProductFilterValues; label: string }[] {
   const chips: { field: keyof ProductFilterValues; label: string }[] = [];
@@ -83,53 +90,49 @@ function activeChips(value: ProductFilterValues): { field: keyof ProductFilterVa
   return chips;
 }
 
+function choiceName(choice: FilterChoice | undefined): string | undefined {
+  return choice?.value ? choice.options.find((item) => item.id === choice.value)?.name : undefined;
+}
+
 /**
  * The filter bar (developer request, 10 Dec 2026: five pills in a row were
  * confusing). One "Filters" button opens a small panel with every filter
  * under its own heading; the choices apply together with "Show results".
- * The filters in use show under the row as chips with an x, so the buyer
- * always sees what narrows the list. `leading` (a store's category chips)
- * shares the row, with the button at its end.
+ * The filters in use show under the button as chips with an x, so the buyer
+ * always sees what narrows the list. A store's categories are the panel's
+ * first section (developer request, 12 Dec 2026: no row of category chips
+ * anywhere, only the Filters button); `onChange` then also gets the category
+ * ("" = all).
  */
 export function ProductFilterBar({
   value,
   onChange,
-  leading,
+  category,
   className,
 }: {
   value: ProductFilterValues;
-  onChange: (next: ProductFilterValues) => void;
-  leading?: ReactNode;
+  onChange: (next: ProductFilterValues, category?: string) => void;
+  category?: FilterChoice;
   className?: string;
 }) {
+  const categoryName = choiceName(category);
   const chips = activeChips(value);
+  const count = chips.length + (categoryName ? 1 : 0);
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-center gap-3">
-        {leading ? <div className="min-w-0 flex-1">{leading}</div> : null}
-        <FiltersButton value={value} onChange={onChange} count={chips.length} align={leading ? "end" : "start"} />
+        <FiltersButton value={value} onChange={onChange} category={category} count={count} />
       </div>
-      {chips.length > 0 ? (
+      {count > 0 ? (
         <div role="group" aria-label="Filters in use" className="flex flex-wrap items-center gap-2">
+          {categoryName ? <ActiveFilterChip label={categoryName} onRemove={() => onChange(value, "")} /> : null}
           {chips.map((chip) => (
-            <button
-              key={chip.field}
-              type="button"
-              onClick={() => onChange({ ...value, [chip.field]: undefined })}
-              aria-label={`Remove filter: ${chip.label}`}
-              className={cn(
-                "inline-flex h-8 max-w-full items-center gap-1.5 rounded-full bg-side-accent/10 pr-2.5 pl-3 text-[13px] font-medium text-side-accent transition-colors hover:bg-side-accent/15",
-                softFocus,
-              )}
-            >
-              <span className="truncate">{chip.label}</span>
-              <X aria-hidden className="size-3.5 shrink-0" strokeWidth={2.2} />
-            </button>
+            <ActiveFilterChip key={chip.field} label={chip.label} onRemove={() => onChange({ ...value, [chip.field]: undefined }, category?.value)} />
           ))}
-          {chips.length > 1 ? (
+          {count > 1 ? (
             <button
               type="button"
-              onClick={() => onChange({})}
+              onClick={() => onChange({}, "")}
               className={cn("h-8 rounded-full px-2 text-[13px] font-medium text-ink-tertiary underline-offset-4 hover:text-ink hover:underline", softFocus)}
             >
               Clear all
@@ -141,20 +144,144 @@ export function ProductFilterBar({
   );
 }
 
-/** The button and its panel. The panel edits a draft; nothing changes until "Show results". Escape or a click outside closes it unchanged. */
+/** A filter in use, with an x to remove it. */
+export function ActiveFilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`Remove filter: ${label}`}
+      className={cn(
+        "inline-flex h-8 max-w-full items-center gap-1.5 rounded-full bg-side-accent/10 pr-2.5 pl-3 text-[13px] font-medium text-side-accent transition-colors hover:bg-side-accent/15",
+        softFocus,
+      )}
+    >
+      <span className="truncate">{label}</span>
+      <X aria-hidden className="size-3.5 shrink-0" strokeWidth={2.2} />
+    </button>
+  );
+}
+
+/**
+ * A "Filters" button with one list of choices (12 Dec 2026, in place of a row
+ * of chips): the sellers and manufacturers directory (Category) and a store's
+ * Data Room (Document type). The choice in use shows as a chip with an x.
+ */
+export function ChoiceFilter({
+  label,
+  choice,
+  onChange,
+  align = "start",
+  className,
+}: {
+  label: string;
+  choice: FilterChoice;
+  onChange: (value: string) => void;
+  align?: "start" | "end";
+  className?: string;
+}) {
+  const [draft, setDraft] = useState(choice.value);
+  const name = choiceName(choice);
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+      <FilterPopover
+        count={name ? 1 : 0}
+        align={align}
+        canClear={Boolean(draft)}
+        onOpen={() => setDraft(choice.value)}
+        onClear={() => setDraft("")}
+        onApply={() => onChange(draft)}
+      >
+        <OptionGroup label={label} value={draft || undefined} options={choice.options.map((item) => [item.id, item.name])} onChange={(next) => setDraft(next ?? "")} />
+      </FilterPopover>
+      {name ? <ActiveFilterChip label={name} onRemove={() => onChange("")} /> : null}
+    </div>
+  );
+}
+
+/** The product filters' button and panel. The panel edits a draft; nothing changes until "Show results". */
 function FiltersButton({
   value,
   onChange,
+  category,
   count,
-  align,
 }: {
   value: ProductFilterValues;
-  onChange: (next: ProductFilterValues) => void;
+  onChange: (next: ProductFilterValues, category?: string) => void;
+  category?: FilterChoice;
+  count: number;
+}) {
+  const [draft, setDraft] = useState<ProductFilterValues>(value);
+  const [draftCategory, setDraftCategory] = useState(category?.value ?? "");
+  const set = (patch: Partial<ProductFilterValues>) => setDraft((prev) => ({ ...prev, ...patch }));
+
+  return (
+    <FilterPopover
+      count={count}
+      align="start"
+      canClear={hasProductFilters(draft) || Boolean(draftCategory)}
+      onOpen={() => {
+        // start from what is applied now
+        setDraft(value);
+        setDraftCategory(category?.value ?? "");
+      }}
+      onClear={() => {
+        setDraft({});
+        setDraftCategory("");
+      }}
+      onApply={() => onChange({ ...draft, brand: text(draft.brand, BRAND_MAX), make: text(draft.make, MAKE_MAX) }, category ? draftCategory : undefined)}
+    >
+      {category && category.options.length > 1 ? (
+        <OptionGroup
+          label="Category"
+          value={draftCategory || undefined}
+          options={category.options.map((item) => [item.id, item.name])}
+          onChange={(next) => setDraftCategory(next ?? "")}
+        />
+      ) : null}
+      <OptionGroup
+        label="Part type"
+        value={draft.partSource}
+        options={productPartSourceSchema.options.map((item) => [item, PART_SOURCE_LABELS[item]])}
+        onChange={(next) => set({ partSource: productPartSourceSchema.safeParse(next).data })}
+      />
+      <OptionGroup
+        label="Condition"
+        value={draft.condition}
+        options={productConditionSchema.options.map((item) => [item, CONDITION_LABELS[item]])}
+        onChange={(next) => set({ condition: productConditionSchema.safeParse(next).data })}
+      />
+      <OptionGroup
+        label="Availability"
+        value={draft.availability}
+        options={productAvailabilitySchema.options.map((item) => [item, AVAILABILITY_FILTER_LABELS[item]])}
+        onChange={(next) => set({ availability: productAvailabilitySchema.safeParse(next).data })}
+      />
+      <TextField label="Brand" placeholder="e.g. Caterpillar" max={BRAND_MAX} value={draft.brand ?? ""} onChange={(brand) => set({ brand })} />
+      <TextField label="Machine make" placeholder="e.g. Komatsu" max={MAKE_MAX} value={draft.make ?? ""} onChange={(make) => set({ make })} />
+    </FilterPopover>
+  );
+}
+
+/** The "Filters" button and its panel frame. Escape or a click outside closes it unchanged. */
+function FilterPopover({
+  count,
+  align,
+  canClear,
+  onOpen,
+  onClear,
+  onApply,
+  children,
+}: {
   count: number;
   align: "start" | "end";
+  canClear: boolean;
+  onOpen: () => void;
+  onClear: () => void;
+  onApply: () => void;
+  children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<ProductFilterValues>(value);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -185,17 +312,15 @@ function FiltersButton({
 
   function toggle() {
     if (open) return close();
-    setDraft(value); // start from what is applied now
+    onOpen();
     setOpen(true);
   }
 
   function apply(event: FormEvent) {
     event.preventDefault();
-    onChange({ ...draft, brand: text(draft.brand, BRAND_MAX), make: text(draft.make, MAKE_MAX) });
+    onApply();
     close();
   }
-
-  const set = (patch: Partial<ProductFilterValues>) => setDraft((prev) => ({ ...prev, ...patch }));
 
   return (
     <div ref={rootRef} className="relative shrink-0">
@@ -244,34 +369,13 @@ function FiltersButton({
             </button>
           </div>
 
-          <div className="flex max-h-[min(60vh,480px)] flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5">
-            <OptionGroup
-              label="Part type"
-              value={draft.partSource}
-              options={productPartSourceSchema.options.map((item) => [item, PART_SOURCE_LABELS[item]])}
-              onChange={(next) => set({ partSource: productPartSourceSchema.safeParse(next).data })}
-            />
-            <OptionGroup
-              label="Condition"
-              value={draft.condition}
-              options={productConditionSchema.options.map((item) => [item, CONDITION_LABELS[item]])}
-              onChange={(next) => set({ condition: productConditionSchema.safeParse(next).data })}
-            />
-            <OptionGroup
-              label="Availability"
-              value={draft.availability}
-              options={productAvailabilitySchema.options.map((item) => [item, AVAILABILITY_FILTER_LABELS[item]])}
-              onChange={(next) => set({ availability: productAvailabilitySchema.safeParse(next).data })}
-            />
-            <TextField label="Brand" placeholder="e.g. Caterpillar" max={BRAND_MAX} value={draft.brand ?? ""} onChange={(brand) => set({ brand })} />
-            <TextField label="Machine make" placeholder="e.g. Komatsu" max={MAKE_MAX} value={draft.make ?? ""} onChange={(make) => set({ make })} />
-          </div>
+          <div className="flex max-h-[min(60vh,480px)] flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5">{children}</div>
 
           <div className="flex items-center justify-between gap-3 border-t border-black/[0.07] px-5 py-3">
             <button
               type="button"
-              onClick={() => setDraft({})}
-              disabled={!hasProductFilters(draft)}
+              onClick={onClear}
+              disabled={!canClear}
               className={cn("h-9 rounded-full px-1 text-[14px] font-medium text-ink-secondary hover:text-ink disabled:pointer-events-none disabled:text-ink-placeholder", softFocus)}
             >
               Clear all

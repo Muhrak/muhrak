@@ -9,7 +9,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSellerDirectory } from "./api";
 import { Pagination } from "./parts";
-import { Chip, ChipRow, SearchPill, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
+import { Chip, SearchPill, SellerCardFace, softCard, softFocus, SoftHero } from "./soft";
+import { ChoiceFilter } from "./product-filters";
 
 /**
  * /sellers: the directory of verified sellers, in the Muhrak AI style
@@ -101,16 +102,12 @@ export function SellersDirectory({ kind = "seller" }: { kind?: "seller" | "manuf
 
       <section aria-label={copy.title} className="mx-auto flex w-full max-w-[1200px] flex-col px-4 pt-2 pb-24 font-ai sm:px-8 lg:pb-[120px]">
         <div className="flex items-center gap-3 border-b border-black/8 pb-4">
-          <ChipRow label="Categories" className="flex-1">
-            <Chip size="sm" active={!category} count={data?.allCount} onClick={() => go({ category: "" })}>
-              All
-            </Chip>
-            {(data?.categories ?? []).map((item) => (
-              <Chip key={item.id} size="sm" active={category === item.id} count={item.count} onClick={() => go({ category: item.id })}>
-                {item.name}
-              </Chip>
-            ))}
-          </ChipRow>
+          {/* Category is a Filters button, not a row of chips (developer request, 12 Dec 2026). */}
+          <div className="min-w-0 flex-1">
+            {(data?.categories.length ?? 0) > 1 || category ? (
+              <ChoiceFilter label="Category" choice={{ value: category, options: data?.categories ?? [] }} onChange={(next) => go({ category: next })} />
+            ) : null}
+          </div>
           <button
             type="button"
             onClick={() => go({ sort: sort === "name" ? "newest" : "name" })}

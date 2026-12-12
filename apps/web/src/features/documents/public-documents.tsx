@@ -4,7 +4,8 @@ import { ArrowUpRight, FileText } from "lucide-react";
 import { useState } from "react";
 import { STORE_DOCUMENT_LANGUAGE_LABELS, STORE_DOCUMENT_TYPE_LABELS, STORE_DOCUMENT_TYPES, type PublicStoreDocument, type StoreDocumentType } from "@/schemas";
 import { Spinner } from "@/components/ui/spinner";
-import { Chip, ChipRow, softCard, softFocus } from "@/features/storefront/soft";
+import { ChoiceFilter } from "@/features/storefront/product-filters";
+import { softCard, softFocus } from "@/features/storefront/soft";
 import { cn } from "@/lib/utils";
 import { fileSizeLabel, publicDocumentHref, useProductDocuments } from "./api";
 
@@ -22,19 +23,13 @@ export function DataRoom({ sellerId, documents }: { sellerId: string; documents:
   const shown = type ? documents.filter((doc) => doc.type === type) : documents;
   return (
     <div className="flex flex-col gap-5">
+      {/* Document type is a Filters button, not a row of chips (developer request, 12 Dec 2026). */}
       {present.length > 1 ? (
-        <nav aria-label="Filter documents by type">
-          <ChipRow>
-            <Chip size="sm" active={type === null} count={documents.length} onClick={() => setType(null)}>
-              All
-            </Chip>
-            {present.map((item) => (
-              <Chip key={item} size="sm" active={type === item} count={documents.filter((doc) => doc.type === item).length} onClick={() => setType(item)}>
-                {STORE_DOCUMENT_TYPE_LABELS[item]}
-              </Chip>
-            ))}
-          </ChipRow>
-        </nav>
+        <ChoiceFilter
+          label="Document type"
+          choice={{ value: type ?? "", options: present.map((item) => ({ id: item, name: STORE_DOCUMENT_TYPE_LABELS[item] })) }}
+          onChange={(next) => setType(present.find((item) => item === next) ?? null)}
+        />
       ) : null}
       <ul className={cn("flex flex-col px-5 py-2 sm:px-7", softCard)}>
         {shown.map((doc) => (

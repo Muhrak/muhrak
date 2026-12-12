@@ -223,8 +223,7 @@ function Profile({ seller }: { seller: PublicSeller }) {
               category={category}
               page={page}
               filters={filters}
-              onFilters={(next) => go({ tab: "products", category, filters: next })}
-              onCategory={(id) => go({ tab: "products", category: id })}
+              onFilters={(next, nextCategory) => go({ tab: "products", category: nextCategory, filters: next })}
               onPage={(next) => go({ tab: "products", category, page: next })}
             />
           )}
@@ -254,7 +253,6 @@ function Products({
   page,
   filters,
   onFilters,
-  onCategory,
   onPage,
 }: {
   seller: PublicSeller;
@@ -262,26 +260,14 @@ function Products({
   category: string;
   page: number;
   filters: ProductFilterValues;
-  onFilters: (next: ProductFilterValues) => void;
-  onCategory: (id: string) => void;
+  onFilters: (next: ProductFilterValues, category: string) => void;
   onPage: (page: number) => void;
 }) {
   const products = useSellerProducts(seller.id, { category: category || undefined, page, filters });
   const data = products.data;
-  // Categories and the Filters button share one row (developer request, 10 Dec 2026).
-  const categories =
-    seller.categories.length > 1 ? (
-      <ChipRow label="Categories">
-        <Chip size="sm" active={!category} count={seller.productCount} onClick={() => onCategory("")}>
-          All
-        </Chip>
-        {seller.categories.map((item) => (
-          <Chip key={item.id} size="sm" active={category === item.id} count={item.count} onClick={() => onCategory(item.id)}>
-            {item.name}
-          </Chip>
-        ))}
-      </ChipRow>
-    ) : null;
+  // The categories are the Filters panel's first section (developer request, 12 Dec 2026: no row of
+  // category chips, only the Filters button).
+  const categoryChoice = seller.categories.length > 1 || category ? { value: category, options: seller.categories } : undefined;
   return (
     <div className="flex flex-col gap-6">
       {chatHint ? (
@@ -293,11 +279,9 @@ function Products({
           </span>
         </p>
       ) : null}
-      {seller.productCount > 1 || hasProductFilters(filters) ? (
-        <ProductFilterBar value={filters} onChange={onFilters} leading={categories} />
-      ) : (
-        categories
-      )}
+      {seller.productCount > 1 || hasProductFilters(filters) || category ? (
+        <ProductFilterBar value={filters} onChange={(next, nextCategory) => onFilters(next, nextCategory ?? category)} category={categoryChoice} />
+      ) : null}
       {products.isPending ? (
         <Spinner label="Loading products" className="py-20" />
       ) : products.isError ? (
